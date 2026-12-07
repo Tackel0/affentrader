@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { build } from "esbuild";
 const require = createRequire(import.meta.url), dist = path.dirname(require.resolve("@luxalgo/vela"));
 const info = JSON.parse(await fs.readFile(path.join(dist, "../package.json"), "utf8"));
-if (info.version !== "0.9.0") throw new Error("Review the profile worker projector adapter before upgrading Vela.");
+if (info.version !== "0.11.2") throw new Error("Review the profile worker projector adapter before upgrading Vela.");
 const marker = "/* Affentrader profile worker projector v1 */";
 const anchor = /(drawingProjector\(\) \{\s*)return (createProjector\([\s\S]*?\n    \));/g;
 const changes = []; let found = 0;

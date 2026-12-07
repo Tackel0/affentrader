@@ -44,14 +44,16 @@ it("reads the exact native selected timestamp independently of zoned display str
   expect(methods).toHaveLength(5);
   const selected = [{ time: 1792888200000 }, { time: 1792891800000 }];
   for (const body of methods) {
-    const read = new Function("formatStampParts", body), native = { bars: selected, hoverLogical: 0, scene: { timezone: "Europe/Berlin" },
+    const readMethod = new Function("formatStampParts", "displayZone", body);
+    const native = { bars: selected, hoverLogical: 0, scene: { timezone: "Europe/Berlin" }, coords: { barInterval: 300_000 },
       dataWindowPricePane: () => null, dataWindowOHLC: () => ({}), dataWindowGroups: () => [] };
     const format = () => ({ date: "2026-10-25", time: "02:30" });
-    expect(read.call(native, format).barTime).toBe(selected[0].time);
-    expect(read.call(native, format).seriesRange).toMatchObject({ first: selected[0].time, last: selected[1].time, count: 2 });
+    const read = () => readMethod.call(native, format, (timeZone: string) => timeZone);
+    expect(read().barTime).toBe(selected[0].time);
+    expect(read().seriesRange).toMatchObject({ first: selected[0].time, last: selected[1].time, count: 2 });
     native.hoverLogical = 1;
-    expect(read.call(native, format).barTime).toBe(selected[1].time); native.hoverLogical = 999;
-    expect(read.call(native, format).barTime).toBe(selected[1].time);
-    native.bars = selected.slice(0, 1); expect(read.call(native, format).seriesRange).toMatchObject({ first: selected[0].time, last: selected[0].time, count: 1 });
+    expect(read().barTime).toBe(selected[1].time); native.hoverLogical = 999;
+    expect(read().barTime).toBe(selected[1].time);
+    native.bars = selected.slice(0, 1); expect(read().seriesRange).toMatchObject({ first: selected[0].time, last: selected[0].time, count: 1 });
   }
 });

@@ -4,7 +4,7 @@ import type { DataWindowReadout, OHLCV } from "@luxalgo/vela";
 const native = NativeRenderer.prototype as unknown as { getDataWindowReadout(): DataWindowReadout; updateLegendValues(): void; setBars(bars: OHLCV[], options?: { preserveView?: boolean }): void };
 const bars: OHLCV[] = [0, 1, 2].map(index => ({ time: Date.UTC(2026, 9, 25, 0, index * 5), open: 100 + index, high: 110 + index, low: 90 + index, close: 105 + index, volume: 10 + index }));
 function host(hoverLogical: number | null, data = bars) {
-  return { hoverLogical, bars: data, scene: { timezone: "UTC" }, dataWindowPricePane: () => null,
+  return { hoverLogical, bars: data, scene: { timezone: "UTC" }, coords: { barInterval: 300_000 }, dataWindowPricePane: () => null,
     dataWindowOHLC: (bar: OHLCV) => bar ? { o: String(bar.open), h: String(bar.high), l: String(bar.low), c: String(bar.close), vol: String(bar.volume), up: true } : null,
     dataWindowGroups: vi.fn((index: number) => [{ name: "Index", rows: [{ label: "Revealed index", value: String(index), color: "#2962ff" }] }]) };
 }

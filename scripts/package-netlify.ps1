@@ -9,6 +9,7 @@ $files = @($rootFiles | ForEach-Object { Get-Item -LiteralPath (Join-Path $proje
 foreach ($folder in $folders) { $files += Get-ChildItem -LiteralPath (Join-Path $projectRoot $folder) -File -Recurse }
 $files += $scripts | ForEach-Object { Get-Item -LiteralPath (Join-Path $PSScriptRoot $_) }
 $files += Get-ChildItem -LiteralPath $PSScriptRoot -Filter 'patch-vela-*.mjs' -File
+$files += Get-Item -LiteralPath (Join-Path $PSScriptRoot 'patch-pine-worker-lifecycle.mjs')
 $files += Get-Item -LiteralPath (Join-Path $projectRoot 'docs/netlify-upload.md')
 $files += Get-Item -LiteralPath (Join-Path $projectRoot 'docs/footprint-reveal.md')
 $files += Get-Item -LiteralPath (Join-Path $projectRoot 'docs/footprint-grid-reference.md')

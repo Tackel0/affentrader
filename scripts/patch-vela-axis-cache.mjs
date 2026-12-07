@@ -4,7 +4,7 @@ import path from "node:path";
 
 const dist = path.dirname(createRequire(import.meta.url).resolve("@luxalgo/vela"));
 const { version } = JSON.parse(await fs.readFile(path.join(dist, "../package.json"), "utf8"));
-if (version !== "0.9.0") throw new Error(`Review price axis caching before using Vela ${version}.`);
+if (version !== "0.11.2") throw new Error(`Review price axis caching before using Vela ${version}.`);
 
 const counts = [0, 0];
 const changes = [];
@@ -14,7 +14,7 @@ for (const name of await fs.readdir(dist)) {
   const file = path.join(dist, name);
   const original = await fs.readFile(file, "utf8");
   let source = original;
-  const defaults = name.endsWith(".cjs") || name === "vela.global.js" ? "defaults5" : "defaults";
+  const defaults = name.endsWith(".cjs") || name === "vela.global.js" ? "defaults8" : "defaults2";
   const callHook = `this.callHook(fn, scene, pane, coords, ${defaults}, pct?.baseline, pct ? pct.indexed ? "indexed" : "percent" : "price")`;
   const targets = [
     ["if (!fn || !(height > 0)) return paneAxisTicks(", "if (!(height > 0)) return paneAxisTicks("],

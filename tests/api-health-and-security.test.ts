@@ -234,6 +234,7 @@ describe("/api/health & proxy hardening", () => {
   });
 
   it("rate limits authenticated API requests with 429 and Retry-After (including trailing-slash heavy routes)", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 10, 23, 12, 0, 30));
     const token = stubSiteAuth();
     const headers = { cookie: `${SITE_COOKIE}=${token}` };
 

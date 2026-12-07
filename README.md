@@ -1,6 +1,6 @@
 # Affentrader
 
-A self-hosted charting workspace for crypto, stocks from 18 exchanges, ETFs, indices, forex and Hyperliquid perpetual futures, built with Next.js App Router, TypeScript, Tailwind CSS, Zustand, Vela 0.9.0 and Vela-PineTS 0.3.0. The interface follows the observed TradingView chart layout and design language, with its own Affentrader identity. The [parity audit](docs/tradingview-parity.md) lists every TradingView capability against what is implemented, how it was checked, and what cannot be delivered from a repository (native mobile apps, user accounts, hosted infrastructure, third-party protected scripts).
+A self-hosted charting workspace for crypto, stocks from 18 exchanges, ETFs, indices, forex and Hyperliquid perpetual futures, built with Next.js App Router, TypeScript, Tailwind CSS, Zustand, Vela 0.11.2 and Vela-PineTS 0.3.6. The interface follows the observed TradingView chart layout and design language, with its own Affentrader identity. The [parity audit](docs/tradingview-parity.md) lists every TradingView capability against what is implemented, how it was checked, and what cannot be delivered from a repository (native mobile apps, user accounts, hosted infrastructure, third-party protected scripts).
 
 ![Affentrader Dark Charting Workspace](docs/screenshots/workspace-dark.png)
 
@@ -87,7 +87,7 @@ pnpm build
 pnpm start
 ```
 
-Node.js 20.9 or newer is required. No exchange account, API key, or browser login is needed.
+Use Node.js 22.12 or newer. No exchange account, API key, or browser login is needed.
 
 ### Server key
 

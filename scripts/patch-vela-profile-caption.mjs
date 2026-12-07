@@ -3,7 +3,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url), dist = path.dirname(require.resolve("@luxalgo/vela"));
 const info = JSON.parse(await fs.readFile(path.join(dist, "../package.json"), "utf8"));
-if (info.version !== "0.9.0") throw new Error("Review the fixed-profile foreground caption before upgrading Vela.");
+if (info.version !== "0.11.2") throw new Error("Review the fixed-profile foreground caption before upgrading Vela.");
 const marker = "/* Affentrader fixed profile notice foreground v2 */";
 const bridge = "/* Affentrader fixed profile notice host v3 */";
 const method = /paintFixedRangeVp\(ctx, d, proj, theme\) \{([\s\S]*?)\n[ \t]+\}\n[ \t]+(?=\/\*\* Paint an anchored VWAP)/g;

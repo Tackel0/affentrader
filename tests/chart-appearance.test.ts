@@ -85,7 +85,7 @@ describe("persistent native canvas appearance", () => {
   it("presents the actual native theme dialog after synchronous host canvas restores settle", async () => {
     let current = { layout: { fontSize: 16 }, margins: { top: 25 } }, cached: unknown;
     const presented: unknown[] = [], target = {
-      deriveTheme: (value: unknown) => value, getConfig: () => current,
+      deriveTheme: (value: unknown) => value, getConfig: () => current, followThemeCandles: vi.fn(),
       applyBackground: vi.fn(), inputsUI: { setTheme: vi.fn() }, syncThemeControl: vi.fn(),
       settingsDialog: { refreshConfig: (value: unknown) => { cached = value; }, setTheme: () => { presented.push(cached); } },
       refreshScrollButtonTheme: vi.fn(), refreshAttributionColor: vi.fn(), scheduler: { invalidate: vi.fn() },

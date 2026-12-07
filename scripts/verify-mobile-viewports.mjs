@@ -1991,11 +1991,12 @@ async function run() {
           }
           await verifyTouchResize(cdp, ".sidebar-sheet-resizer", label, consoleErrors);
           sidebarSheetsChecked++;
+          const closeLabel = button === "Watchlists" ? "Watchlist schließen" : "Close sidebar";
+          const closeSelector = JSON.stringify(`.right-sidebar [aria-label="${closeLabel}"]`);
+          await waitForPagePredicate(cdp, `!!document.querySelector(${closeSelector})`, `${label} close button is rendered`);
+          await cdp.send("Runtime.evaluate", { expression: `document.querySelector(${closeSelector}).click()` });
+          await waitForPagePredicate(cdp, '!document.querySelector(".right-sidebar")', `${label} closes`);
         }
-        await cdp.send("Runtime.evaluate", {
-          expression: `document.querySelector('.right-sidebar [aria-label="Close sidebar"]').click()`,
-        });
-        await waitForPagePredicate(cdp, '!document.querySelector(".right-sidebar")', "mobile sidebar closes");
       }
 
       if (vp.width !== 390 || opts.liveApis) await verifyOrderflowDock(vp);

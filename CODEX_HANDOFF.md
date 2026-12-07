@@ -6,6 +6,11 @@ This document is the single self-contained architectural, operational, and itera
 
 ## 1. Completed Modules & Current Status
 
+### Vela 0.11.2 integration 2026-12-07
+
+- Affentrader pins `@luxalgo/vela` to `0.11.2` and `@luxalgo/vela-pinets` to `0.3.6`. Use Node.js 22.12 or newer for the CommonJS builds that load Vela's ESM UI kit.
+- `scripts/patch-vela-viewport.mjs` applies the Affentrader adapters before dev, build, typecheck and tests. The chart keeps its loaded-bar zoom limit, bounded replay readouts, integer orderflow axes and registered drawing behavior. The color and settings adapters target the separate Vela UI package and Vela's standalone browser bundle. Recheck both outputs when updating either package.
+
 ### AffenTerminal NoiseMeter (Premarket-Gap & Streak Statistik) 2026-11-23
 
 - **Empirical Statistical Engine (`lib/terminal/noiseMeter.ts`):** Pure TypeScript historical market-structure engine computing real empirical stats from multi-year daily OHLCV bars (`5J`/`10J`/`15J`): **NoiseMeter Score (0–100)** + verdict (`signal` / `mixed` / `noise`) weighting Intraday Gap-Fill probability (40%), Fade rate `100 - continuationProb` (35%), Gap/ATR14 stretch (15%), and Streak mean-reversion alignment (10%); adaptive **Gap Cohort** stats (`gapFillProb`, `fullFadeProb`, `continuationProb`, Ø/Median Open→Close, MFE/MAE, 3d/5d forward returns, Gap Z-Score, Percentile, Gap/ATR14); **Streak Stats** for exact (`= k`) and cumulative (`≥ k`) red/green streaks `1..12` (green/red next-day close probability, Ø/Median 1d & 3d/5d forward returns); **Streak × Premarket Gap Combo** (`Up-Gap ≥ +0.2%` vs `Down-Gap ≤ -0.2%` after red/green streaks); 7-bucket Gap Matrix, Weekday Bias (Mo–Fr), and 10 newest Historical Analogues.

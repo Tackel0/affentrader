@@ -3,7 +3,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url), dist = path.dirname(require.resolve("@luxalgo/vela"));
 const info = JSON.parse(await fs.readFile(path.join(dist, "../package.json"), "utf8"));
-if (info.version !== "0.9.0") throw new Error(`Review the fixed-profile notice adapter for Vela ${info.version}.`);
+if (info.version !== "0.11.2") throw new Error(`Review the fixed-profile notice adapter for Vela ${info.version}.`);
 const marker = "/* Affentrader fixed profile notice v1 */";
 const anchor = /paintFixedRangeVp\(ctx, d, proj, theme\) \{\s*const L = d\.layout\(proj\);/g;
 const replacement = `paintFixedRangeVp(ctx, d, proj, theme) {

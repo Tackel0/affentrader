@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 // Execute the actual pinned SDK tick/format functions. These helpers are private
 // to the bundle, so isolate their source section with its real dependencies.
-const dist = path.dirname(createRequire(import.meta.url).resolve("@luxalgo/vela"));
+const require = createRequire(import.meta.url);
+const dist = path.dirname(require.resolve("@luxalgo/vela"));
 const entry = readFileSync(path.join(dist, "index.js"), "utf8");
 const chunk = /\.\/chunk-[^"']+\.js/g;
 let source = "";
@@ -15,10 +16,13 @@ for (const name of new Set(entry.match(chunk) ?? [])) {
 }
 if (!source) throw new Error("Patched native count tick section not found");
 const start = source.indexOf("function priceTicks("), end = source.indexOf("var SEC =", start);
+const formatChunk = source.match(/import \{[^}]*\btickDecimals\b[^}]*\} from ['"](\.\/chunk-[^'"]+\.js)['"]/)?.[1];
+if (!formatChunk) throw new Error("Native tick-precision formatter not found");
+const { tickDecimals } = require(path.join(dist, formatChunk));
 type Scale = { min: number; max: number; log?: boolean };
 type Formatter = { price(value: number, opts: { decimals: number; mode: string; surface: string }): string; compact(value: number): string };
 const fmt: Formatter = { price: (v, o) => `${o.mode}:${v.toFixed(o.decimals)}`, compact: v => `compact:${v}` };
-const sdk = new Function("ENGLISH_FORMAT", source.slice(start, end) + ";return {afCountAxis,afCountValue,paneAxisTicks,formatAxisValue};")(fmt) as {
+const sdk = new Function("ENGLISH_FORMAT", "tickDecimals", source.slice(start, end) + ";return {afCountAxis,afCountValue,paneAxisTicks,formatAxisValue};")(fmt, tickDecimals) as {
   afCountAxis(pane: {kind:string;axisFormat?:string;manualScale?:unknown}, models: unknown[]): boolean;
   afCountValue(value:number, format:Formatter, surface:string):string;
   paneAxisTicks(scale:Scale,height:number,pct:unknown,tick:number,mode:unknown,format:Formatter):{price:number;label:string}[];

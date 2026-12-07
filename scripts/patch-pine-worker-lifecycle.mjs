@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 
 const directory = path.dirname(createRequire(import.meta.url).resolve("@luxalgo/vela-pinets"));
 const { version } = JSON.parse(await fs.readFile(path.join(directory, "../package.json"), "utf8"));
-if (version !== "0.3.0") throw new Error(`Review chart worker cleanup before using Vela-PineTS ${version}.`);
+if (version !== "0.3.6") throw new Error(`Review chart worker cleanup before using Vela-PineTS ${version}.`);
 
 // The pinned engine lazily creates a worker inside post(). A delayed library or
 // history response can reach that method after terminate() has set worker to null.

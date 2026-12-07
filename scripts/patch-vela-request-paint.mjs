@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 
 const directory = path.dirname(createRequire(import.meta.url).resolve("@luxalgo/vela"));
 const { version } = JSON.parse(await fs.readFile(path.join(directory, "../package.json"), "utf8"));
-if (version !== "0.9.0") throw new Error(`Review chart paint scheduling before using Vela ${version}.`);
+if (version !== "0.11.2") throw new Error(`Review chart paint scheduling before using Vela ${version}.`);
 
 const targets = [
   ["dataWindowReadout() {", `requestPaint() { /* Affentrader: request a native paint without resizing. */

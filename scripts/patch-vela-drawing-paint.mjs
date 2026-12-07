@@ -3,7 +3,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 const dist = path.dirname(createRequire(import.meta.url).resolve("@luxalgo/vela"));
 const info = JSON.parse(await fs.readFile(path.join(dist, "../package.json"), "utf8"));
-if (info.version !== "0.9.0") throw new Error("Review custom drawing painting before upgrading Vela.");
+if (info.version !== "0.11.2") throw new Error("Review custom drawing painting before upgrading Vela.");
 const marker = "/* Affentrader registered drawing paint v1 */", anchor = "paintOne(ctx, d, proj, theme) {";
 const changes = []; let found = 0;
 for (const name of await fs.readdir(dist)) {

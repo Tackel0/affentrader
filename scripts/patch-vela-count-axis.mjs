@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 const dist = path.dirname(createRequire(import.meta.url).resolve("@luxalgo/vela"));
-if (JSON.parse(await fs.readFile(path.join(dist, "../package.json"), "utf8")).version !== "0.9.0") throw new Error("Review count axes before upgrading Vela.");
+if (JSON.parse(await fs.readFile(path.join(dist, "../package.json"), "utf8")).version !== "0.11.2") throw new Error("Review count axes before upgrading Vela.");
 const helpers = `/* Affentrader count axes v1: units are selected from visible native model identity. */
 function afCountModel(model) {
   return ["af-trade-count", "af-trade-count-delta", "af-ctcd"].includes(model?.native?.type);
@@ -28,7 +28,7 @@ const targets = [
   { original: 'function paneAxisTicks(scale, heightPx, pct, mintick, format, fmt = ENGLISH_FORMAT) {', patched: helpers + 'function paneAxisTicks(scale, heightPx, pct, mintick, format, fmt = ENGLISH_FORMAT) {' },
   { original: 'if (format === "volume") {\n    return paneTicks(scale, heightPx).map((price) => ({ price, label: formatCompactValue(price, fmt) }));', patched: 'if (format === "af-count") return afCountTicks(scale, heightPx, fmt);\n  if (format === "volume") {\n    return paneTicks(scale, heightPx).map((price) => ({ price, label: formatCompactValue(price, fmt) }));' },
   { original: 'if (format === "volume") return formatCompactValue(value, fmt, surface);', patched: 'if (format === "af-count") return afCountValue(value, fmt, surface);\n  if (format === "volume") return formatCompactValue(value, fmt, surface);' },
-  { original: 'for (const pane of panes) {\n      if (pane.manualScale) {', patched: 'for (const pane of panes) {\n      const afCountOwnsAxis = afCountAxis(pane, this.scene.indicatorsForPane(pane.id));\n      if (pane.manualScale) {' },
+  { original: 'const models = this.scene.indicatorsForPane(pane.id);\n      const masterModels =', patched: 'const models = this.scene.indicatorsForPane(pane.id);\n      const afCountOwnsAxis = afCountAxis(pane, models);\n      const masterModels =' },
   { original: 'pane.axisFormat = void 0;\n      pane.axisBands = void 0;', patched: 'pane.axisFormat = afCountOwnsAxis ? "af-count" : void 0;\n      pane.axisBands = void 0;' },
   { original: 'paneAxisTicks(sc, pane.bounds.height, void 0, scene.priceMintick, void 0, scene.format)', patched: 'paneAxisTicks(sc, pane.bounds.height, void 0, scene.priceMintick, afCountModel(model) ? "af-count" : void 0, scene.format)' },
 ].map(target => ({ ...target, count: 0 }));

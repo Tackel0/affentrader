@@ -56,20 +56,25 @@ describe("native mobile settings navigation", () => {
     expect(connected.id).not.toBe(h.rail.id);
   });
   it("keeps native Escape scoped to the focused settings menu and preserves palette priority", () => {
-    const require = createRequire(import.meta.url), dist = path.dirname(require.resolve("@luxalgo/vela")); let tested = 0;
-    for (const name of readdirSync(dist).filter(name => /\.(?:js|cjs)$/.test(name) && !name.endsWith(".min.js"))) {
-      const source = readFileSync(path.join(dist, name), "utf8"); if (!source.includes("/* Affentrader settings rail Escape */")) continue;
+    const require = createRequire(import.meta.url), entry = require.resolve("@luxalgo/vela");
+    const uiDist = path.dirname(createRequire(entry).resolve("@luxalgo/vela-ui/dialog"));
+    const files = [path.join(path.dirname(entry), "vela.global.js"), ...readdirSync(uiDist)
+      .filter(name => /^chunk-.*\.js$/.test(name)).map(name => path.join(uiDist, name))];
+    let tested = 0;
+    for (const file of files) {
+      const source = readFileSync(file, "utf8"); if (!source.includes("/* Affentrader settings rail Escape */")) continue;
       const callback = source.match(/onEscapeKeyDown: (\(event\) => \{ \/\* Affentrader settings rail Escape \*\/[\s\S]*?\n\s*\}),\n\s*closeOnInteractOutside/)?.[1];
-      expect(callback).toBeTruthy(); const click = vi.fn(), preventDefault = vi.fn(); let palette = false, menu = true, focusedSettings = true;
+      expect(callback).toBeTruthy(); const click = vi.fn(), preventDefault = vi.fn(); let palette = false, dismissed = false, menu = true, focusedSettings = true;
       const settings = { querySelector: (selector: string) => selector.endsWith(".open") ? menu ? {} : null : { click } };
       const doc = { activeElement: { closest: () => focusedSettings ? settings : null } };
-      const onEscape = new Function("isPopoverOpen", "document", `return ${callback}`)(() => palette, doc);
+      const onEscape = new Function("isPopoverOpen", "eventDismissedPopover", "document", `return ${callback}`)(() => palette, () => dismissed, doc);
       onEscape({ preventDefault }); expect(preventDefault).toHaveBeenCalledOnce(); expect(click).toHaveBeenCalledOnce();
       palette = true; onEscape({ preventDefault }); expect(click).toHaveBeenCalledOnce();
-      palette = false; menu = false; preventDefault.mockClear(); onEscape({ preventDefault }); expect(preventDefault).not.toHaveBeenCalled();
+      palette = false; dismissed = true; onEscape({ preventDefault }); expect(click).toHaveBeenCalledOnce();
+      dismissed = false; menu = false; preventDefault.mockClear(); onEscape({ preventDefault }); expect(preventDefault).not.toHaveBeenCalled();
       menu = true; focusedSettings = false; onEscape({ preventDefault }); expect(preventDefault).not.toHaveBeenCalled(); tested++;
     }
-    expect(tested).toBe(6);
+    expect(tested).toBe(2);
   });
   it("installs the helper and current-page semantics exactly once in all five pinned settings bundles", () => {
     const require = createRequire(import.meta.url), dist = path.dirname(require.resolve("@luxalgo/vela")); let tested = 0;

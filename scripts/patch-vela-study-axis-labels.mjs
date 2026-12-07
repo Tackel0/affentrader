@@ -2,13 +2,13 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 const dist = path.dirname(createRequire(import.meta.url).resolve("@luxalgo/vela"));
-if (JSON.parse(await fs.readFile(path.join(dist, "../package.json"), "utf8")).version !== "0.9.0") throw new Error("Review the study-axis-label adapter before upgrading Vela.");
+if (JSON.parse(await fs.readFile(path.join(dist, "../package.json"), "utf8")).version !== "0.11.2") throw new Error("Review the study-axis-label adapter before upgrading Vela.");
 const targets = [
-  { original: "dataWindowReadout() {", patched: `setStudyAxisLabelPainter(painter) { /* Affentrader study axis labels v1: facade */
+  { original: "dataWindowReadout() {", marker: "/* Affentrader study axis labels v1: facade */", patched: `setStudyAxisLabelPainter(painter) { /* Affentrader study axis labels v1: facade */
     this.renderer.setStudyAxisLabelPainter(painter);
   }
   dataWindowReadout() {` },
-  { original: "getDataWindowReadout() {", patched: `setStudyAxisLabelPainter(painter) { /* Affentrader study axis labels v1: native */
+  { original: "getDataWindowReadout() {", marker: "/* Affentrader study axis labels v1: native */", patched: `setStudyAxisLabelPainter(painter) { /* Affentrader study axis labels v1: native */
     this.chrome.afStudyAxisLabels = painter;
     this.scheduler?.invalidate(2);
   }
@@ -32,7 +32,7 @@ for (const name of await fs.readdir(dist)) {
   if (!/\.(?:js|cjs)$/.test(name) || name.endsWith(".min.js")) continue;
   const file = path.join(dist, name); let source = await fs.readFile(file, "utf8"), changed = false;
   for (let index = 0; index < targets.length; index++) {
-    const { original, patched, previous, previousV2 } = targets[index], ready = source.split(patched).length - 1;
+    const { original, patched, marker, previous, previousV2 } = targets[index], ready = source.split(marker ?? patched).length - 1;
     if (ready) { if (ready !== 1) throw new Error(`Duplicate study-axis adapter in ${name}.`); counts[index]++; continue; }
     if (previousV2 && source.includes(previousV2)) { if (source.split(previousV2).length !== 2) throw new Error(`Duplicate v2 study-axis adapter in ${name}.`); source = source.replace(previousV2, patched); counts[index]++; changed = true; continue; }
     if (previous && source.includes(previous)) { if (source.split(previous).length !== 2) throw new Error(`Duplicate old study-axis adapter in ${name}.`); source = source.replace(previous, patched); counts[index]++; changed = true; continue; }

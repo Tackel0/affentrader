@@ -26,7 +26,6 @@ interface PickerOptions {
   swatches: HTMLButtonElement[];
   recentSwatches: HTMLElement;
   recentColors: () => string[];
-  track: HTMLElement;
   pctBox: HTMLInputElement;
   customInput: HTMLInputElement;
   read: () => PickerColor;
@@ -75,7 +74,6 @@ export function installColorPickerFields(root: HTMLElement, options: PickerOptio
       sw.setAttribute("aria-label", `Recent color ${color}`);
       sw.setAttribute("aria-pressed", String(color?.toLowerCase() === current.hex.toLowerCase()));
     });
-    options.track.setAttribute("aria-valuenow", String(Math.round(current.alpha * 100)));
   };
   const commit = () => {
     if (!dirty) return;
@@ -104,21 +102,6 @@ export function installColorPickerFields(root: HTMLElement, options: PickerOptio
   }));
   options.customInput.setAttribute("aria-label", "More colors");
   options.pctBox.setAttribute("aria-label", "Opacity percent");
-  options.track.setAttribute("role", "slider");
-  options.track.setAttribute("aria-label", "Color opacity");
-  options.track.setAttribute("aria-valuemin", "0");
-  options.track.setAttribute("aria-valuemax", "100");
-  options.track.tabIndex = 0;
-  options.track.addEventListener("keydown", e => {
-    const current = options.read(), percent = Math.round(current.alpha * 100);
-    const values: Record<string, number> = { ArrowLeft: percent - 1, ArrowDown: percent - 1,
-      ArrowRight: percent + 1, ArrowUp: percent + 1, PageDown: percent - 10, PageUp: percent + 10, Home: 0, End: 100 };
-    if (!(e.key in values)) return;
-    e.preventDefault(); e.stopPropagation();
-    const alpha = Math.max(0, Math.min(100, values[e.key])) / 100;
-    if (alpha !== current.alpha) options.commit({ ...current, alpha });
-    sync();
-  });
   sync();
   return { sync };
 }

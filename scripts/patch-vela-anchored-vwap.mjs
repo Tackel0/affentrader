@@ -3,7 +3,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url), dist = path.dirname(require.resolve("@luxalgo/vela"));
 const info = JSON.parse(await fs.readFile(path.join(dist, "../package.json"), "utf8"));
-if (info.version !== "0.9.0") throw new Error(`Review the Anchored VWAP adapter for Vela ${info.version}.`);
+if (info.version !== "0.11.2") throw new Error(`Review the Anchored VWAP adapter for Vela ${info.version}.`);
 const marker = "/* Affentrader anchored VWAP notice v1 */";
 const original = /paintAnchoredVwap\(ctx, d, proj\) \{\s*const L = d\.layout\(proj\);/g;
 const replacement = `paintAnchoredVwap(ctx, d, proj, theme) {

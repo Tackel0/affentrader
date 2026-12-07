@@ -3,7 +3,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url), directory = path.dirname(require.resolve("@luxalgo/vela"));
 const info = JSON.parse(await fs.readFile(path.join(directory, "../package.json"), "utf8"));
-if (info.version !== "0.9.0") throw new Error(`Review custom layer animation before using Vela ${info.version}.`);
+if (info.version !== "0.11.2") throw new Error(`Review custom layer animation before using Vela ${info.version}.`);
 const original = "if (this.animZoom.on && l.instance.animating?.()) this.animator.start();";
 const patched = "/* Affentrader: SDK layer fades own their clock independently of viewport zoom. */ if (l.instance.animating?.()) this.animator.start();";
 const tick = /(\banimTick\(dtMs\)\s*\{[\s\S]*?this\.emitViewportChange\(\);\s*)return active;/g;

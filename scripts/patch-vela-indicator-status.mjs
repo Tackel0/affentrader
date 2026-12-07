@@ -4,7 +4,7 @@ import path from "node:path";
 
 const dist = path.dirname(createRequire(import.meta.url).resolve("@luxalgo/vela"));
 const { version } = JSON.parse(await fs.readFile(path.join(dist, "../package.json"), "utf8"));
-if (version !== "0.9.0") throw new Error(`Review indicator status rendering before using Vela ${version}.`);
+if (version !== "0.11.2") throw new Error(`Review indicator status rendering before using Vela ${version}.`);
 
 const changes = [];
 const counts = [0, 0, 0];

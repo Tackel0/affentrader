@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 
 const dist = path.dirname(createRequire(import.meta.url).resolve("@luxalgo/vela"));
 const info = JSON.parse(await fs.readFile(path.join(dist, "../package.json"), "utf8"));
-if (info.version !== "0.9.0") throw new Error("Review drawing hitbox adaptation before upgrading Vela.");
+if (info.version !== "0.11.2") throw new Error("Review drawing hitbox adaptation before upgrading Vela.");
 
 const marker = "/* Affentrader drawing hitboxes v1 */";
 

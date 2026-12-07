@@ -2,20 +2,23 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 const dist = path.dirname(createRequire(import.meta.url).resolve("@luxalgo/vela"));
-if (JSON.parse(await fs.readFile(path.join(dist, "../package.json"), "utf8")).version !== "0.9.0") throw new Error("Review the selected-bar timestamp adapter before upgrading Vela.");
-const anchor = "return { date: parts.date, time: parts.time, ohlc: this.dataWindowOHLC(bar, pricePane), groups: this.dataWindowGroups(idx, pricePane) };";
-const variants = [anchor, anchor.replaceAll("parts.", "parts3.")].map(original => {
-  const previous = original.replace("return { ", "return { /* Affentrader selected-bar timestamp v2 */ barTime: bar?.time, seriesRange: { first: this.bars[0].time, last: this.bars[this.bars.length - 1].time, count: this.bars.length, high: this.bars[this.bars.length - 1].high, low: this.bars[this.bars.length - 1].low }, ");
-  const third = previous.replace("timestamp v2", "timestamp v3").replace("low: this.bars[this.bars.length - 1].low", "low: this.bars[this.bars.length - 1].low, open: this.bars[this.bars.length - 1].open, close: this.bars[this.bars.length - 1].close");
-  return { original, previous, third,
-  legacy: original.replace("return { ", "return { /* Affentrader selected-bar timestamp v1 */ barTime: bar?.time, "),
-  patched: third.replace("timestamp v3", "timestamp v4").replace("close: this.bars[this.bars.length - 1].close", "close: this.bars[this.bars.length - 1].close, volume: this.bars[this.bars.length - 1].volume") }; });
+if (JSON.parse(await fs.readFile(path.join(dist, "../package.json"), "utf8")).version !== "0.11.2") throw new Error("Review the selected-bar timestamp adapter before upgrading Vela.");
+const anchor = "return { date: parts.date, time: parts.time, ohlc: this.dataWindowOHLC(bar, pricePane), groups };";
+const variants = [anchor, anchor.replaceAll("parts.", "parts8.")].map(original => ({
+  original,
+  patched: `const last = this.bars[this.bars.length - 1];
+    ${original.replace("return { ", `return { /* Affentrader selected-bar timestamp v4 */
+      barTime: bar?.time,
+      seriesRange: { first: this.bars[0].time, last: last.time, count: this.bars.length, high: last.high, low: last.low, open: last.open, close: last.close, volume: last.volume },
+      `)}`,
+}));
 let found = 0; const changes = [];
 for (const name of await fs.readdir(dist)) {
   if (!/\.(?:js|cjs)$/.test(name) || name.endsWith(".min.js")) continue;
   const file = path.join(dist, name), source = await fs.readFile(file, "utf8");
-  const variant = variants.find(value => [value.original, value.legacy, value.previous, value.third, value.patched].some(text => source.includes(text))); if (!variant) continue;
-  const matches = [variant.original, variant.legacy, variant.previous, variant.third, variant.patched].filter(text => source.includes(text));
+  const variant = variants.find(({ original, patched }) => source.includes(original) || source.includes(patched));
+  if (!variant) continue;
+  const matches = [variant.original, variant.patched].filter(text => source.includes(text));
   if (matches.length !== 1 || source.split(matches[0]).length !== 2) throw new Error(`Unexpected selected-bar readout in ${name}.`);
   found++; if (matches[0] !== variant.patched) changes.push({ file, source: source.replace(matches[0], variant.patched) });
 }

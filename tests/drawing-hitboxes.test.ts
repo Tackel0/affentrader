@@ -1,15 +1,17 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const dist = path.dirname(require.resolve("@luxalgo/vela"));
-const BUNDLES = ["chunk-XIRSR3D6.js", "index.cjs", "vela.global.js", "widget.cjs", "workspace.cjs"] as const;
+const bundles = readdirSync(dist).filter(file => /\.(js|cjs)$/.test(file) && !file.endsWith(".min.js"))
+  .filter(file => readFileSync(path.join(dist, file), "utf8").includes("// src/renderers/native/drawings/DrawingInteraction.ts"));
 
 describe("Vela drawing hitboxes & select-first drag protection", () => {
   it("adapts all five pinned Vela bundles with tighter hitboxes, 8px drag slop, and select-first claiming", () => {
-    for (const file of BUNDLES) {
+    expect(bundles).toHaveLength(5);
+    for (const file of bundles) {
       const src = readFileSync(path.join(dist, file), "utf8");
       expect(src, `${file} missing marker`).toContain("/* Affentrader drawing hitboxes v1 */");
       expect(src, `${file} should tighten HIT_TOLERANCE to 4`).toContain("var HIT_TOLERANCE = 4;");
