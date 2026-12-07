@@ -88,7 +88,7 @@ export function IntervalPicker() {
     <div ref={ref} className="toolbar-popover-host interval-picker">
       <button
         className="toolbar-button interval-button"
-        aria-label="Chart interval"
+        aria-label={`Chart interval ${timeframe}`}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -774,17 +774,18 @@ export function PatternsButton() {
         ? options.disabled.filter((d) => d !== id)
         : [...options.disabled, id],
     });
+  const label = `Patterns${on && hits.length ? ` (${hits.length})` : ""}`;
   return (
     <div ref={ref} className="toolbar-popover-host">
       <button
         className={`toolbar-button patterns-toolbar-button ${on ? "active" : ""}`}
-        aria-label="Pattern analysis"
+        aria-label={label}
         title="Pattern analysis"
         aria-pressed={on}
         onClick={() => setOpen(!open)}
       >
         <ScanSearch size={19} />
-        <span>Patterns{on && hits.length ? ` (${hits.length})` : ""}</span>
+        <span>{label}</span>
       </button>
       {open ? (
         <div className="tv-popover pattern-popover">

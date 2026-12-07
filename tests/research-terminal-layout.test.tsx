@@ -88,7 +88,7 @@ describe("ResearchTerminal Layout & Pane Management", () => {
 
       // Switch to Markets
       selectModule(container, "markets");
-      expect(within(tabs as HTMLElement).getByRole("button", { name: /Markets/i }).getAttribute("aria-current")).toBe("page");
+      expect(within(tabs as HTMLElement).getByRole("button", { name: "Märkte" }).getAttribute("aria-current")).toBe("page");
       expect(onViewChange).toHaveBeenCalledWith("markets");
     });
 
@@ -115,7 +115,7 @@ describe("ResearchTerminal Layout & Pane Management", () => {
       const { container } = render(<ResearchTerminal initialView="optionsflow" initialTicker="AAPL" />);
       const flow = await within(container).findByRole("region", { name: "Optionsflow" });
       fireEvent.change(within(flow).getByRole("textbox", { name: "US-Ticker" }), { target: { value: "MSFT" } });
-      fireEvent.click(within(flow).getByRole("button", { name: "Optionsflow anzeigen" }));
+      fireEvent.click(within(flow).getByRole("button", { name: "Optionsflow laden" }));
       const shortcuts = within(container.querySelector(".terminal-shortcuts") as HTMLElement);
       fireEvent.click(shortcuts.getByRole("button", { name: "Insider" }));
       const insiders = await within(container).findByRole("region", { name: "Insider-Recherche" });

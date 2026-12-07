@@ -2049,10 +2049,12 @@ async function run() {
 
       for (const mod of TERMINAL_VIEW_TABS) {
         activeLabel = `${vp.name}:/terminal(${mod.key})`;
+        const view = mod.key === "INSIDER" ? "insiders" : mod.key.toLowerCase();
+        const shortcutSelector = `.terminal-shortcuts > [data-terminal-view="${view}"]`;
+        const pickerSelector = `.terminal-module-picker [data-module-view="${view}"]`;
         const open = await cdp.send("Runtime.evaluate", {
           expression: `(() => {
-            const shortcuts = [...document.querySelectorAll(".terminal-shortcuts > button")];
-            const shortcut = shortcuts.find(button => button.getAttribute("aria-label") === ${JSON.stringify(mod.label)});
+            const shortcut = document.querySelector(${JSON.stringify(shortcutSelector)});
             if (shortcut) { shortcut.click(); return "shortcut"; }
             document.querySelector(".terminal-module-launch").click();
             return "picker";
@@ -2069,8 +2071,7 @@ async function run() {
           }
           const clicked = await cdp.send("Runtime.evaluate", {
             expression: `(() => {
-              const target = [...document.querySelectorAll(".terminal-module-picker [data-module-view]")]
-                .find(button => button.querySelector("span")?.textContent === ${JSON.stringify(mod.label)});
+              const target = document.querySelector(${JSON.stringify(pickerSelector)});
               target?.click();
               return Boolean(target);
             })()`,
@@ -2080,11 +2081,7 @@ async function run() {
         }
         await waitForPagePredicate(
           cdp,
-          `(() => {
-            const buttons = [...document.querySelectorAll(".research-terminal .panel-tabs > button")];
-            const target = buttons.find((b) => b.getAttribute("aria-label") === ${JSON.stringify(mod.label)});
-            return Boolean(target && target.classList.contains("active"));
-          })()`,
+          `!!document.querySelector(${JSON.stringify(`${shortcutSelector}.active`)})`,
           `${vp.name} /terminal tab ${mod.key} active`,
         );
         if (mod.content) {

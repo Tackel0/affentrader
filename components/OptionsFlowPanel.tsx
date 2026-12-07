@@ -332,8 +332,12 @@ export function OptionsFlowPanel({
     const target = resolveOptionsTarget(next);
     if (!target) return;
     setInput(target.display);
-    setTicker(target.display);
-    setExpiry("near");
+    if (target.display !== ticker) {
+      setTicker(target.display);
+      setExpiry("near");
+    } else if (!loading) {
+      void refresh();
+    }
     if (target.assetClass === "equity") onTickerSelect?.(target.display);
   };
 
@@ -377,7 +381,7 @@ export function OptionsFlowPanel({
             ))}
           </select>
         </label>
-        <button className="button primary" type="submit" aria-label="Optionsflow anzeigen" disabled={!pendingTarget}>
+        <button className="button primary" type="submit" aria-label="Optionsflow laden" disabled={!pendingTarget}>
           Laden
         </button>
         {data && (

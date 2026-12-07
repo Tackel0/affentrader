@@ -3,6 +3,7 @@
 import { memo, useEffect, useId, useState } from "react";
 import { DAY_MS } from "@/lib/market/quoteMetrics";
 import { marketService } from "@/lib/market/service";
+import { providerOf } from "@/lib/symbolId";
 import { INTERVAL_MS } from "@/lib/symbols";
 import { useChartStore } from "@/stores/useChartStore";
 import type { OHLCV } from "@/types/trading";
@@ -35,7 +36,8 @@ function trendPoints({ bars, end, sampledAt }: Snapshot) {
 export const SymbolPriceTrend = memo(function SymbolPriceTrend({ symbol }: { symbol: string }) {
   const feed = useChartStore(state => state.feedMode);
   const session = useChartStore(state => state.session);
-  const key = `${symbol}:${feed}:${session}`;
+  const adjustDividends = useChartStore(state => providerOf(symbol) === "yahoo" && state.adjustDividends);
+  const key = `${symbol}:${feed}:${session}:${adjustDividends}`;
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const gradient = useId();
 
@@ -44,8 +46,8 @@ export const SymbolPriceTrend = memo(function SymbolPriceTrend({ symbol }: { sym
     let loading = false;
     let lastAttempt = -Infinity;
     const refresh = async () => {
+      if (document.hidden || loading) return;
       const end = Date.now();
-      if (document.hidden || loading || end - lastAttempt < REFRESH_MS) return;
       lastAttempt = end;
       loading = true;
       try {
@@ -59,15 +61,18 @@ export const SymbolPriceTrend = memo(function SymbolPriceTrend({ symbol }: { sym
         loading = false;
       }
     };
+    const refreshOnReturn = () => {
+      if (Date.now() - lastAttempt >= REFRESH_MS) void refresh();
+    };
     // Let the workspace apply a new market feed before requesting history.
     const initial = window.setTimeout(refresh, 0);
     const interval = window.setInterval(refresh, REFRESH_MS);
-    document.addEventListener("visibilitychange", refresh);
+    document.addEventListener("visibilitychange", refreshOnReturn);
     return () => {
       active = false;
       window.clearTimeout(initial);
       window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", refresh);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
     };
   }, [key, symbol]);
 

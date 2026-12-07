@@ -527,6 +527,7 @@ export function SavedLayoutsMenu() {
       <button
         type="button"
         className="toolbar-button"
+        aria-label="Save chart layout"
         onClick={() => {
           setName("");
           setForm(true);

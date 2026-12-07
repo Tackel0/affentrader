@@ -171,21 +171,20 @@ export function AiChartAnalysisButton() {
         ? "bsetup"
         : "wait";
 
+  const label = `AI Analyse${on && report ? ` · ${report.setupQuality}` : ""}`;
   return (
     <div ref={ref} className="toolbar-popover-host">
       <button
         type="button"
         className={`toolbar-button ai-analysis-toolbar-button ${on ? "active" : ""}`}
-        aria-label="AI Chartanalyse"
+        aria-label={label}
         title="Professionelle AI Chartanalyse v2: zeichnet Marktstruktur, Trendlinien, Supply/Demand, FVG, Fib Golden Pocket, S/R, POC & backgetestete Trade-Setups direkt in den Chart"
         aria-pressed={on}
         aria-expanded={open}
         onClick={triggerAnalysis}
       >
         <Sparkles size={17} />
-        <span>
-          AI Analyse{on && report ? ` · ${report.setupQuality}` : ""}
-        </span>
+        <span>{label}</span>
       </button>
 
       {open ? (

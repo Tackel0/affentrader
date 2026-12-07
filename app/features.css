@@ -95,7 +95,7 @@
   border-right: 0;
 }
 .segmented button.active {
-  background: color-mix(in srgb, var(--accent, #ff9e00) 18%, var(--surface2));
+  background: color-mix(in srgb, var(--accent, #ff9e00) 10%, var(--surface2));
   color: var(--accent, #ff9e00);
   font-weight: 600;
 }
@@ -1569,7 +1569,7 @@ button.dom-size:enabled:hover {
 .heatmap-bar button.active {
   background: var(--accent, #ff9e00);
   border-color: var(--accent, #ff9e00);
-  color: #000000;
+  color: var(--terminal-primary-text, #08090c);
   font-weight: 700;
 }
 .heatmap-body {
@@ -1744,6 +1744,7 @@ button.dom-size:enabled:hover {
   border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text);
 }
 .opportunity-scan-controls label { flex: 0 1 auto; }
+.opportunity-scan-controls > button { transition: none; }
 .opportunity-filters > label { flex: 0 1 auto; }
 .opportunity-filters > .opportunity-search { flex: 1 1 160px; }
 .opportunity-advanced[open] { flex-basis: 100%; }
@@ -1856,6 +1857,7 @@ button.dom-size:enabled:hover {
   --text: #e1e7f0;
   --muted: #8796ac;
   --accent: #ff9e00;
+  --terminal-primary-text: #08090c;
   --cyan: #00e5ff;
   --green: #00e676;
   --red: #ff3b30;
@@ -2421,7 +2423,7 @@ button.dom-size:enabled:hover {
 }
 .terminal-tile-header.active .pane-tag {
   background: var(--accent, #ff9e00);
-  color: #08090c;
+  color: var(--terminal-primary-text, #08090c);
 }
 .pane-title {
   white-space: nowrap;

@@ -319,7 +319,7 @@ export function FundamentalsPanel({
                 return (
                   <div style={{ display: "grid", gap: 6 }}>
                     <div
-                      aria-label="Analyst consensus distribution"
+                      aria-hidden="true"
                       style={{
                         display: "flex",
                         height: 6,
@@ -334,7 +334,7 @@ export function FundamentalsPanel({
                       <span style={{ width: `${(c.sell / total) * 100}%`, background: "var(--red, #ff3d57)" }} />
                     </div>
                     {(c.recentActions?.length ?? 0) > 0 && (
-                      <div className="stock-base-results table-scroll">
+                      <div className="stock-base-results table-scroll" tabIndex={0} role="region" aria-label="Recent analyst rating actions">
                         <table className="data-table" aria-label="Recent analyst rating actions">
                           <thead>
                             <tr>
@@ -390,7 +390,7 @@ export function FundamentalsPanel({
           )}
 
           {snapshot.recentInsiderFilings.length > 0 && (
-            <div className="stock-base-results table-scroll">
+            <div className="stock-base-results table-scroll" tabIndex={0} role="region" aria-label="Recent insider filings">
               <table className="data-table" aria-label="Recent insider filings">
                 <thead>
                   <tr>

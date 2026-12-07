@@ -31,7 +31,7 @@ export function TerminalShortcuts({ view, onSelect }: { view: TerminalView; onSe
       const Icon = id in icons ? icons[id as keyof typeof icons] : LayoutGrid;
       const item = TERMINAL_MODULES.find(module => module.id === id)!;
       return <button type="button" key={id} className={view === id ? "active" : ""}
-        data-terminal-view={id} aria-current={view === id ? "page" : undefined} aria-label={item.label} title={item.label}
+        data-terminal-view={id} aria-current={view === id ? "page" : undefined} title={item.label}
         onClick={() => onSelect(id)}>
         <Icon size={15} aria-hidden="true" /><span>{shortLabels[id]}</span>
       </button>;

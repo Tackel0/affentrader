@@ -1231,7 +1231,7 @@ describe("NoiseMeterPanel & ResearchTerminal UI", () => {
 
   it("opens NoiseMeter from ResearchTerminal command bar via SPY NOISE", async () => {
     const { container } = render(<ResearchTerminal externalWindow={false} initialView="help" />);
-    const input = within(container).getByRole("textbox", { name: /Ticker oder Terminal-Befehl/i });
+    const input = within(container).getByRole("combobox", { name: /Ticker oder Terminal-Befehl/i });
     fireEvent.change(input, { target: { value: "SPY NOISE" } });
     fireEvent.submit(input.closest("form")!);
 

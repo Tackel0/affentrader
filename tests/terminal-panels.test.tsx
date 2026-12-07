@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, fireEvent, act, waitFor, within, cleanup } from "@testing-library/react";
 import { FundamentalsPanel } from "@/components/FundamentalsPanel";
 import { OpportunitiesHub } from "@/components/OpportunitiesHub";
+import { OptionsFlowPanel } from "@/components/OptionsFlowPanel";
 import { OsintMapPanel } from "@/components/OsintMapPanel";
 import { NewsPanel } from "@/components/NewsPanel";
 import { HeatmapPanel } from "@/components/HeatmapPanel";
@@ -305,6 +306,29 @@ describe("Analytical Terminal Sub-Panels", () => {
   // 2. OpportunitiesHub
   // ==========================================
   describe("OpportunitiesHub", () => {
+    it("cancels the old universe scan when the active watchlist changes", async () => {
+      useWatchlistStore.setState(state => ({ lists: [...state.lists, { id: "second", name: "Second", symbols: ["YF:MSFT"] }] }));
+      let finishOldScan: (response: Response) => void = () => {};
+      const oldScan = new Promise<Response>(resolve => { finishOldScan = resolve; });
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((_url, init) =>
+        String(init?.body).includes('"AAPL"') ? oldScan : Promise.resolve(jsonResponse({ opportunities: [] })));
+      const { container } = render(<OpportunitiesHub />);
+
+      fireEvent.change(within(container).getByLabelText("Opportunity universe"), { target: { value: "watchlist" } });
+      const oldRequest = fetchSpy.mock.calls.find(([, init]) => String(init?.body).includes('"AAPL"'));
+      expect(oldRequest?.[1]?.signal?.aborted).toBe(false);
+
+      await act(async () => useWatchlistStore.setState({ activeId: "second" }));
+      expect(oldRequest?.[1]?.signal?.aborted).toBe(true);
+      expect(fetchSpy).toHaveBeenLastCalledWith("/api/terminal-opportunities", expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ market: "us", tickers: ["MSFT"] }),
+      }));
+
+      await act(async () => finishOldScan(jsonResponse({ opportunities: [makeOpportunity({ ticker: "AAPL" })] })));
+      expect(within(container).queryByRole("button", { name: /^AAPL\b/i })).toBeNull();
+    });
+
     it("loads opportunities, filters by category/min-score, syncs chart/order ticket on selection, and shows error/empty states", async () => {
       const nvda = makeOpportunity({ ticker: "NVDA", category: "structural-bottom", score: 86 });
       const mu = makeOpportunity({
@@ -413,6 +437,22 @@ describe("Analytical Terminal Sub-Panels", () => {
         expect(within(container).getByRole("alert").textContent).toContain("Scanner backend throttled");
       });
     });
+  });
+
+  it("reloads options data for the selected expiry when submitting the same ticker", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => jsonResponse({ error: "Unavailable" }, false));
+    const { container } = render(<OptionsFlowPanel initialTicker="NVDA" />);
+    const panel = within(container);
+    const expiry = panel.getByLabelText("Verfallstermin") as HTMLSelectElement;
+    const refresh = panel.getByRole("button", { name: "Aktualisieren" }) as HTMLButtonElement;
+    await waitFor(() => expect(refresh.disabled).toBe(false));
+    fireEvent.change(expiry, { target: { value: "nearest" } });
+    await waitFor(() => expect(refresh.disabled).toBe(false));
+    fetchSpy.mockClear();
+
+    await act(async () => fireEvent.click(panel.getByRole("button", { name: "Optionsflow laden" })));
+    expect(expiry.value).toBe("nearest");
+    expect(fetchSpy).toHaveBeenCalledWith("/api/options-chain?symbol=NVDA&expiry=nearest", expect.anything());
   });
 
   // ==========================================

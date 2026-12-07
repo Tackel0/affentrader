@@ -256,7 +256,7 @@ describe("ResearchTerminal Command Bar", () => {
 
       // Should now be on FA view for TSLA
       const tabs = container.querySelector(".panel-tabs")!;
-      const activeTab = within(tabs as HTMLElement).getByRole("button", { name: /Fundamentals \(FA\)/i });
+      const activeTab = within(tabs as HTMLElement).getByRole("button", { name: "Fundamentals" });
       expect(activeTab.className).toContain("active");
     });
 
@@ -535,7 +535,8 @@ describe("ResearchTerminal Command Bar", () => {
 
     it("filters autocomplete suggestions and supports ArrowDown, Enter, Tab, and mouseDown selection", async () => {
       const { container } = render(<ResearchTerminal />);
-      const input = container.querySelector("#terminal-command") as HTMLInputElement;
+      const input = within(container).getByRole("combobox", { name: "Ticker oder Terminal-Befehl" }) as HTMLInputElement;
+      expect(input.getAttribute("aria-expanded")).toBe("false");
 
       await act(async () => {
         fireEvent.focus(input);
@@ -548,6 +549,8 @@ describe("ResearchTerminal Command Bar", () => {
       expect(optionTexts.some((t) => t.includes("SPLIT 1"))).toBe(true);
       expect(optionTexts.some((t) => t.includes("SPLIT 2"))).toBe(true);
       expect(options[0].getAttribute("aria-selected")).toBe("true");
+      expect(input.getAttribute("aria-controls")).toBe(listbox.id);
+      expect(input.getAttribute("aria-activedescendant")).toBe(options[0].id);
 
       // Switch query to BUY -> ArrowDown twice highlights BUY NVDA 50 @ 135, then Enter stages order
       await act(async () => {
@@ -564,6 +567,7 @@ describe("ResearchTerminal Command Bar", () => {
         fireEvent.keyDown(input, { key: "ArrowDown" });
       });
       expect(within(listbox).getAllByRole("option")[2].getAttribute("aria-selected")).toBe("true");
+      expect(input.getAttribute("aria-activedescendant")).toBe(options[2].id);
       // ArrowUp steps back to index 1, then ArrowDown returns to index 2 before Enter stages order
       await act(async () => {
         fireEvent.keyDown(input, { key: "ArrowUp" });

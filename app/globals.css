@@ -2757,6 +2757,13 @@ svg {
   min-height: 36px;
   min-width: 36px;
 }
+.route-fallback-actions > .button.primary {
+  color: var(--terminal-primary-text, #08090c);
+}
+.route-fallback-actions > .button.primary:hover {
+  background: var(--accent);
+  text-decoration: underline;
+}
 
 .module-error-boundary {
   display: flex;

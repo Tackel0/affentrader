@@ -88,14 +88,14 @@ export function OptionsWallsButton() {
       <button
         type="button"
         className={`toolbar-button options-walls-toolbar-button ${on ? "active" : ""}`}
-        aria-label="Options Walls & GEX"
+        aria-label="Optionsflow"
         title="Put/Call Walls, Gamma Flip, Max Pain & Expected Move (inkl. tokenisierte Aktien auf Hyperliquid, Bybit & Binance)"
         aria-pressed={on}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
         <Layers size={18} />
-        <span>Optionsflow{on && data?.callWall && data?.putWall ? " ●" : ""}</span>
+        <span>Optionsflow{on && data?.callWall && data?.putWall ? <span aria-hidden="true"> ●</span> : null}</span>
       </button>
       {open ? (
         <div className="tv-popover options-walls-popover" role="dialog" aria-label="Options Walls Einstellungen">

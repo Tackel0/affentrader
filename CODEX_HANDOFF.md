@@ -6,6 +6,13 @@ This document is the single self-contained architectural, operational, and itera
 
 ## 1. Completed Modules & Current Status
 
+### Workspace and terminal quality audit 2026-12-07
+
+- The trade setup scanner now reloads its first page and aborts pending requests when the market, scope or eligible members of the active Watchlist change. The Optionsflow load button refreshes the current expiry when the ticker stays the same.
+- The rolling 24-hour Watchlist chart keeps its one-minute cadence even when its initial request starts late. Yahoo charts reload on dividend-adjustment changes.
+- Terminal autocomplete exposes its active suggestion to assistive technology and scrolls that row into view. Chart toolbar and module controls have names that match their visible text. Fundamentals tables, pane markers, filter controls and route fallback actions received keyboard or contrast fixes.
+- Reproduction steps and verification scope are in [the quality audit](docs/quality-audit-2026-12-07.md).
+
 ### Android APK wrapper 2026-12-07
 
 - `android/` packages the live Azure site as an Android Trusted Web Activity with application ID `io.github.tackel0.affentrader`. The activity uses the installed browser for site storage and account sign-in. The launcher icon comes from the existing PWA assets. Android 7.0 or newer is supported.

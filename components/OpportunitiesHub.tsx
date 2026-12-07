@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   categoryLabel,
   opportunitiesToCsv,
@@ -164,28 +164,22 @@ export function OpportunitiesHub({
   const abortRef = useRef<AbortController | null>(null);
 
   const watchlist = useWatchlistStore(s => s.lists.find(l => l.id === s.activeId));
-  const getWatchTickersForMarket = (targetMarket: string) => [
+  const watchTickers = useMemo(() => [
     ...new Set(
       (watchlist?.symbols ?? []).flatMap(symbol => {
         if (!symbol.startsWith("YF:")) return [];
         const t = symbol.slice(3);
-        return isYahooTicker(t) && exchangeOfTicker(t).id === targetMarket ? [t] : [];
+        return isYahooTicker(t) && exchangeOfTicker(t).id === market ? [t] : [];
       }),
     ),
-  ];
-  const watchTickers = useMemo(() => getWatchTickersForMarket(market), [watchlist, market]);
-
-  const contextKey = (targetMarket: string, targetScope: typeof scope, tickers: string[]) =>
-    JSON.stringify([targetMarket, targetScope, targetScope === "watchlist" ? watchlist?.id : null, targetScope === "watchlist" ? tickers : []]);
-  const currentKey = contextKey(market, scope, watchTickers);
+  ], [watchlist, market]);
+  const custom = scope === "watchlist";
+  const currentKey = JSON.stringify([market, scope, custom ? watchlist?.id : null, custom ? watchTickers : []]);
   const canContinue = !!result && scanKey === currentKey && (result.page ?? 0) + 1 < (result.pages ?? 1);
 
-  const runScan = async (targetMarket = market, targetScope = scope, full = true, resume = false) => {
+  const runScan = async (key: string, full = true, resume = false) => {
     abortRef.current?.abort();
-    const tickers = getWatchTickersForMarket(targetMarket);
-    const custom = targetScope === "watchlist";
-    const watchPages = Math.ceil(tickers.length / STOCK_BASE_PAGE_SIZE);
-    const key = contextKey(targetMarket, targetScope, tickers);
+    const watchPages = Math.ceil(watchTickers.length / STOCK_BASE_PAGE_SIZE);
     let combined = resume && scanKey === key ? result : null;
     const controller = new AbortController();
     abortRef.current = controller;
@@ -210,10 +204,10 @@ export function OpportunitiesHub({
           ? fetch("/api/terminal-opportunities", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ market: targetMarket, tickers: tickers.slice(start, start + STOCK_BASE_PAGE_SIZE) }),
+              body: JSON.stringify({ market, tickers: watchTickers.slice(start, start + STOCK_BASE_PAGE_SIZE) }),
               signal: controller.signal,
             })
-          : fetch(`/api/terminal-opportunities?${new URLSearchParams({ market: targetMarket, page: String(page) })}`, {
+          : fetch(`/api/terminal-opportunities?${new URLSearchParams({ market, page: String(page) })}`, {
               signal: controller.signal,
             }));
         const body = (await response.json().catch(() => null)) as (OpportunityScanResult & { error?: string }) | null;
@@ -221,8 +215,8 @@ export function OpportunitiesHub({
         if (!response.ok || !body) throw new Error(body?.error ?? "Scan vorübergehend nicht verfügbar.");
         const normalized: OpportunityScanResult = {
           ...body,
-          market: body.market ?? targetMarket,
-          benchmark: body.benchmark ?? STOCK_BASE_MARKETS.find(item => item.id === targetMarket)?.benchmarkLabel ?? "Index",
+          market: body.market ?? market,
+          benchmark: body.benchmark ?? STOCK_BASE_MARKETS.find(item => item.id === market)?.benchmarkLabel ?? "Index",
           benchmarkSession: body.benchmarkSession ?? "—",
           generatedAt: Number.isFinite(body.generatedAt) ? body.generatedAt : Date.now(),
           evaluated: Number.isFinite(body.evaluated) ? body.evaluated : 0,
@@ -232,7 +226,7 @@ export function OpportunitiesHub({
           dataSources: Array.isArray(body.dataSources) ? body.dataSources : [],
           page: custom ? page : body.page ?? page,
           pages: custom ? watchPages : body.pages ?? 1,
-          totalUniverse: custom ? tickers.length : body.totalUniverse,
+          totalUniverse: custom ? watchTickers.length : body.totalUniverse,
         };
         combined = mergeOpportunityGroups(combined, normalized);
         setResult(combined);
@@ -245,10 +239,11 @@ export function OpportunitiesHub({
     }
   };
 
+  const scanCurrentUniverse = useEffectEvent((key: string) => void runScan(key, false));
   useEffect(() => {
-    void runScan(market, scope, false);
+    scanCurrentUniverse(currentKey);
     return () => abortRef.current?.abort();
-  }, []);
+  }, [currentKey]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("de-DE");
@@ -337,17 +332,10 @@ export function OpportunitiesHub({
     <div className="screener-view opportunities-hub" aria-label="Multi-Strategy Trade-Möglichkeiten Scanner">
       <header className="opportunity-controls">
         <div className="opportunity-scan-controls">
-          <label>Markt<select aria-label="Opportunity market" value={market} onChange={event => {
-            setMarket(event.target.value);
-            void runScan(event.target.value, scope, false);
-          }}>
+          <label>Markt<select aria-label="Opportunity market" value={market} onChange={event => setMarket(event.target.value)}>
             {STOCK_BASE_MARKETS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
           </select></label>
-          <label>Universum<select aria-label="Opportunity universe" value={scope} onChange={event => {
-            const next = event.target.value as typeof scope;
-            setScope(next);
-            void runScan(market, next, false);
-          }}>
+          <label>Universum<select aria-label="Opportunity universe" value={scope} onChange={event => setScope(event.target.value as typeof scope)}>
             <option value="curated">Aktienuniversum</option>
             <option value="watchlist">Watchlist ({watchTickers.length})</option>
           </select></label>
@@ -357,10 +345,10 @@ export function OpportunitiesHub({
             setStopped(true);
           }}>Scan stoppen</button> : <button className="button primary" type="button"
             disabled={scope === "watchlist" && !watchTickers.length}
-            onClick={() => void runScan(market, scope, true, canContinue)}>
+            onClick={() => void runScan(currentKey, true, canContinue)}>
             {canContinue ? "Gesamtscan fortsetzen" : "Scan Trade-Möglichkeiten"}
           </button>}
-          {!loading && canContinue && <button className="button" type="button" onClick={() => void runScan(market, scope)}>Neu scannen</button>}
+          {!loading && canContinue && <button className="button" type="button" onClick={() => void runScan(currentKey)}>Neu scannen</button>}
         </div>
         <div className="opportunity-filters">
           <label className="opportunity-search">Treffersuche<input type="search" value={query} placeholder="Ticker, Name oder Sektor" onChange={event => setQuery(event.target.value)} /></label>
@@ -434,7 +422,7 @@ export function OpportunitiesHub({
       {error && (
         <div className="error-message screener-error" role="alert">
           <span>{error}</span>{" "}
-          <button type="button" className="link-button" onClick={() => void runScan(market, scope, false)} disabled={loading}>
+          <button type="button" className="link-button" onClick={() => void runScan(currentKey, false)} disabled={loading}>
             Erneut versuchen
           </button>
         </div>

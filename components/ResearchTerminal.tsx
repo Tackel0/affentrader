@@ -1,6 +1,6 @@
 "use client";
 import { accountScopedName } from "@/lib/accountScope";
-import { type ComponentType, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentType, lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ExternalLink, LayoutGrid, Maximize2, Minimize2, X } from "lucide-react";
 import { useChartStore } from "@/stores/useChartStore";
 import { useLinkStore } from "@/stores/useLinkStore";
@@ -411,6 +411,7 @@ export function ResearchTerminal({
   const [command, setCommand] = useState("");
   const [modulePickerOpen, setModulePickerOpen] = useState(false);
   const [isAutocompleteOpen, setIsAutocompleteOpen] = useState(false);
+  const autocompleteId = useId();
   const [autocompleteIndex, setAutocompleteIndex] = useState(0);
   const [hasNavigatedSuggestion, setHasNavigatedSuggestion] = useState(false);
 
@@ -551,6 +552,19 @@ export function ResearchTerminal({
     }
     return res;
   }, [command, ticker]);
+
+  const autocompleteVisible = isAutocompleteOpen && suggestions.length > 0;
+  const activeSuggestionId = autocompleteVisible && suggestions[autocompleteIndex] ? `${autocompleteId}-${autocompleteIndex}` : undefined;
+  useEffect(() => {
+    if (!activeSuggestionId) return;
+    const option = document.getElementById(activeSuggestionId);
+    const list = option?.parentElement;
+    if (!option || !list) return;
+    const top = option.offsetTop;
+    const bottom = top + option.offsetHeight;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+  }, [activeSuggestionId]);
 
   const reset = () => {
     request.current?.abort();
@@ -1101,11 +1115,13 @@ export function ResearchTerminal({
           <input
             ref={inputRef}
             id="terminal-command"
+            role="combobox"
             aria-label="Ticker oder Terminal-Befehl"
             aria-keyshortcuts="Alt+K"
             aria-autocomplete="list"
-            aria-expanded={isAutocompleteOpen && suggestions.length > 0}
-            aria-controls={isAutocompleteOpen && suggestions.length > 0 ? "terminal-autocomplete-list" : undefined}
+            aria-expanded={autocompleteVisible}
+            aria-controls={autocompleteVisible ? autocompleteId : undefined}
+            aria-activedescendant={activeSuggestionId}
             value={command}
             onChange={(e) => {
               const val = e.target.value;
@@ -1188,8 +1204,8 @@ export function ResearchTerminal({
             spellCheck={false}
           />
 
-          {isAutocompleteOpen && suggestions.length > 0 && (
-            <div id="terminal-autocomplete-list" className="terminal-autocomplete" role="listbox" aria-label="Command suggestions">
+          {autocompleteVisible && (
+            <div id={autocompleteId} className="terminal-autocomplete" role="listbox" aria-label="Command suggestions">
               {suggestions.map((item, idx) => {
                 const pickSuggestion = () => {
                   const now = Date.now();
@@ -1208,8 +1224,10 @@ export function ResearchTerminal({
                 return (
                 <button
                   key={item.key}
+                  id={`${autocompleteId}-${idx}`}
                   type="button"
                   role="option"
+                  tabIndex={-1}
                   aria-selected={idx === autocompleteIndex}
                   className={`autocomplete-item${idx === autocompleteIndex ? " highlighted" : ""}`}
                   onPointerDown={(e) => {
