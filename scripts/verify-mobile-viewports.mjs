@@ -1298,11 +1298,6 @@ async function run() {
             constructor(url, options) {
               super(url, options);
               this.pineCandidate = String(url).startsWith("blob:");
-              if (options?.name === "Chart technicals") {
-                this.addEventListener("message", (event) => {
-                  if (event.data?.view?.status === "ready") window.__chartRatingReceived = true;
-                });
-              }
             }
             postMessage(message, ...args) {
               if (this.pineCandidate && !this.pineTracked && message?.kind === "prepare") {
@@ -1685,8 +1680,13 @@ async function run() {
       if (!opts.liveApis && !vp.mobile) {
         await waitForPagePredicate(
           cdp,
-          'window.__chartRatingReceived === true && !!document.querySelector(".technicals .gauges")',
-          `${vp.name} / technicals worker response and rendered gauges`,
+          `(() => {
+            const detail = document.querySelector('.symbol-detail');
+            const line = detail?.querySelector('[aria-label="Price trend, last 24 hours"] polyline');
+            const samples = line?.getAttribute('points').split(' ').length ?? 0;
+            return samples >= 95 && samples <= 97 && !detail.querySelector('.technicals');
+          })()`,
+          `${vp.name} / symbol card plots the most recent 24h of prices`,
         );
       }
       await settleUi(cdp, 350);
@@ -1987,6 +1987,15 @@ async function run() {
             await waitForPagePredicate(cdp, '!document.querySelector(".right-sidebar") && document.querySelector(\'.phone-chart-actions [aria-label="Watchlists"]\')?.getAttribute("aria-pressed") === "false"', "tapping an instrument returns to the chart");
             await tapWorkspaceTarget(cdp, '.phone-chart-actions [aria-label="Watchlists"]', 36);
             await waitForPagePredicate(cdp, '!!document.querySelector(".phone-watchlist .sidebar-sheet-resizer[aria-valuenow]")', "watchlist reopens with its height controls");
+            await tapWorkspaceTarget(cdp, '.phone-watchlist-actions button:nth-child(2)', 36);
+            await waitForPagePredicate(cdp, `(() => {
+              const sheet = document.querySelector('.symbol-detail-sheet');
+              return !!sheet?.querySelector('[aria-label="Price trend, last 24 hours"] polyline')
+                && !sheet.querySelector('.technicals');
+            })()`, "phone symbol details show the 24h price chart");
+            recordAudit(vp, "/ symbol details", await inspectViewportDom(cdp, true));
+            await tapWorkspaceTarget(cdp, '.symbol-detail-sheet [aria-label="Close dialog"]', 44);
+            await waitForPagePredicate(cdp, '!document.querySelector(".symbol-detail-sheet")', "phone symbol details close");
             liquidMarketsWatchlistChecked = true;
           }
           await verifyTouchResize(cdp, ".sidebar-sheet-resizer", label, consoleErrors);

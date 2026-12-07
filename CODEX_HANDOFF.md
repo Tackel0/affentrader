@@ -6,6 +6,11 @@ This document is the single self-contained architectural, operational, and itera
 
 ## 1. Completed Modules & Current Status
 
+### Watchlist symbol detail and rolling 24-hour chart 2026-12-07
+
+- `components/Watchlist.tsx` uses the same compact symbol card in the sidebar and the phone sheet. The card groups the quote, period change, range, volume and price-alert action. The phone sheet has a solid surface for chart and number legibility. The Technicals card and its gauges were removed from the workspace.
+- `components/SymbolPriceTrend.tsx` uses the selected symbol's 15-minute candles through `marketService.fetchBars()`. The horizontal axis always covers the last 24 elapsed hours, independently of the main chart interval. The detail chart refreshes once per minute while visible. It places observations at their actual times, leaves trading gaps open and shows an explicit empty state when the market supplied no prices in the window. Its stroke color follows the plotted move.
+
 ### Vela 0.11.2 integration 2026-12-07
 
 - Affentrader pins `@luxalgo/vela` to `0.11.2` and `@luxalgo/vela-pinets` to `0.3.6`. Use Node.js 22.12 or newer for the CommonJS builds that load Vela's ESM UI kit.

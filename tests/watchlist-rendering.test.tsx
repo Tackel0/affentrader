@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Watchlist } from "@/components/Watchlist";
 import { useQuoteRanges } from "@/hooks/useQuoteRanges";
 import { useOptionsFlow } from "@/hooks/useOptionsFlow";
+import { marketService } from "@/lib/market/service";
 import { useChartStore } from "@/stores/useChartStore";
 import { useWatchlistStore } from "@/stores/useWatchlistStore";
 import { LIQUID_MARKETS_ID, LIQUID_MARKETS_NAME } from "@/lib/watchlistPresets";
@@ -11,7 +12,6 @@ import type { Quote } from "@/types/trading";
 
 vi.mock("@/hooks/useQuoteRanges", () => ({ useQuoteRanges: vi.fn() }));
 vi.mock("@/hooks/useOptionsFlow", () => ({ useOptionsFlow: vi.fn(() => ({ enabled: false, sample: null })) }));
-vi.mock("@/components/TechnicalsCard", () => ({ TechnicalsCard: () => null }));
 
 function quote(symbol: string, price: number): Quote {
   return {
@@ -23,12 +23,50 @@ function quote(symbol: string, price: number): Quote {
 const initialChart = useChartStore.getState();
 const initialWatchlist = useWatchlistStore.getState();
 
+beforeEach(() => {
+  vi.spyOn(marketService, "fetchBars").mockResolvedValue([]);
+});
+
 afterEach(() => {
   cleanup();
   useChartStore.setState(initialChart);
   useWatchlistStore.setState(initialWatchlist);
   vi.mocked(useOptionsFlow).mockReturnValue({ enabled: false, sample: null });
+  vi.restoreAllMocks();
   vi.clearAllMocks();
+});
+
+it("charts only the last 24 hours at a fixed interval, keeping actual trading gaps", async () => {
+  const end = Date.UTC(2026, 11, 7, 16, 0);
+  const day = 86_400_000, quarterHour = 900_000;
+  vi.spyOn(Date, "now").mockReturnValue(end);
+  const spy = vi.mocked(marketService.fetchBars);
+  spy.mockResolvedValueOnce([
+    [end - day - 2 * quarterHour, 50_000],
+    [end - day, 100],
+    [end - day + quarterHour, 104],
+    [end - 2 * quarterHour, 102],
+    [end - quarterHour, 106],
+  ].map(([time, close]) => ({ time, close, open: close, high: close, low: close, volume: 1 })));
+  useChartStore.setState({ symbol: "BTCUSDT", timeframe: "1D" });
+  render(<Watchlist />);
+
+  const trend = await screen.findByRole("img", { name: "Price trend, last 24 hours" });
+  expect(spy).toHaveBeenCalledExactlyOnceWith("BTCUSDT", "15m", 98, end);
+  expect([...trend.querySelectorAll("polyline")].map(line => line.getAttribute("points"))).toEqual([
+    "6.06,76.00 9.13,33.33",
+    "293.94,54.67 297.00,12.00",
+  ]);
+  expect(screen.queryByRole("region", { name: "Technicals" })).toBeNull();
+
+  act(() => useChartStore.setState({ timeframe: "1m" }));
+  expect(screen.getByRole("img", { name: "Price trend, last 24 hours" })).toBe(trend);
+  expect(spy).toHaveBeenCalledTimes(1);
+
+  act(() => useChartStore.setState({ symbol: "ETHUSDT" }));
+  expect(screen.queryByRole("img", { name: "Price trend, last 24 hours" })).toBeNull();
+  await waitFor(() => expect(screen.getByText("No prices in the last 24h")).toBeTruthy());
+  expect(spy).toHaveBeenLastCalledWith("ETHUSDT", "15m", 98, end);
 });
 
 it("opens the standard markets from the picker and preserves personal lists and preset edits", () => {

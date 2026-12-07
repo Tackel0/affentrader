@@ -1,6 +1,6 @@
 "use client";
 import {currentPriceAlertDraft} from "@/lib/alerts/priceDraft";
-import { TechnicalsCard } from "./TechnicalsCard";
+import { SymbolPriceTrend } from "./SymbolPriceTrend";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
@@ -514,31 +514,24 @@ const SymbolDetail = memo(function SymbolDetail({ symbol }: { symbol: string }) 
   const rangePeriod = periodLabel(quote?.metrics?.range.period), volumePeriod = periodLabel(quote?.metrics?.volume.period);
   return (
     <div className="symbol-detail">
-      <div className="detail-title">
+      <header className="detail-title">
         <AssetBadge symbol={symbol} size="large" />
         <div>
           <h2>{asset.name}</h2>
-          <p>
-            {about.crypto ? `${asset.base} / TetherUS` : asset.base}{" "}
-            <span>· {about.venue}</span>
-          </p>
+          <p>{about.crypto ? `${asset.base} / ${about.quote}` : asset.base} · {about.venue}</p>
         </div>
-      </div>
+      </header>
       <div className="detail-price mono">
-        {quote ? formatPrice(quote.price) : "—"}
-        <small>{about.quote}</small>
+        <span>{quote ? formatPrice(quote.price) : "—"}</span>
+        {about.quote && <small>{about.quote}</small>}
       </div>
-      {quote?.priceBasis && <div className="detail-price-basis muted" title={new Date(quote.time).toISOString()}>{quotePriceLabel(quote)} · {new Date(quote.time).toISOString().slice(11, 19)} UTC</div>}
-      <div className={`detail-change ${up ? "positive" : "negative"}`}>
-        {quote?.priceBasis && <span className="sr-only">{quotePriceLabel(quote)}</span>}
-        {up ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}
-        <span className="mono">
-          {quote && Number.isFinite(quote.changePercent)
-            ? `${up ? "+" : ""}${formatPrice(quote.change)} (${up ? "+" : ""}${quote.changePercent.toFixed(2)}%)`
-            : quote ? "Waiting for provider change reference" : "Waiting for quotes"}
-        </span>
-        <small>{volumePeriod}</small>
-      </div>
+      {quote && Number.isFinite(quote.change) && Number.isFinite(quote.changePercent) ? (
+        <div className={`detail-change ${quote.changePercent === 0 ? "muted" : up ? "positive" : "negative"}`}>
+          {quote.changePercent !== 0 && (up ? <ArrowUpRight size={14} aria-hidden="true" /> : <ArrowDownRight size={14} aria-hidden="true" />)}
+          <span className="mono">{up ? "+" : ""}{formatPrice(quote.change)} ({up ? "+" : ""}{quote.changePercent.toFixed(2)}%)</span>
+          <small>{volumePeriod}</small>
+        </div>
+      ) : <p className="detail-change muted">{quote ? "Change unavailable" : "Waiting for quotes"}</p>}
       {usCloseMove ? (
         <div
           className={`detail-us-close ${usCloseMove.changePercent >= 0 ? "positive" : "negative"}`}
@@ -552,40 +545,25 @@ const SymbolDetail = memo(function SymbolDetail({ symbol }: { symbol: string }) 
           <small>seit {usCloseLabel}</small>
         </div>
       ) : null}
-      <div className="detail-chart">
-        <Sparkline values={quote?.history ?? []} positive={up} width={266} height={64} />
-      </div>
-      <TechnicalsCard />
-      <div className="detail-metrics">
-        <span>
-          {rangePeriod} high
-          <strong className="mono" title={rangeDescription(quote)}>{range.high === null ? "—" : formatPrice(range.high)}</strong>
-        </span>
-        <span>
-          {rangePeriod} low
-          <strong className="mono" title={rangeDescription(quote)}>{range.low === null ? "—" : formatPrice(range.low)}</strong>
-        </span>
-        <span>
-          {volumePeriod} volume
-          <strong className="mono">
-            {volume !== null ? `${formatVolume(volume)} ${asset.base}` : "—"}
-          </strong>
-        </span>
-        <span>
-          {volumePeriod} turnover<strong className="mono" title={quote?.metrics ? `Reported as of ${new Date(quote.metrics.volume.asOf).toISOString()}` : "Unavailable"}>{notional === null ? "—" : `${formatVolume(notional)} ${quote?.metrics?.volume.currency ?? ""}`}</strong>
-        </span>
-      </div>
-      <div className="range-track" title={rangeDescription(quote)} style={{ opacity: range.high === null ? 0.3 : 1 }}>
-        <i
-          style={{
-            left: `${quote && range.high !== null && range.low !== null && range.high !== range.low ? Math.max(0, Math.min(100, ((quote.price - range.low) / (range.high - range.low)) * 100)) : 50}%`,
-          }}
-        />
-      </div>
-      <div className="range-label">
-        <span>{rangePeriod} low</span>
-        <span>{rangePeriod} high</span>
-      </div>
+      <SymbolPriceTrend symbol={symbol} />
+      <dl className="detail-metrics">
+        <div>
+          <dt>{rangePeriod} high</dt>
+          <dd className="mono" title={rangeDescription(quote)}>{range.high === null ? "—" : formatPrice(range.high)}</dd>
+        </div>
+        <div>
+          <dt>{rangePeriod} low</dt>
+          <dd className="mono" title={rangeDescription(quote)}>{range.low === null ? "—" : formatPrice(range.low)}</dd>
+        </div>
+        <div>
+          <dt>{volumePeriod} volume</dt>
+          <dd className="mono">{volume !== null ? `${formatVolume(volume)} ${asset.base}` : "—"}</dd>
+        </div>
+        <div>
+          <dt>{volumePeriod} turnover</dt>
+          <dd className="mono" title={quote?.metrics ? `Reported as of ${new Date(quote.metrics.volume.asOf).toISOString()}` : "Unavailable"}>{notional === null ? "—" : `${formatVolume(notional)} ${quote?.metrics?.volume.currency ?? ""}`}</dd>
+        </div>
+      </dl>
       <button
         className="detail-alert"
         onClick={() =>
@@ -593,17 +571,12 @@ const SymbolDetail = memo(function SymbolDetail({ symbol }: { symbol: string }) 
         }
       >
         Create price alert
-        <Plus size={15} />
+        <Plus size={14} aria-hidden="true" />
       </button>
-      <div className="data-disclosure">
-        <span className={`status-dot ${quote?.simulated ? "amber" : ""}`} />
-        {quote?.simulated
-          ? "Simulated market data"
-          : about.delayed
-            ? "Delayed public data"
-            : "Public exchange data"}
-        <span>{about.quote}</span>
-      </div>
+      <p className="detail-source" title={quote ? new Date(quote.time).toISOString() : undefined}>
+        {quote?.simulated ? "Simulated market data" : about.delayed ? "Delayed public data" : "Public exchange data"}
+        {quote?.priceBasis && !quote.simulated ? ` · ${quotePriceLabel(quote)}` : ""}
+      </p>
     </div>
   );
 });
@@ -1130,7 +1103,7 @@ export function Watchlist({
         </div>
       ) : null}
       {!phone && <SymbolDetail symbol={symbol} />}
-      {phone && details && <Modal title="Symbol-Details" className="phone-action-sheet" onClose={() => setDetails(false)}>
+      {phone && details && <Modal title="Symbol-Details" className="phone-action-sheet symbol-detail-sheet" onClose={() => setDetails(false)}>
         <SymbolDetail symbol={symbol} />
       </Modal>}
       {form === "import" ? <ImportDialog onClose={() => setForm(null)} /> : null}

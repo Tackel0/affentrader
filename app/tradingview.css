@@ -93,7 +93,6 @@
 @media(max-width:768px) {.replay-bar:has(.replay-date-error),.replay-bar:has([aria-label="Replay time occurrence"]) {flex-wrap:nowrap;}}
 @media(max-width:768px) {.replay-date-control {flex-shrink:0;flex-wrap:nowrap;}.replay-date-control .replay-date-error {max-width:260px;white-space:normal;}}
 .quote-price-basis {font-size:8px;margin-left:3px;color:var(--muted);text-transform:uppercase;}
-.detail-price-basis {font-size:10px;margin-top:-3px;margin-bottom:5px;}
 :root,
 [data-theme="light"] {
   color-scheme: light;
@@ -911,86 +910,6 @@ body {
   font-size: 11px;
   color: var(--muted);
   border-color: var(--border);
-}
-.symbol-detail {
-  margin-top: 12px;
-  border-top: 1px solid var(--border);
-  padding: 18px 15px 0;
-}
-.detail-title h2 {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-}
-.detail-title p {
-  font-size: 12px;
-  color: var(--text);
-  line-height: 1.6;
-}
-.detail-title p span {
-  font-size: 10px;
-  color: var(--muted);
-}
-.detail-title > .asset-badge {
-  width: 27px;
-  height: 27px;
-  font-size: 17px;
-}
-.detail-price {
-  font-size: 30px;
-  color: var(--text);
-  font-weight: 600;
-  letter-spacing: 0;
-  margin-top: 24px;
-}
-.detail-price small {
-  font-size: 11px;
-  color: var(--muted);
-}
-.detail-change {
-  margin-top: 6px;
-  font-size: 12px;
-}
-.detail-change .mono {
-  font-size: 12px;
-}
-.detail-change > small {
-  font-size: 11px;
-  color: var(--muted);
-}
-.detail-chart {
-  height: 60px;
-  margin: 14px 0;
-}
-.detail-metrics {
-  gap: 15px;
-  font-size: 12px;
-  margin-top: 20px;
-}
-.detail-metrics > span {
-  font-size: 11px;
-  color: var(--muted);
-}
-.detail-metrics strong {
-  font-size: 12px;
-  color: var(--text);
-}
-.range-track {
-  height: 4px;
-}
-.range-label {
-  font-size: 10px;
-  color: var(--muted);
-}
-.detail-alert {
-  font-size: 12px;
-  color: var(--accent);
-  background: transparent;
-  border-color: var(--border);
-}
-.data-disclosure {
-  font-size: 10px;
-  color: var(--muted);
 }
 .utility-rail {
   width: 42px;
