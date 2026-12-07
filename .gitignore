@@ -12,4 +12,8 @@ artifacts/
 .netlify-private.env
 .netlify-server-key.txt
 access-key.txt
+*.apk
+*.jks
+*.keystore
+*.p12
 

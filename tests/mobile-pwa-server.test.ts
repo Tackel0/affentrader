@@ -144,4 +144,17 @@ describe("Mobile PWA metadata, /login CSP/safe-area & multi-leg exit scaling", (
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
   });
+
+  it("allows Android App Links verification through the optional site password gate", async () => {
+    vi.stubEnv("AFFENTRADER_REQUIRE_SITE_PASSWORD", "1");
+    vi.stubEnv("AFFENTRADER_SITE_PASSWORD_HASH", passwordHash);
+    vi.stubEnv("AFFENTRADER_SITE_SESSION_SECRET", "d".repeat(64));
+
+    for (const method of ["GET", "HEAD"]) {
+      const request = new NextRequest("https://terminal.example.com/.well-known/assetlinks.json", { method });
+      const response = await proxy(request);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+    }
+  });
 });

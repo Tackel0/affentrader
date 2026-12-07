@@ -6,6 +6,11 @@ This document is the single self-contained architectural, operational, and itera
 
 ## 1. Completed Modules & Current Status
 
+### Android APK wrapper 2026-12-07
+
+- `android/` packages the live Azure site as an Android Trusted Web Activity with application ID `io.github.tackel0.affentrader`. The activity uses the installed browser for site storage and account sign-in. The launcher icon comes from the existing PWA assets. Android 7.0 or newer is supported.
+- The signed APK is distributed in GitHub Releases. `public/.well-known/assetlinks.json` associates the live site with the release signing certificate. Android installs upgrades over the existing app when the package ID and signing key stay the same and `versionCode` increases. The release key is kept separately from Git. See `android/README.md` for the build and signing commands.
+
 ### Watchlist symbol detail and rolling 24-hour chart 2026-12-07
 
 - `components/Watchlist.tsx` uses the same compact symbol card in the sidebar and the phone sheet. The card groups the quote, period change, range, volume and price-alert action. The phone sheet has a solid surface for chart and number legibility. The Technicals card and its gauges were removed from the workspace.

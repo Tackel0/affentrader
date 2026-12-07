@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AffenTerminal</string>
+    <string name="launch_host" translatable="false">affenterminal.livelydesert-dd29fc84.germanywestcentral.azurecontainerapps.io</string>
+    <string name="launch_url" translatable="false">https://affenterminal.livelydesert-dd29fc84.germanywestcentral.azurecontainerapps.io/</string>
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://affenterminal.livelydesert-dd29fc84.germanywestcentral.azurecontainerapps.io\"}}]</string>
+</resources>

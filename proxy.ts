@@ -39,6 +39,7 @@ const ACCOUNT_ENTRY_PATHS = new Set(["/api/account/login", "/api/account/registe
 
 // Browsers fetch manifests with credentials omitted per HTML spec, and push SWs reference icons before auth.
 const PUBLIC_PWA_PATHS = new Set([
+  "/.well-known/assetlinks.json",
   "/manifest.webmanifest",
   "/icon.svg",
   "/icons/icon-192.png",
