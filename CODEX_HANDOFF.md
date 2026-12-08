@@ -22,6 +22,7 @@ This document is the single self-contained architectural, operational, and itera
 
 - `android/` packages the live Azure site as an Android Trusted Web Activity with application ID `io.github.tackel0.affentrader`. The activity uses the installed browser for site storage and account sign-in. The launcher icon comes from the existing PWA assets. Android 7.0 or newer is supported.
 - The signed APK is distributed in GitHub Releases. `public/.well-known/assetlinks.json` associates the live site with the release signing certificate. Android installs upgrades over the existing app when the package ID and signing key stay the same and `versionCode` increases. The release key is kept separately from Git. See `android/README.md` for the build and signing commands.
+- Android 1.0.1 preserves the launcher component as an alias and starts through `StartupActivity`. The native screen handles unavailable, rejected, stalled or immediately returning Trusted Web Activity launches by opening an embedded WebView. Failed embedded loads and WebView renderer exits return to a retry screen with a system-browser option. The embedded session uses separate browser storage. This change addresses the startup failure reported on a Xiaomi Pad 7. A device log and physical-device verification are pending.
 
 ### Watchlist symbol detail and rolling 24-hour chart 2026-12-07
 

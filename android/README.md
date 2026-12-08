@@ -1,6 +1,8 @@
 # AffenTerminal for Android
 
-Download the signed APK from GitHub Releases and open it on Android 7.0 or newer. The app opens the live AffenTerminal site through a Trusted Web Activity. Use a compatible browser such as Chrome for the standalone app view. [GitHub Releases](https://github.com/Tackel0/affentrader/releases)
+Download the signed APK from GitHub Releases and open it on Android 7.0 or newer. Install updates over the existing app. [GitHub Releases](https://github.com/Tackel0/affentrader/releases)
+
+The app opens the live AffenTerminal site through a Trusted Web Activity when a compatible browser accepts the launch. The native startup screen can open an embedded WebView if the browser handoff fails. **In der App öffnen** selects that view directly. The embedded view uses its own browser storage, so a session from Chrome may require signing in again. Its Google sign-in link opens the system browser.
 
 ## Build and sign
 
