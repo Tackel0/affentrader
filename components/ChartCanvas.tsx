@@ -21,6 +21,7 @@ import { statusLinePreferences } from "@/lib/chart/statusLine";
 import { barChange, formatBarChange } from "@/lib/chart/barChange";
 import { useAlpacaStore } from "@/stores/useAlpacaStore";
 import { ChartCoverage } from "./ChartCoverage";
+import { ChartContextMenu } from "./ChartContextMenu";
 import { providerOf } from "@/lib/symbolId";
 interface OhlcReadoutProps {
   readout: ReturnType<typeof useVelaChart>["readout"];
@@ -118,7 +119,8 @@ export function ChartCanvas({ compact = false, tradingControls = true }: { compa
         <IndicatorChips />
       </div>
       {replay ? <div className="replay-chart-badge">REPLAY</div> : null}
-      <div className="vela-container" ref={ref} />
+      <div className="vela-container" ref={ref} tabIndex={-1} />
+      <ChartContextMenu host={ref} chart={unavailable ? null : chart} symbol={symbol} timeframe={timeframe} active />
       <ChartCoverage cellId="primary" host={ref}/>
       <DerivedChartIssue layerId="primary" owner={useWorkspaceStore.getState().activeId} symbol={symbol} timeframe={timeframe} type={type}/>
       <CandleRecoveryStatus symbol={symbol} timeframe={timeframe} hidden={replay} />

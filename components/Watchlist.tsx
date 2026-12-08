@@ -70,9 +70,9 @@ const openSymbol = (symbol: string) => {
   useChartStore.getState().set({ symbol });
 };
 const COLUMN_WIDTH: Record<WatchColumn, number> = {
-  last: 74,
-  change: 66,
-  changePercent: 62,
+  last: 68,
+  change: 57,
+  changePercent: 55,
   usClosePercent: 68,
   high: 78,
   low: 78,
@@ -217,7 +217,7 @@ const SymbolRow = memo(function SymbolRow({
   return (
     <div
       className={`watchlist-row dynamic ${active ? "selected" : ""} ${selected ? "multi" : ""}`}
-      style={{ gridTemplateColumns: `minmax(76px,1fr) ${columns.map((c) => `${COLUMN_WIDTH[c]}px`).join(" ")}`, height: rowHeight,
+      style={{ height: rowHeight,
         borderLeftColor: !showActions && flag ? FLAG_COLORS[flag] : undefined }}
       draggable={draggable}
       onDragStart={(e) => e.dataTransfer.setData("text/plain", symbol)}
@@ -254,7 +254,7 @@ const SymbolRow = memo(function SymbolRow({
         </button>
       </div>
       {columns.map((c) => (
-        <button key={c} className="watch-cell-button" tabIndex={-1} title={c === "last" && quote ? `${quotePriceLabel(quote)} · ${new Date(quote.time).toISOString()}` : undefined} onClick={(event) => editMode ? onSelect(symbol, event) : onOpen(symbol)}>
+        <button key={c} className="watch-cell-button" tabIndex={-1} title={c === "last" && quote ? `${formatPrice(quote.price)} · ${quotePriceLabel(quote)} · ${new Date(quote.time).toISOString()}` : undefined} onClick={(event) => editMode ? onSelect(symbol, event) : onOpen(symbol)}>
           <Cell column={c} quote={quote} usClosePrice={usClosePrice} usCloseAnchor={usCloseAnchor} />
         </button>
       ))}
@@ -607,6 +607,7 @@ export function Watchlist({
   const [details, setDetails] = useState(false);
   const [phoneListHeight, setPhoneListHeight] = useState(MAX_VIEW);
   const rowsRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
   const resolvedListsRef = useRef<Set<string>>(new Set());
   const touch = phone || tablet;
   const editMode = touch && editing;
@@ -614,9 +615,11 @@ export function Watchlist({
   useLayoutEffect(() => {
     const rows = rowsRef.current;
     if (!touch || !rows) return;
-    const measure = () => setPhoneListHeight(rows.clientHeight);
+    const header = headerRef.current;
+    const measure = () => setPhoneListHeight(Math.max(0, rows.clientHeight - (header?.offsetHeight ?? 0)));
     const observer = new ResizeObserver(measure);
     observer.observe(rows);
+    if (header) observer.observe(header);
     measure();
     return () => observer.disconnect();
   }, [touch]);
@@ -715,7 +718,7 @@ export function Watchlist({
   const entries = useChartStore(useShallow(selectEntries));
   const count = active.symbols.filter((e) => !isSection(e)).length;
   const flowEligible = useMemo(() => active.symbols.some(entry => optionsFlowTicker(entry)), [active.symbols]);
-  const viewHeight = phone ? phoneListHeight : Math.min(entries.length * rowHeight, MAX_VIEW);
+  const viewHeight = touch ? phoneListHeight : Math.min(entries.length * rowHeight, MAX_VIEW);
   const first = Math.max(0, Math.floor(scroll / rowHeight) - 4);
   const last = Math.min(entries.length, Math.ceil((scroll + viewHeight) / rowHeight) + 4);
   const visibleEntries = useMemo(() => entries.slice(first, last), [entries, first, last]);
@@ -732,7 +735,8 @@ export function Watchlist({
   }, [visibleQuoteKey]);
   useEffect(() => () => useChartStore.getState().set({ visibleWatchSymbols: [] }), []);
   useQuoteRanges([symbol, ...(columns.some(c => ["high", "low", "range"].includes(c)) || ["high", "low", "range"].includes(store.sort?.column ?? "") ? visibleEntries.filter(e => !isSection(e)) : [])]);
-  const gridColumns = `minmax(76px,1fr) ${columns.map((c) => `${COLUMN_WIDTH[c]}px`).join(" ")}`;
+  const minimumWidth = 76 + columns.reduce((width, column) => width + COLUMN_WIDTH[column], 0) + (editMode ? 56 : 36);
+  const gridColumns = `minmax(76px,1fr) ${columns.map(c => `${COLUMN_WIDTH[c]}px`).join(" ")}`;
   const toggleSort = (column: SortSpec["column"]) => {
     const current = store.sort;
     if (!current || current.column !== column) return store.setSort({ column, direction: "desc" });
@@ -787,7 +791,7 @@ export function Watchlist({
       <div className="panel-heading">
         <div ref={menuRef} className="watchlist-select">
           <button type="button" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu(!menu)}>
-            {active.name}
+            <span className="watchlist-name" title={active.name}>{active.name}</span>
             <ChevronDown size={14} />
           </button>
           {menu ? (
@@ -916,18 +920,6 @@ export function Watchlist({
           </div>}
         </div>
       ) : null}
-      <div className={`watchlist-columns dynamic${editMode ? " editing" : ""}`} style={{ gridTemplateColumns: gridColumns }}>
-        <button type="button" onClick={() => toggleSort("symbol")}>
-          Symbol{arrow("symbol")}
-          <ArrowDownUp size={9} className="sort-hint" />
-        </button>
-        {columns.map((c) => (
-          <button key={c} type="button" onClick={() => toggleSort(c)}>
-            {COLUMN_LABELS[c]}
-            {arrow(c)}
-          </button>
-        ))}
-      </div>
       {selected.size ? (
         <div className="selection-bar">
           <strong>{selected.size} selected</strong>
@@ -972,9 +964,12 @@ export function Watchlist({
         </div>
       ) : null}
       <div
-        className="watchlist-rows virtual"
+        className={`watchlist-rows virtual${editMode ? " editing" : ""}`}
+        role="region"
+        aria-label="Watchlist prices"
+        tabIndex={0}
         ref={rowsRef}
-        style={touch ? undefined : { height: viewHeight || undefined, overflowY: entries.length * rowHeight > MAX_VIEW ? "auto" : "visible" }}
+        style={touch || !entries.length ? undefined : { maxHeight: `calc(${MAX_VIEW}px + var(--watchlist-header-height) + 12px)` }}
         onScroll={(e) => {
           const nextTop = e.currentTarget.scrollTop;
           if (scrollFrameRef.current !== null) return;
@@ -984,49 +979,60 @@ export function Watchlist({
           });
         }}
       >
-        <div style={{ height: entries.length * rowHeight, position: "relative" }}>
-          {visibleEntries.map((entry, i) =>
-            isSection(entry) ? (
-              <div
-                key={`section-${first + i}-${entry}`}
-                className="watchlist-section"
-                style={{ position: "absolute", top: (first + i) * rowHeight, height: rowHeight, left: 0, right: 0 }}
-              >
-                {sectionName(entry)}
-                {showActions && <button
-                  type="button"
-                  aria-label={`Remove section ${sectionName(entry)}`}
-                  onClick={() => store.removeSymbol(entry)}
+        <div className="watchlist-grid" style={{ minWidth: minimumWidth, "--watchlist-columns": gridColumns } as React.CSSProperties}>
+          <div className="watchlist-columns dynamic" ref={headerRef}>
+            <button type="button" onClick={() => toggleSort("symbol")}>
+              Symbol{arrow("symbol")}
+              <ArrowDownUp size={9} className="sort-hint" />
+            </button>
+            {columns.map(c => <button key={c} type="button" title={COLUMN_LABELS[c]} onClick={() => toggleSort(c)}>
+              {COLUMN_LABELS[c]}{arrow(c)}
+            </button>)}
+          </div>
+          <div style={{ height: entries.length * rowHeight, position: "relative" }}>
+            {visibleEntries.map((entry, i) =>
+              isSection(entry) ? (
+                <div
+                  key={`section-${first + i}-${entry}`}
+                  className="watchlist-section"
+                  style={{ position: "absolute", top: (first + i) * rowHeight, height: rowHeight, left: 0, right: 0 }}
                 >
-                  <X size={11} />
-                </button>}
-              </div>
-            ) : (
-              <div key={entry} style={{ position: "absolute", top: (first + i) * rowHeight, left: 0, right: 0 }}>
-                <SymbolRow
-                  symbol={entry}
-                  optionsFlow={flow.sample?.result[optionsFlowTicker(entry) ?? ""]}
-                  optionsStatus={optionsFlowTicker(entry) && (flow.enabled || !liquidMarketListing(entry)) ? flow.sample?.unavailable[optionsFlowTicker(entry)!] ??
-                    (flow.enabled ? "OPRA-Stichprobe · Fensterausschnitt" : "Alpaca-OPRA-Zugang für Optionsflow verbinden") : undefined}
-                  usClosePrice={usClose.prices[entry]}
-                  usCloseAnchor={usCloseAnchor}
-                  columns={columns}
-                  rowHeight={rowHeight}
-                  flag={flags[entry]}
-                  active={symbol === entry}
-                  selected={selected.has(entry)}
-                  showActions={showActions}
-                  editMode={editMode}
-                  draggable={!store.sort && !filter && !flagFilter}
-                  onSelect={select}
-                  onOpen={viewSymbol}
-                  onFlag={showFlag}
-                  onRemove={store.removeSymbol}
-                  onDrop={reorder}
-                />
-              </div>
-            ),
-          )}
+                  {sectionName(entry)}
+                  {showActions && <button
+                    type="button"
+                    aria-label={`Remove section ${sectionName(entry)}`}
+                    onClick={() => store.removeSymbol(entry)}
+                  >
+                    <X size={11} />
+                  </button>}
+                </div>
+              ) : (
+                <div key={entry} style={{ position: "absolute", top: (first + i) * rowHeight, left: 0, right: 0 }}>
+                  <SymbolRow
+                    symbol={entry}
+                    optionsFlow={flow.sample?.result[optionsFlowTicker(entry) ?? ""]}
+                    optionsStatus={optionsFlowTicker(entry) && (flow.enabled || !liquidMarketListing(entry)) ? flow.sample?.unavailable[optionsFlowTicker(entry)!] ??
+                      (flow.enabled ? "OPRA-Stichprobe · Fensterausschnitt" : "Alpaca-OPRA-Zugang für Optionsflow verbinden") : undefined}
+                    usClosePrice={usClose.prices[entry]}
+                    usCloseAnchor={usCloseAnchor}
+                    columns={columns}
+                    rowHeight={rowHeight}
+                    flag={flags[entry]}
+                    active={symbol === entry}
+                    selected={selected.has(entry)}
+                    showActions={showActions}
+                    editMode={editMode}
+                    draggable={!store.sort && !filter && !flagFilter}
+                    onSelect={select}
+                    onOpen={viewSymbol}
+                    onFlag={showFlag}
+                    onRemove={store.removeSymbol}
+                    onDrop={reorder}
+                  />
+                </div>
+              ),
+            )}
+          </div>
         </div>
         {!entries.length ? (
           <div className="empty-state">

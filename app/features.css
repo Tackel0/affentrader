@@ -390,7 +390,24 @@
 .watchlist-columns.dynamic,
 .watchlist-row.dynamic {
   display: grid;
+  grid-template-columns: var(--watchlist-columns);
   min-width: 0;
+  padding-inline: 8px 26px;
+}
+.watchlist-columns.dynamic {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: var(--watchlist-header-height);
+  align-items: center;
+  padding-block: 0;
+  border-left: 2px solid transparent;
+}
+.watchlist-columns.dynamic > button {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .watchlist-columns.dynamic > button:not(:first-child) {
   text-align: right;
@@ -398,10 +415,6 @@
 }
 .watchlist-columns .sort-hint {
   display: none;
-}
-.watchlist-row.dynamic {
-  grid-template-columns: none;
-  padding-right: 22px;
 }
 .watchlist-row.dynamic.multi {
   background: var(--tv-selection);
@@ -509,9 +522,14 @@
   height: 24px;
 }
 .watchlist-rows.virtual {
+  --watchlist-header-height: 34px;
   position: relative;
   min-height: 0;
+  overflow: auto;
 }
+.watchlist-rows.virtual.editing :is(.watchlist-columns.dynamic, .watchlist-row.dynamic) { padding-right: 44px; }
+.watchlist-select .watchlist-name { overflow: hidden; text-overflow: ellipsis; }
+.watchlist-select > button > svg { flex: none; }
 .watchlist-section {
   display: flex;
   align-items: center;
@@ -1684,7 +1702,6 @@ button.dom-size:enabled:hover {
 @media (max-width: 768px), (pointer: coarse) {
   .watchlist-row.dynamic {
     min-height: 40px;
-    padding-right: 40px;
   }
 }
 .symbol-result .asset-copy > .result-exchange {

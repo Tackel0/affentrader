@@ -6,6 +6,11 @@ This document is the single self-contained architectural, operational, and itera
 
 ## 1. Completed Modules & Current Status
 
+### Chart context menu and watchlist layout 2026-12-08
+
+- `components/ChartContextMenu.tsx` binds to the chart surface and reads the Vela crosshair for that cell. Right-click opens the menu. `Shift+F10` opens it from the keyboard. The chart supports fitted history and settings on each cell, and the active chart also supports resetting the view. A right-click on the price pane captures the price for copying, drafting an alert or drawing a horizontal line on the active chart. Vela handles right-click cancellation while placing a drawing.
+- Watchlist headers and rows use the same grid inside one scroll container. The header stays visible while scrolling through symbols and travels with the columns when wider lists scroll sideways. The existing rolling 24-hour chart remains in the details card.
+
 ### Workspace and terminal quality audit 2026-12-07
 
 - The trade setup scanner now reloads its first page and aborts pending requests when the market, scope or eligible members of the active Watchlist change. The Optionsflow load button refreshes the current expiry when the ticker stays the same.

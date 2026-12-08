@@ -18,6 +18,7 @@ vi.mock("@/components/ChartTrading", () => ({ ChartTrading: () => null }));
 vi.mock("@/components/Indicators", () => ({ IndicatorChips: () => null }));
 vi.mock("@/components/ChartCoverage", () => ({ ChartCoverage: () => null }));
 vi.mock("@/components/DerivedChartIssue", () => ({ DerivedChartIssue: () => null }));
+vi.mock("@/components/ChartContextMenu", () => ({ ChartContextMenu: () => null }));
 
 const initialChart = useChartStore.getState();
 const initialWorkspace = useWorkspaceStore.getState();

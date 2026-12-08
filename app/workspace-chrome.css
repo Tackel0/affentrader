@@ -108,6 +108,33 @@
   white-space: nowrap;
 }
 .watchlist-menu { top: 100%; max-height: min(45dvh, 320px); overflow-y: auto; }
+.chart-context-menu {
+  position: fixed;
+  z-index: 2000;
+  display: grid;
+  width: min(258px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 24%);
+}
+.chart-context-menu > button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  text-align: left;
+}
+.chart-context-menu > button:is(:hover, :focus-visible) { background: var(--surface2); }
+.chart-context-menu > button > svg { flex: none; color: var(--muted); }
+.chart-context-menu > button > span { margin-inline-start: auto; color: var(--muted); }
+.chart-context-menu > [role="separator"] { margin: 4px; border-top: 1px solid var(--border); }
 @media (pointer: coarse) {
   .right-sidebar[aria-label="Watchlist sidebar"] :is(
     .watchlist-select > button, .watchlist-menu button, .watchlist-more-menu button,
@@ -1000,8 +1027,6 @@ html[data-theme="light"] body:has(.trading-app.phone-workspace) {
 }
 .phone-watchlist > .watchlist-rows { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .phone-watchlist :is(.watchlist-rows, .watchlist-columns) { scrollbar-width: thin; }
-.phone-watchlist .watchlist-row.dynamic { padding-right: 12px; }
-.phone-watchlist:has(.phone-watchlist-actions [aria-pressed="true"]) :is(.watchlist-row.dynamic, .watchlist-columns.dynamic) { padding-right: 40px; }
 .phone-watchlist .watchlist-filter select {
   min-height: 36px;
   border: 1px solid var(--border);
@@ -1314,14 +1339,6 @@ html[data-theme="light"] body:has(.trading-app.phone-workspace) {
 .tablet-workspace .right-sidebar.tablet-right-sidebar .sidebar-resizer {
   display: block;
   width: 8px;
-}
-.tablet-workspace .right-sidebar.tablet-right-sidebar .watchlist-row.dynamic,
-.tablet-workspace .right-sidebar.tablet-right-sidebar .watchlist-columns.dynamic {
-  padding-right: 10px;
-}
-.tablet-workspace .right-sidebar.tablet-right-sidebar .watchlist-columns.dynamic.editing,
-.tablet-workspace .right-sidebar.tablet-right-sidebar .watchlist-columns.dynamic.editing ~ .watchlist-rows .watchlist-row.dynamic {
-  padding-right: 42px;
 }
 .tablet-workspace .right-sidebar.tablet-right-sidebar .watchlist-flag {
   width: 24px;

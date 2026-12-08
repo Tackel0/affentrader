@@ -35,6 +35,7 @@ import { formatPrice, describeSymbol } from "@/lib/symbols";
 import { symbolLabel } from "@/lib/symbolId";
 import type { WorkspaceCell } from "@/types/workspace";
 import { ChartCanvas } from "./ChartCanvas";
+import { ChartContextMenu } from "./ChartContextMenu";
 import { DrawingFavorites } from "./DrawingFavorites";
 import { IconButton } from "./ui";
 import { bindPriceScale, priceScaleHost } from "@/lib/chart/priceScale";
@@ -312,7 +313,7 @@ function SatelliteChart({
       className="satellite-chart"
       aria-label={`Chart ${cell.symbol} ${cell.timeframe}`}
       onPointerDownCapture={(e) => {
-        if (!(e.target as HTMLElement).closest("button,input,select,label")) {
+        if (e.button === 0 && !(e.target as HTMLElement).closest("button,input,select,label")) {
           e.stopPropagation();
           useWorkspaceStore.getState().activate(cell.id);
         }
@@ -331,7 +332,8 @@ function SatelliteChart({
         <WorkingOrderControls symbol={cell.symbol}/>
         <ChartPositionBar symbol={cell.symbol} cellId={cell.id}/>
       </div>
-      <div className="vela-container" ref={ref} />
+      <div className="vela-container" ref={ref} tabIndex={-1} />
+      <ChartContextMenu host={ref} chart={quoteReady ? chartRef.current : null} symbol={cell.symbol} timeframe={cell.timeframe} />
       <ChartCoverage cellId={cell.id} host={ref}/>
       <DerivedChartIssue layerId={cell.id} owner={cell.id} symbol={cell.symbol} timeframe={cell.timeframe} type={cell.chartType}/>
       <CandleRecoveryStatus symbol={cell.symbol} timeframe={cell.timeframe}/>
