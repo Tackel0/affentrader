@@ -1,6 +1,27 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
-This document is the single self-contained architectural, operational, and iteration continuity guide for **ChatGPT / Codex** so any future session can take over **AffenTerminal** (`affentrader`, Windows workspace, Git `main` branch) immediately with zero lost context.
+## Übergabe an GPT Astra · 12. Dezember 2026
+
+**Zuerst den Start auf dem Xiaomi Pad 7 prüfen.** Der Nutzer berichtet, dass AffenTerminal sich gar nicht öffnet oder sofort schließt. [Android 1.0.1](https://github.com/Tackel0/affentrader/releases/tag/android-v1.0.1) ist veröffentlicht. Eine Rückmeldung zum Test dieser Version auf dem Tablet fehlt. Die Ursache ist offen. Es lagen weder ein Geräteprotokoll noch ein angeschlossenes Gerät oder ein Emulator vor.
+
+### Nächste Schritte am Tablet
+
+1. Installierte Version klären. Die [signierte APK 1.0.1](https://github.com/Tackel0/affentrader/raw/refs/tags/android-apk-v1.0.1/affentrader-android-v1.0.1.apk) lässt sich über 1.0.0 installieren. App-Daten erhalten. Beim Kaltstart beobachten, ob der native Startbildschirm erscheint und wann die App sich schließt.
+2. Falls der Bildschirm erreichbar ist, **In der App öffnen** testen und mit dem Aufruf der [Live-Seite](https://affenterminal.livelydesert-dd29fc84.germanywestcentral.azurecontainerapps.io/) im Systembrowser vergleichen. Die eingebettete WebView merkt sich die Auswahl und hat eigene Anmeldedaten. Eine erneute Anmeldung kann nötig sein.
+3. Bei erneutem Fehler HyperOS-, Android-, Browser- und WebView-Version sowie den letzten sichtbaren Bildschirm erfassen. Mit verbundenem Gerät direkt nach dem Fehler `adb logcat -b crash -d` und `adb logcat -d -s AffenTerminalStartup AndroidRuntime chromium` prüfen. Nur relevante, anonymisierte Zeilen weitergeben. Vor einer weiteren Änderung zwischen nativem Absturz, Rückkehr aus dem Browser und WebView-Ladefehler unterscheiden.
+
+### Technischer Stand
+
+- **Android** · Quellstand `8e7b57e`, Tag `android-v1.0.1`, APK-Tag `android-apk-v1.0.1`. [StartupActivity.java](android/src/main/java/io/github/tackel0/affentrader/StartupActivity.java) startet die Trusted Web Activity und wechselt bei fehlendem Anbieter, Verbindungsfehler, 3 Sekunden Wartezeit auf die Verbindung oder Rückkehr innerhalb von 4 Sekunden zur WebView. Bei Ladefehlern oder beendetem Renderer erscheint die Startauswahl erneut.
+- **Geprüft für 1.0.1** · Release-Build und Lint liefen mit 0 Fehlern und 4 Warnungen durch. APK-Ausrichtung, Signatur, Zertifikat gegenüber 1.0.0 und Live-`assetlinks.json` sowie GitHub-Download wurden geprüft. SHA-256 der APK `24c5ec33dc595ff24697857323b54046cce87b1164750c57f19a1e0b2149b3dc`. Für Updates Paket-ID `io.github.tackel0.affentrader` und Signaturschlüssel beibehalten, `versionCode` über 2 erhöhen. [Build und Signierung](android/README.md) dokumentiert die Schritte. Schlüssel und Passwort außerhalb von Git halten.
+- **Web** · Vela 0.11.2 (`37a79a2`), Watchlist ohne Technicals mit rollierenden 24 Stunden (`ba9edc2`), [Qualitätsprüfung](docs/quality-audit-2026-12-07.md) (`f71c3a7`), Chart-Rechtsklickmenü und ausgerichtete Watchlist-Spalten (`f041361`) sind integriert. Der Nutzer bevorzugt ein schlichtes Layout. Beim letzten Web-Durchlauf bestanden 2.958 Tests, 98 Viewport-Prüfungen und der Build.
+
+### Repository und offene Umbenennung
+
+- In dieser Cloud liegt der Checkout unter `/workspace/affentrader` auf Branch `work`. Ziel ist [Tackel0/affentrader](https://github.com/Tackel0/affentrader) auf `main`. Git-Autor lokal **tackel**. Vor dem Arbeiten `git status` prüfen. Die lokale Änderung an `public/workers/session-profile.js` bestand bereits vor der Übergabe. Sie wurde bewusst ausgelassen und soll erhalten bleiben.
+- Der Nutzer möchte das GitHub-Repository in **tradinglook** umbenennen. GitHub lehnte den Versuch mit HTTP 403 ab. Der Integration fehlte `administration:write`. Bei ausreichendem Zugriff zuerst den aktuellen Namen prüfen, dann umbenennen und Remote, Release-Links und Deployment prüfen. Die Android-Paket-ID bleibt für bestehende Installationen gleich.
+
+Die folgenden Abschnitte dokumentieren die Entwicklung und frühere Arbeitsumgebungen. Für aktuelle Prioritäten gilt die Übergabe oben.
 
 ---
 
@@ -793,7 +814,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/package-azure.ps
 
 ---
 
-## 7. Known Limitations & Next Priorities for ChatGPT / Codex
+## 7. Historical notes and optional extensions
 
 1. **Completed in Pass 2026-11-18 — GitHub Actions 4-Job Gate (`AZURE_CREDENTIALS`), `/api/health` Smoke Check & Auto-Rollback:** `.github/workflows/deploy-azure.yml` runs `verify`, `e2e_browser` (`verify-terminal-e2e-browser.mjs`), and `mobile_viewport_audit` (`verify-mobile-viewports.mjs`) on `ubuntu-24.04` before `deploy` pushes the staged standalone layer (`stage-azure-standalone.mjs` + `push-acr-image.mjs`) to `affenterminal` (`affentrader-rg`), verifies `/api/health`, `/login`, `/manifest.webmanifest`, `/icons/icon-192.png`, and `/sw.js` live, and rolls back automatically on failure.
 2. **Completed in Pass 2026-11-17 — Multi-Target OCO Scaling Legs (`OpportunitiesHub` & `TradingPanel`):** `"Bracket-Order vorbereiten"` now splits distinct `target1`/`target2` levels into 50/50 `exitLevels` legs (`lib/trading/exitLevels.ts` `scaleExitLevels`), and `TradingPanel` proportionally rescales staged exit legs across manual qty edits and fee-/limit-safe `25%`/`50%`/`100%` quick-size buttons.
