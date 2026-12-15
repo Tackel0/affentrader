@@ -1,3 +1,4 @@
+import { splitCsv } from "./csv";
 import { csvEscape } from "./watchlist";
 import { isSymbolId } from "./symbolId";
 
@@ -140,28 +141,6 @@ export function lotsToCsv(lots: readonly Lot[]): string {
           .join(","),
       ),
   ].join("\r\n");
-}
-
-function splitCsv(line: string): string[] {
-  const out: string[] = [];
-  let current = "";
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (quoted) {
-      if (c === '"' && line[i + 1] === '"') {
-        current += '"';
-        i++;
-      } else if (c === '"') quoted = false;
-      else current += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ",") {
-      out.push(current);
-      current = "";
-    } else current += c;
-  }
-  out.push(current);
-  return out;
 }
 
 export interface ParsedLots {

@@ -251,13 +251,14 @@ export const useWatchlistStore = create<WatchlistState>()(
       importText: (text, options) => {
         const { lists, activeId } = get();
         const { mode } = options;
-        const { entries, rejected } = parseWatchlistText(text);
+        const { entries, rejected, flags: importedFlags } = parseWatchlistText(text);
         const unchanged = { added: 0, rejected, truncated: false };
         if (mode === "new" && lists.length >= MAX_LISTS) return { ...unchanged, reason: "list-limit" };
         const active = lists.find(list => list.id === activeId) ?? lists[0];
         const existing = mode === "append" ? active.symbols : [];
         const known = new Set(existing);
         const symbols = [...existing];
+        const flags: Record<string, WatchFlag> = mode === "append" ? { ...active.flags } : {};
         const available = MAX_LIST_SYMBOLS - countSymbols(existing);
         let added = 0;
         let truncated = false;
@@ -280,18 +281,17 @@ export const useWatchlistStore = create<WatchlistState>()(
           if (section) symbols.push(section);
           section = undefined;
           symbols.push(entry);
+          const personal = mode === "replace" ? active.flags?.[entry] : undefined;
+          const color = personal ?? importedFlags[entry];
+          if (color) flags[entry] = color;
           added++;
         }
         if (!added) return { ...unchanged, truncated, reason: truncated ? "full" : duplicate ? "duplicate" : "empty" };
         if (mode === "new") {
           const id = crypto.randomUUID();
           const name = options.name?.trim().slice(0, 40) || "Imported list";
-          set({ lists: [...lists, { id, name, symbols }], activeId: id });
+          set({ lists: [...lists, { id, name, symbols, flags }], activeId: id });
         } else {
-          const retained = new Set(symbols);
-          const flags = mode === "replace"
-            ? Object.fromEntries(Object.entries(active.flags ?? {}).filter(([symbol]) => retained.has(symbol)))
-            : active.flags;
           set({ lists: lists.map(list => list === active ? { ...list, symbols, flags } : list) });
         }
         return { added, rejected, truncated };

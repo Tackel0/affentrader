@@ -7,6 +7,7 @@ import {
   MAX_LIST_SYMBOLS,
   normalizeSymbol,
   parseWatchlistText,
+  serializeWatchlist,
   sortEntries,
   watchlistCsv,
 } from "@/lib/watchlist";
@@ -56,6 +57,29 @@ describe("importing lists", () => {
     const csv = "symbol,last,change\r\nBTCUSDT,81000,1.2\r\nETHUSDT,2400,-0.4\r\n";
     expect(parseWatchlistText(csv).entries).toEqual(["BTCUSDT", "ETHUSDT"]);
     expect(parseWatchlistText("BTCUSDT,81000,1.5\nETHUSDT,2400,2").entries).toEqual(["BTCUSDT", "ETHUSDT"]);
+  });
+  it("keeps chart sources and quoted section names across both exports", () => {
+    const entries = ['###Symbols, "US"', "IEX:AAPL", "SIP:GOOGL", "KRK:BTC/USD",
+      "BYBIT:LINEAR:ETHUSDT", "BYBIT:SPOT:BTCUSDC", "HL:kPEPE", "YF:^GSPC", "BTCUSDT"];
+    for (const text of [serializeWatchlist(entries), watchlistCsv(entries, {})]) {
+      expect(parseWatchlistText(text).entries).toEqual(entries);
+      expect(parseWatchlistText(text).rejected).toEqual([]);
+    }
+  });
+  it("uses the named symbol column even after quoted fields and ignores empty cells", () => {
+    const text = '\nName," Symbol ",Price\n"Alphabet, Inc.",SIP:GOOGL,120\nApple,,100\nTesla,TSLAUSDT,200';
+    expect(parseWatchlistText(text).entries).toEqual(["SIP:GOOGL", "TSLAUSDT"]);
+    expect(parseWatchlistText("Name;Symbol;Last\nBitcoin;KRK:BTC/EUR;200,50").entries).toEqual(["KRK:BTC/EUR"]);
+  });
+  it("does not silently convert malformed provider IDs into stocks", () => {
+    expect(parseWatchlistText("KRK:BTCUSD IEX:123 NASDAQ:AAPL")).toMatchObject({
+      entries: ["YF:AAPL"], rejected: ["KRK:BTCUSD", "IEX:123"],
+    });
+  });
+  it("distinguishes section names and numeric tickers from headers and prices", () => {
+    expect(parseWatchlistText("###Funds,Symbol\nBTC,1000PEPEUSDT").entries)
+      .toEqual(["###Funds,Symbol", "BTCUSDT", "1000PEPEUSDT"]);
+    expect(parseWatchlistText("\tSymbol\tLast\nApple\tIEX:AAPL\t200").entries).toEqual(["IEX:AAPL"]);
   });
   it("handles a byte-order mark", () => {
     expect(parseWatchlistText("﻿BTCUSDT").entries).toEqual(["BTCUSDT"]);
@@ -184,6 +208,17 @@ describe("watchlist store", () => {
     useWatchlistStore.setState({ lists, activeId: "0" });
     expect(useWatchlistStore.getState().importText("ETH", { mode: "new" }).added).toBe(0);
     expect(useWatchlistStore.getState().lists).toBe(lists);
+  });
+  it("restores exported colors without overriding personal colors or importing unknown flags", () => {
+    const store = useWatchlistStore.getState();
+    store.setFlag("BTCUSDT", "red");
+    const csv = watchlistCsv(["BTCUSDT", "IEX:AAPL"], {}, { BTCUSDT: "blue", "IEX:AAPL": "green" });
+    store.importText(csv, { mode: "replace" });
+    expect(useWatchlistStore.getState().lists[0].flags).toEqual({ BTCUSDT: "red", "IEX:AAPL": "green" });
+    store.importText(csv, { mode: "new" });
+    expect(useWatchlistStore.getState().lists.at(-1)?.flags).toEqual({ BTCUSDT: "blue", "IEX:AAPL": "green" });
+    store.importText("symbol,flag\nETH,pink\nSOL,orange\nBTC,purple", { mode: "append" });
+    expect(useWatchlistStore.getState().lists.at(-1)?.flags).toEqual({ BTCUSDT: "blue", "IEX:AAPL": "green", SOLUSDT: "orange" });
   });
   it("creates the preset with unique chartable US listings and benchmark futures", () => {
     useWatchlistStore.getState().openLiquidMarkets();

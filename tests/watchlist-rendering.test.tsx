@@ -218,3 +218,18 @@ it("prevents stale input from being submitted after a file error", async () => {
   await screen.findByText(/Could not read this file/);
   expect((input as HTMLTextAreaElement).value).toBe("");
 });
+
+it("imports the selected CSV file using the symbol and flag columns", async () => {
+  useWatchlistStore.setState({ activeId: "a", lists: [{ id: "a", name: "A", symbols: ["BTCUSDT"] }] });
+  render(<Watchlist />);
+  fireEvent.click(screen.getByRole("button", { name: "Watchlist options" }));
+  fireEvent.click(screen.getByText("Import list…"));
+  const file = document.querySelector('input[type="file"]')!;
+  const csv = 'Name,Flag,Symbol\n"Alphabet, Inc.",purple,SIP:GOOGL';
+  fireEvent.change(file, { target: { files: [{ size: csv.length, text: async () => csv }] } });
+  await waitFor(() => expect((screen.getByLabelText("Symbols to import") as HTMLTextAreaElement).value).toBe(csv));
+  fireEvent.click(screen.getByRole("button", { name: "Import" }));
+  expect(useWatchlistStore.getState().lists[0]).toMatchObject({
+    symbols: ["BTCUSDT", "SIP:GOOGL"], flags: { "SIP:GOOGL": "purple" },
+  });
+});

@@ -1,6 +1,7 @@
 import type { Quote, WatchFlag } from "@/types/trading";
 import { baseVolume, notionalVolume, quoteRange } from "./market/quoteMetrics";
-import { hyperliquidSymbol, isHyperliquidCoin, isYahooTicker, yahooSymbol } from "./symbolId";
+import { splitCsv } from "./csv";
+import { isSymbolId, hyperliquidSymbol, isHyperliquidCoin, isYahooTicker, yahooSymbol } from "./symbolId";
 
 /** Hard limit per list, matching TradingView Premium. */
 export const MAX_LIST_SYMBOLS = 1000;
@@ -57,37 +58,62 @@ export function normalizeSymbol(raw: string): string | null {
 export interface ParsedList {
   entries: string[];
   rejected: string[];
+  flags: Record<string, WatchFlag>;
+}
+
+function watchlistHeader(line: string) {
+  if (isSection(line.trim())) return null;
+  for (const separator of [",", ";", "\t"]) {
+    const columns = splitCsv(line, separator).map(field => field.trim().toLowerCase());
+    const symbol = columns.indexOf("symbol");
+    if (symbol !== -1) return { separator, symbol, flag: columns.indexOf("flag") };
+  }
+  return null;
+}
+
+function importedSymbol(token: string) {
+  // Preserve native IDs before the generic exchange-to-Yahoo fallback.
+  const id = token.toUpperCase();
+  if (/^(IEX|SIP|KRK|BYBIT):/.test(id)) return isSymbolId(id) ? id : null;
+  return normalizeSymbol(token);
 }
 
 /** Parse pasted text or CSV into list entries, keeping `###Section` headers. */
 export function parseWatchlistText(text: string): ParsedList {
   const entries: string[] = [];
   const rejected: string[] = [];
+  const flags: Record<string, WatchFlag> = {};
   const seen = new Set<string>();
-  const lines = text.replace(/^﻿/, "").split(/\r?\n/);
-  const csvHeader = lines[0]?.toLowerCase().includes("symbol");
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(line => line.trim());
+  const header = watchlistHeader(lines[0] ?? "");
   for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();
-    if (!trimmed || (index === 0 && csvHeader)) continue;
-    if (trimmed.startsWith(SECTION_PREFIX)) {
-      entries.push(makeSection(trimmed.slice(SECTION_PREFIX.length)));
+    if (index === 0 && header) continue;
+    const fields = header ? splitCsv(line, header.separator) : [];
+    const value = header ? fields[header.symbol]?.trim() : trimmed;
+    if (!value) continue;
+    if (isSection(value)) {
+      entries.push(makeSection(value.slice(SECTION_PREFIX.length)));
       continue;
     }
-    // CSV exports lead with the symbol; free text may separate with , ; or spaces.
-    const tokens = csvHeader || trimmed.includes(",") && /^[^,]+,\s*[-\d.]/.test(trimmed)
-      ? [trimmed.split(",")[0]]
-      : trimmed.split(/[\s,;]+/);
+    const flag = header ? fields[header.flag]?.trim().toLowerCase() : undefined;
+    // Headerless price exports begin with a ticker and a numeric cell.
+    const tokens = header ? [value] : /^[^,]+,\s*-?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:,|$)/.test(value)
+      ? [value.split(",")[0]]
+      : value.split(/[\s,;]+/);
     for (const token of tokens) {
       if (!token) continue;
-      const symbol = normalizeSymbol(token);
+      const symbol = importedSymbol(token);
       if (!symbol) rejected.push(token);
       else if (!seen.has(symbol)) {
         seen.add(symbol);
         entries.push(symbol);
+        const color = FLAG_ORDER.find(color => color === flag);
+        if (color) flags[symbol] = color;
       }
     }
   }
-  return { entries, rejected };
+  return { entries, rejected, flags };
 }
 
 /** Plain-text export: one symbol per line with `###Section` headers. */

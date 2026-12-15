@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Watchlist · Handelsplätze und Farben beim erneuten Import
+
+- Alle vier GitHub-Jobs für `333f259` waren erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261215220413-333f2598`.
+- Vier Tests reproduzierten verlorene oder falsch zugeordnete Datenquellen, die falsche CSV-Spalte und fehlende Farben. `lib/watchlist.ts` prüft beim Import die internen Kennungen für IEX, SIP, Kraken und Bybit. Ungültige Kennungen dieser Anbieter werden abgelehnt. Bybit benötigt die Kategorie, etwa `BYBIT:LINEAR:ETHUSDT`. Die allgemeine Symbolauflösung für Alarme bleibt unverändert.
+- CSV-Dateien mit der Spalte `symbol` können Komma, Semikolon oder Tabulator als Trennzeichen verwenden. Die Spaltenreihenfolge ist frei. `lib/csv.ts` enthält die bisherige Lesefunktion aus dem Portfolio und unterstützt Anführungszeichen innerhalb einer Zeile. Pro Datensatz wird eine Zeile erwartet. TXT enthält weiterhin keine Farben.
+- `stores/useWatchlistStore.ts` übernimmt bekannte Farben aus der CSV-Spalte `flag`. Beim Ersetzen hat eine vorhandene persönliche Markierung Vorrang. Beim Anhängen bleiben bereits vorhandene Einträge unverändert.
+- Produktionsbuild, 98 Chromium-Szenarien (360 × 800 bis 1440 × 900), 243 Tests in 22 Dateien und Biome für die sechs geänderten Quell- und Testdateien bestanden. Der Dialogtest importiert `SIP:GOOGL` mit Farbmarkierung über die Dateiauswahl.
+
 ## Watchlist-Import · Schutz vor leeren Ersetzungen
 
 - Für `6ac0a14` waren alle vier GitHub-Jobs erfolgreich. Azure meldete die Revision `affenterminal--r20261215204955-6ac0a14e` als gesund.
