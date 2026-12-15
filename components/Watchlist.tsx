@@ -2,6 +2,7 @@
 import {currentPriceAlertDraft} from "@/lib/alerts/priceDraft";
 import { SymbolPriceTrend } from "./SymbolPriceTrend";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
 import {
   ChevronDown,
@@ -429,22 +430,30 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
   const [mode, setMode] = useState<"append" | "replace" | "new">("append");
   const [name, setName] = useState("Imported list");
   const [result, setResult] = useState("");
+  const [reading, setReading] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   return (
-    <Modal title="Import watchlist" onClose={onClose} className="small-modal">
+    <Modal title="Import watchlist" onClose={onClose} className="small-modal watchlist-import">
       <form
         onSubmit={(e) => {
           e.preventDefault();
           const outcome = useWatchlistStore.getState().importText(text, { mode, name });
-          useChartStore
-            .getState()
-            .toast(
-              "Watchlist imported",
-              `${outcome.added} symbols${outcome.rejected.length ? ` · ${outcome.rejected.length} not recognized` : ""}${outcome.truncated ? ` · limited to ${MAX_LIST_SYMBOLS}` : ""}`,
-              outcome.added ? "success" : "error",
-            );
-          setResult(outcome.rejected.slice(0, 8).join(", "));
-          if (outcome.added) onClose();
+          if (outcome.reason) {
+            setResult({
+              empty: "No symbols recognized. Check the input and try again.",
+              duplicate: "All recognized symbols are already in this watchlist.",
+              full: "No room for more entries. Try a new watchlist.",
+              "list-limit": "Watchlist limit reached. Choose an existing list.",
+            }[outcome.reason]);
+            return;
+          }
+          const count = outcome.added;
+          useChartStore.getState().toast(
+            outcome.truncated ? "Watchlist partially imported" : "Watchlist imported",
+            `${count} symbol${count === 1 ? "" : "s"}${outcome.rejected.length ? ` · ${outcome.rejected.length} not recognized` : ""}${outcome.truncated ? " · list full" : ""}`,
+            "success",
+          );
+          onClose();
         }}
       >
         <div className="form-body">
@@ -455,11 +464,12 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
               rows={8}
               value={text}
               placeholder={"BTCUSDT\nETHUSDT\n###Layer 1\nSOL, AVAX, DOT"}
-              onChange={(e) => setText(e.target.value)}
+              disabled={reading}
+              onChange={(e) => { setResult(""); setText(e.target.value); }}
             />
           </label>
           <div className="import-actions">
-            <button type="button" className="button small" onClick={() => file.current?.click()}>
+            <button type="button" className="button small" disabled={reading} onClick={() => file.current?.click()}>
               <Upload size={12} /> Choose file
             </button>
             <input
@@ -469,14 +479,28 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
               accept=".txt,.csv,text/plain,text/csv"
               onChange={async (e) => {
                 const f = e.target.files?.[0];
-                if (f && f.size < 2_000_000) setText(await f.text());
                 e.target.value = "";
+                if (!f) return;
+                setText("");
+                if (f.size >= 2_000_000) {
+                  setResult("Choose a file smaller than 2 MB.");
+                  return;
+                }
+                setResult("");
+                setReading(true);
+                try {
+                  setText(await f.text());
+                } catch {
+                  setResult("Could not read this file. Try another file or paste symbols.");
+                } finally {
+                  setReading(false);
+                }
               }}
             />
           </div>
           <label>
             Add to
-            <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
+            <select value={mode} onChange={(e) => { setResult(""); setMode(e.target.value as typeof mode); }}>
               <option value="append">End of this watchlist</option>
               <option value="replace">Replace this watchlist</option>
               <option value="new">A new watchlist</option>
@@ -488,13 +512,13 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
               <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
             </label>
           ) : null}
-          {result ? <p className="error-message">Not recognized: {result}</p> : null}
+          {result ? <p role="alert" className="error-message">{result}</p> : null}
         </div>
         <div className="modal-actions">
           <button type="button" className="button" onClick={onClose}>
             Cancel
           </button>
-          <button className="button primary" disabled={!text.trim()}>
+          <button className="button primary" disabled={reading || !text.trim()}>
             Import
           </button>
         </div>
@@ -1140,7 +1164,10 @@ export function Watchlist({
       {phone && details && <Modal title="Symbol-Details" className="phone-action-sheet symbol-detail-sheet" onClose={() => setDetails(false)}>
         <SymbolDetail symbol={symbol} />
       </Modal>}
-      {form === "import" ? <ImportDialog onClose={() => setForm(null)} /> : null}
+      {form === "import" ? createPortal(
+        <ImportDialog onClose={() => setForm(null)} />,
+        document.getElementById("native-chart-dialog-host") ?? document.body,
+      ) : null}
       {form === "create" || form === "rename" ? (
         <Modal
           title={form === "create" ? "Create watchlist" : "Rename watchlist"}

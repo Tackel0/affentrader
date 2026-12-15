@@ -1637,9 +1637,10 @@ async function run() {
         await waitForPagePredicate(cdp, '!!document.querySelector(\'.flow-settings-dialog [aria-label="Trade side filter"]\')', "tape filters open on demand");
         recordAudit(vp, "/ tape filters", await inspectViewportDom(cdp, true));
         await tapWorkspaceTarget(cdp, '.flow-settings-dialog [aria-label="Close dialog"]', 44);
+        await waitForPagePredicate(cdp, '!document.querySelector(".flow-settings-dialog")', "tape filters close");
         await tapWorkspaceTarget(cdp, '.flow-switch button:nth-child(2)', 36);
-        await waitForPagePredicate(cdp, 'window.__publishMarketFixture()', "refresh the displayed order book");
-        await waitForPagePredicate(cdp, `!document.querySelector('.trade-tape') && !!document.querySelector('.orderbook .book-view-row')`, "the order book gets the full phone width");
+        await waitForPagePredicate(cdp, `!!document.querySelector('.orderflow-panel[data-pane="book"] .orderbook')`, "order book mounts before depth update");
+        await waitForPagePredicate(cdp, `window.__publishMarketFixture() && !document.querySelector('.trade-tape') && !!document.querySelector('.orderbook .book-view-row')`, "the order book gets the full phone width");
         recordAudit(vp, "/ order book view", await inspectViewportDom(cdp, true));
         await tapWorkspaceTarget(cdp, '.flow-switch button:first-child', 36);
       }
@@ -2051,6 +2052,25 @@ async function run() {
             if (!(await cdp.send("Runtime.evaluate", { expression: '!document.querySelector(".phone-watchlist .row-remove")', returnByValue: true })).result.value) {
               throw new Error("Watchlist shows destructive actions before entering editing mode");
             }
+            await tapWorkspaceTarget(cdp, '.phone-watchlist [aria-label="Watchlist options"]', 36);
+            await waitForPagePredicate(cdp, '!!document.querySelector(".watchlist-more-menu")', "watchlist options open");
+            await cdp.send("Runtime.evaluate", { expression: `[...document.querySelectorAll('.watchlist-more-menu button')]
+              .find(button => button.textContent.includes('Import list'))?.click()` });
+            await waitForPagePredicate(cdp, '!!document.querySelector(".small-modal textarea")', "watchlist import opens");
+            await tapWorkspaceTarget(cdp, ".small-modal textarea");
+            await waitForPagePredicate(cdp, 'document.activeElement?.matches(".watchlist-import textarea")', "watchlist textarea receives focus");
+            await cdp.send("Input.insertText", { text: "???" });
+            await waitForPagePredicate(cdp, '!!document.querySelector(".watchlist-import button.primary:enabled")', "watchlist import ready");
+            await tapWorkspaceTarget(cdp, ".watchlist-import button.primary", 44);
+            await waitForPagePredicate(cdp, `(() => {
+              const error = document.querySelector('.small-modal [role="alert"]');
+              const rect = error?.getBoundingClientRect();
+              const submit = document.querySelector('.watchlist-import button.primary').getBoundingClientRect();
+              return submit.bottom <= innerHeight && error?.textContent.includes("No symbols recognized") && rect.left >= 0 && rect.right <= innerWidth
+                && rect.bottom <= innerHeight && error.scrollWidth <= error.clientWidth;
+            })()`, "invalid import shows readable feedback on phone");
+            await tapWorkspaceTarget(cdp, ".watchlist-import .modal-actions button:first-child", 44);
+            await waitForPagePredicate(cdp, '!document.querySelector(".small-modal")', "watchlist import closes");
             await tapWorkspaceTarget(cdp, ".phone-watchlist-actions button:first-child", 44);
             await waitForPagePredicate(cdp, '!!document.querySelector(".phone-watchlist .row-remove")', "phone watchlist edit actions are accessible");
             await tapWorkspaceTarget(cdp, ".phone-watchlist-actions button:first-child", 44);

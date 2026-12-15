@@ -3,6 +3,7 @@ import {
   columnValue,
   isSection,
   makeSection,
+  MAX_LISTS,
   MAX_LIST_SYMBOLS,
   normalizeSymbol,
   parseWatchlistText,
@@ -153,6 +154,36 @@ describe("watchlist store", () => {
     expect(target.flags).toEqual({ BTCUSDT: "green", ETHUSDT: "blue" });
     expect(source.symbols).toEqual([]);
     expect(source.flags).toEqual({});
+  });
+  it("keeps the original list and flags on an unusable replacement", () => {
+    const store = useWatchlistStore.getState();
+    store.setFlag("BTCUSDT", "red");
+    const before = useWatchlistStore.getState().lists;
+    expect(store.importText("###Only\n???", { mode: "replace" }).added).toBe(0);
+    expect(useWatchlistStore.getState().lists).toBe(before);
+    store.importText("ETH,BTC", { mode: "replace" });
+    expect(useWatchlistStore.getState().lists[0].flags).toEqual({ BTCUSDT: "red" });
+  });
+  it("counts only additions and never appends an orphan section", () => {
+    const store = useWatchlistStore.getState();
+    expect(store.importText("###Old\nBTC", { mode: "append" }).added).toBe(0);
+    expect(store.importText("BTC,ETH,ETH", { mode: "append" }).added).toBe(1);
+    expect(useWatchlistStore.getState().lists[0].symbols).toEqual(["BTCUSDT", "ETHUSDT"]);
+    store.addSymbols(Array.from({ length: MAX_LIST_SYMBOLS - 2 }, (_, i) => `S${i}USDT`));
+    expect(store.importText("SOL", { mode: "append" })).toMatchObject({ added: 0, truncated: true });
+  });
+  it("respects the serialized row budget when importing sections", () => {
+    const rows = Array.from({ length: 1099 }, (_, i) => makeSection(String(i)));
+    useWatchlistStore.setState({ lists: [{ id: "a", name: "A", symbols: rows }] });
+    const store = useWatchlistStore.getState();
+    expect(store.importText("ETH\n###More\nSOL", { mode: "append" })).toMatchObject({ added: 1, truncated: true });
+    expect(useWatchlistStore.getState().lists[0].symbols).toEqual([...rows, "ETHUSDT"]);
+  });
+  it("reports zero additions at the list limit", () => {
+    const lists = Array.from({ length: MAX_LISTS }, (_, i) => ({ id: String(i), name: "Test", symbols: [] }));
+    useWatchlistStore.setState({ lists, activeId: "0" });
+    expect(useWatchlistStore.getState().importText("ETH", { mode: "new" }).added).toBe(0);
+    expect(useWatchlistStore.getState().lists).toBe(lists);
   });
   it("creates the preset with unique chartable US listings and benchmark futures", () => {
     useWatchlistStore.getState().openLiquidMarkets();

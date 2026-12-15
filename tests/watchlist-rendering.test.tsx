@@ -186,3 +186,35 @@ it("keeps the selection available after a full destination and allows retrying e
   expect(container.querySelector(".selection-bar")).toBeNull();
   expect(useWatchlistStore.getState().lists[2].symbols).toEqual(["BTCUSDT"]);
 });
+
+it("keeps duplicate imports open and lets the user retry with a new symbol", () => {
+  useWatchlistStore.setState({ activeId: "a", lists: [{ id: "a", name: "A", symbols: ["BTCUSDT"] }] });
+  render(<Watchlist />);
+  fireEvent.click(screen.getByRole("button", { name: "Watchlist options" }));
+  fireEvent.click(screen.getByText("Import list…"));
+  const input = screen.getByLabelText("Symbols to import");
+  const submit = screen.getByRole("button", { name: "Import" });
+  fireEvent.change(input, { target: { value: "BTC" } });
+  fireEvent.click(submit);
+  expect(screen.getByRole("alert").textContent).toContain("already in this watchlist");
+  fireEvent.change(input, { target: { value: "BTC,ETH" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(submit);
+  expect(screen.queryByLabelText("Symbols to import")).toBeNull();
+  expect(useWatchlistStore.getState().lists[0].symbols).toEqual(["BTCUSDT", "ETHUSDT"]);
+});
+
+it("prevents stale input from being submitted after a file error", async () => {
+  render(<Watchlist />);
+  fireEvent.click(screen.getByRole("button", { name: "Watchlist options" }));
+  fireEvent.click(screen.getByText("Import list…"));
+  const input = screen.getByLabelText("Symbols to import");
+  const file = document.querySelector('input[type="file"]')!;
+  fireEvent.change(input, { target: { value: "ETH" } });
+  fireEvent.change(file, { target: { files: [{ size: 2_000_000 }] } });
+  expect(screen.getByRole("alert").textContent).toContain("2 MB");
+  expect((screen.getByRole("button", { name: "Import" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(file, { target: { files: [{ size: 20, text: vi.fn().mockRejectedValue(new Error()) }] } });
+  await screen.findByText(/Could not read this file/);
+  expect((input as HTMLTextAreaElement).value).toBe("");
+});

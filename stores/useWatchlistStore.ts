@@ -48,31 +48,10 @@ interface WatchlistState {
   importText: (
     text: string,
     options: { mode: "append" | "replace" | "new"; name?: string },
-  ) => { added: number; rejected: string[]; truncated: boolean };
+  ) => { added: number; rejected: string[]; truncated: boolean; reason?: "empty" | "duplicate" | "full" | "list-limit" };
 }
 // Workspace serialization also limits the total number of rows, including sections.
 const MAX_LIST_ROWS = 1100;
-const unique = (entries: string[]) => {
-  const seen = new Set<string>();
-  return entries.filter((e) => {
-    if (isSection(e)) return true;
-    if (seen.has(e)) return false;
-    seen.add(e);
-    return true;
-  });
-};
-const capped = (entries: string[]) => {
-  const out: string[] = [];
-  let symbols = 0;
-  for (const entry of entries) {
-    if (!isSection(entry)) {
-      if (symbols >= MAX_LIST_SYMBOLS) continue;
-      symbols++;
-    }
-    out.push(entry);
-  }
-  return out;
-};
 const countSymbols = (entries: readonly string[]) =>
   entries.filter((e) => !isSection(e)).length;
 export const useWatchlistStore = create<WatchlistState>()(
@@ -270,36 +249,52 @@ export const useWatchlistStore = create<WatchlistState>()(
       setColumns: (columns) => set({ columns }),
       setSort: (sort) => set({ sort }),
       importText: (text, options) => {
-        const parsed = parseWatchlistText(text);
-        const all = unique(parsed.entries);
-        const entries = capped(all);
-        const truncated = countSymbols(all) > countSymbols(entries);
-        if (options.mode === "new") {
+        const { lists, activeId } = get();
+        const { mode } = options;
+        const { entries, rejected } = parseWatchlistText(text);
+        const unchanged = { added: 0, rejected, truncated: false };
+        if (mode === "new" && lists.length >= MAX_LISTS) return { ...unchanged, reason: "list-limit" };
+        const active = lists.find(list => list.id === activeId) ?? lists[0];
+        const existing = mode === "append" ? active.symbols : [];
+        const known = new Set(existing);
+        const symbols = [...existing];
+        const available = MAX_LIST_SYMBOLS - countSymbols(existing);
+        let added = 0;
+        let truncated = false;
+        let duplicate = false;
+        // Commit a section only together with its first new symbol.
+        let section: string | undefined;
+        for (const entry of entries) {
+          if (isSection(entry)) {
+            section = entry;
+            continue;
+          }
+          if (known.has(entry)) {
+            duplicate = true;
+            continue;
+          }
+          if (added >= available || symbols.length + (section ? 2 : 1) > MAX_LIST_ROWS) {
+            truncated = true;
+            break;
+          }
+          if (section) symbols.push(section);
+          section = undefined;
+          symbols.push(entry);
+          added++;
+        }
+        if (!added) return { ...unchanged, truncated, reason: truncated ? "full" : duplicate ? "duplicate" : "empty" };
+        if (mode === "new") {
           const id = crypto.randomUUID();
-          set((s) =>
-            s.lists.length >= MAX_LISTS
-              ? s
-              : {
-                  lists: [
-                    ...s.lists,
-                    { id, name: (options.name ?? "Imported list").trim().slice(0, 40) || "Imported list", symbols: entries },
-                  ],
-                  activeId: id,
-                },
-          );
-        } else
-          set((s) => ({
-            lists: s.lists.map((l) => {
-              if (l.id !== s.activeId) return l;
-              if (options.mode === "replace") return { ...l, symbols: entries, flags: {} };
-              const have = new Set(l.symbols);
-              return {
-                ...l,
-                symbols: capped([...l.symbols, ...entries.filter((e) => isSection(e) || !have.has(e))]),
-              };
-            }),
-          }));
-        return { added: countSymbols(entries), rejected: parsed.rejected, truncated };
+          const name = options.name?.trim().slice(0, 40) || "Imported list";
+          set({ lists: [...lists, { id, name, symbols }], activeId: id });
+        } else {
+          const retained = new Set(symbols);
+          const flags = mode === "replace"
+            ? Object.fromEntries(Object.entries(active.flags ?? {}).filter(([symbol]) => retained.has(symbol)))
+            : active.flags;
+          set({ lists: lists.map(list => list === active ? { ...list, symbols, flags } : list) });
+        }
+        return { added, rejected, truncated };
       },
     }),
     { name: accountScopedName("affentrader-watchlists-v1") },

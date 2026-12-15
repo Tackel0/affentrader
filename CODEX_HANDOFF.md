@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Watchlist-Import · Schutz vor leeren Ersetzungen
+
+- Für `6ac0a14` waren alle vier GitHub-Jobs erfolgreich. Azure meldete die Revision `affenterminal--r20261215204955-6ac0a14e` als gesund.
+- Vier Regressionstests reproduzierten Datenverlust bei unbrauchbaren Ersetzungen, falsche Importzahlen bei Duplikaten, überschrittene Zeilenlimits und Schein-Erfolge beim Listenlimit. `stores/useWatchlistStore.ts` schreibt erst ab einem importierbaren Symbol. Beim Ersetzen bleiben Farben für enthaltene Symbole erhalten. Bei teilweise gültiger Eingabe ersetzt der gültige Teil weiterhin die Liste. Frühere Verluste werden nicht rückgängig gemacht.
+- Beim Anhängen zählen nur neue Symbole. Abschnittstitel werden zusammen mit dem ersten neuen Symbol eingefügt. Leere Abschnitte entfallen. Die Grenzen liegen bei 1.000 Symbolen, 1.100 Zeilen und 100 Listen. `components/Watchlist.tsx` hält den Dialog bei fehlgeschlagenem Import offen und verhindert nach Dateifehlern die Übernahme alter Eingaben.
+- Bei 390 × 844 lag die Unterkante des Importbuttons bei 868 px. Der Importdialog nutzt jetzt den zentralen Dialogbereich statt der Seitenleiste. Auf Touchgeräten und kleinen Bildschirmen sind die Formularfelder und Schaltflächen mindestens 44 px hoch. Der Chromium-Test prüft den sichtbaren Button, die Fehlermeldung und das Schließen per Touch. Beim Orderbuch wartet der Test auf den Ansichtswechsel und liefert simulierte Marktdaten bis zur ersten sichtbaren Zeile.
+- Produktionsbuild, 67 gezielte Tests und alle 98 Chromium-Szenarien bestanden. Biome meldete eine bestehende Warnung zur Abhängigkeit `active.id` beim Zurücksetzen der Auswahl.
+
 ## Sicherer Watchlist-Wechsel und Mehrfachauswahl · 15. Dezember 2026
 
 - Alle vier GitHub-Jobs für `1a89383` waren erfolgreich. Die Azure-Statusprüfung bestätigte die zugehörige Revision.

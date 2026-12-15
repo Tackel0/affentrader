@@ -559,6 +559,11 @@
   display: flex;
   gap: 8px;
 }
+@media (pointer: coarse), (max-width: 680px) {
+  .watchlist-import form :is(.button, select, input:not([type="file"])) {
+    min-height: 44px;
+  }
+}
 .list-count {
   margin-left: 10px;
   color: var(--muted);
