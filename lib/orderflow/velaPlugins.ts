@@ -55,7 +55,7 @@ import { registerFixedProfileConstruction } from "@/lib/drawings/fixedProfilePlu
 import { registerAnchoredVwapConstruction } from "@/lib/drawings/anchoredVwapPlugin";
 import { vwapBandsDescriptor } from "./vwapBandsIndicator";
 import { footprintUpdates } from "./footprintUpdates";
-import { VisibleProfileCache, visibleProfileDescriptor } from "./visibleProfile";
+import { VisibleProfileCache, visibleProfileDescriptor, visibleProfileRange } from "./visibleProfile";
 import { paintVisibleProfile } from "./visibleProfileRenderer";
 import { studyTradeSource } from "./studyTradeSource";
 import { nativeReplayBoundary } from "@/lib/chart/replayClock";
@@ -366,10 +366,11 @@ export function registerOrderflowPlugins() {
       const snapshot = paintVisibleProfile(ctx, args, cache, cell, repaint, (title, message) => current ? routeStudyNotice(cache, current, title, message) : false);
       if (!snapshot || !current || !data?.__afProfileId) { clear(); return; }
       if (publishedCell && publishedCell !== current.id) clear();
-      const range = args.coords.visibleLogicalRange(), from = Math.max(0, Math.ceil(range.from)), to = Math.min(args.coords.barCount - 1, Math.floor(range.to));
+      const { from, to } = args.coords.visibleLogicalRange();
+      const range = visibleProfileRange(from, to, args.coords.barCount);
       publishVisibleProfileSurface(current.id, token, { ...snapshot, ...current, id: data.__afProfileId,
         epoch: useChartStore.getState().marketEpochs[current.symbol] ?? 0, sourceStamp: rangeProfileSourceStamp(current.symbol, current.timeframe),
-        viewport: to >= from ? { from: args.coords.logicalToTime(from), to: args.coords.logicalToTime(to) } : null });
+        viewport: range ? { from: args.coords.logicalToTime(range.first), to: args.coords.logicalToTime(range.last) } : null });
       publishedCell = current.id;
     }, (args) => {
       if (args.data) return true;

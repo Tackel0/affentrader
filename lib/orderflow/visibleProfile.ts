@@ -20,6 +20,14 @@ export function visibleProfileSettings(values: Record<string, unknown>): Visible
   if (values.volumeSource === "Classified executions") result.volumeSource = values.volumeSource;
   return result;
 }
+// Match Vela getVisibleRange(): logical indices mark candle centers. Rounding
+// outward includes the renderer’s overscan and can shift the entire price grid.
+export function visibleProfileRange(from: number, to: number, count: number) {
+  const first = Math.max(0, Math.ceil(from));
+  const last = Math.min(count - 1, Math.floor(to));
+  return first <= last ? { first, last } : null;
+}
+
 /** Range-aware model: every selected bar is compared by value, so older candle
  * repairs with unchanged endpoints cannot reuse the native's stale memo key. */
 export class VisibleProfileCache {
@@ -28,8 +36,8 @@ export class VisibleProfileCache {
   readonly background = new BackgroundProfile();
   select(bars: readonly OHLCV[], from: number, to: number) {
     if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) throw new Error("The visible bar range is unavailable.");
-    const first = Math.max(0, Math.floor(from)), last = Math.min(bars.length - 1, Math.ceil(to));
-    return first <= last ? bars.slice(first, last + 1) : [];
+    const range = visibleProfileRange(from, to, bars.length);
+    return range ? bars.slice(range.first, range.last + 1) : [];
   }
   read(bars: readonly OHLCV[], from: number, to: number, style: VisibleProfileSettings) {
     return this.cache.read(this.select(bars, from, to), { rows: style.rows, valueAreaPct: style.valueAreaPct, developing: false });

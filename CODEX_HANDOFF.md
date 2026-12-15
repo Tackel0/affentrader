@@ -1,5 +1,11 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Sichtbares Volumenprofil · 15. Dezember 2026
+
+- Alle vier GitHub-Jobs für `10ab803` waren erfolgreich. Der Azure-Status zeigte die passende Revision und einen gesunden Dienst.
+- Beim Verschieben und Zoomen zählte das Visible Range Volume Profile (VRVP) bisher bis zu zwei zusätzliche Kerzen. Hohe Volumina oder extreme Preise außerhalb des Bildes konnten die sichtbaren Balken stark verkleinern. In `lib/orderflow/visibleProfile.ts` und `lib/orderflow/velaPlugins.ts` verwenden Berechnung und Datenanzeige jetzt dieselben Grenzen wie Vela `getVisibleRange()`. Kerzen zählen, wenn ihr Mittelpunkt auf oder zwischen den Rändern liegt. Ohne sichtbaren Mittelpunkt bleibt das Profil leer. Das gilt für OHLCV und klassifizierte Ausführungen. Fixierte und sitzungsbezogene Profile bleiben unverändert.
+- Regressionstests in `tests/range-profiles.test.ts` und `tests/execution-range-native.test.ts` prüfen extreme Nachbarkerzen und leere Bereiche. Produktionsbuild, 195 Profil- und Vela-Tests sowie 98 Chromium-Szenarien bestanden. In einer separaten Chromium-Messung lag die Breite bei 30 % Vorgabe in allen 18 Kombinationen aus 320/768/1440 Pixeln, Pixeldichte 1/2/3 und normaler/invertierter Preisachse innerhalb eines CSS-Pixels des Sollwerts.
+
 ## Chart-Kontextmenü · 15. Dezember 2026
 
 - Für `2bbd826` waren alle vier GitHub-Jobs erfolgreich. Die Azure-Statusprüfung lieferte die zugehörige Revision und einen gesunden Dienst.

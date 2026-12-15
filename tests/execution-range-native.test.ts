@@ -65,6 +65,8 @@ describe("native classified fixed and visible range profiles", () => {
     const args = { data: { volumeSource: "Classified executions", rows: 4 }, bars, coords: { width: 800, visibleLogicalRange: () => range, priceToY: (price: number) => 300 - price }, bounds: { top: 0, height: 300 }, scale: {}, theme: { background: "#000", textColor: "#fff" } } as unknown as RendererLayerArgs;
     paintVisibleProfile(ctx, args, cache, () => cell); expect(text).toContain("VRVP · Classified executions"); expect(text.join(" ")).toContain("1 trades"); expect(text.join(" ")).toContain("buys 3");
     text.length = 0; range = { from: 1, to: 1 }; paintVisibleProfile(ctx, args, cache, () => cell); expect(text.join(" ")).toContain("sells 2");
+    range = { from: .9, to: 1.1 };
+    expect(paintVisibleProfile(ctx, args, cache, () => cell)?.result?.total).toBe(2);
     text.length = 0; trades = []; paintVisibleProfile(ctx, args, cache, () => cell); expect(text.join(" ")).toContain("No observed classified"); expect(rects.every(rect => rect[2] > 0 && rect[3] > 0)).toBe(true);
   });
   it("rejects obsolete background classified input before a native drawing can repaint it", () => {

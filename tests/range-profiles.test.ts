@@ -47,9 +47,9 @@ describe("fixed and visible OHLCV range profiles", () => {
   it("recalculates interior repairs and Replay prefixes with unchanged tail signatures", () => {
     const bars = [bar(0, 0, 4, 1), bar(1, 0, 4, 2), bar(2, 0, 4, 3), bar(3, 0, 4, 4)];
     const cache = new VisibleProfileCache(), style = { ...defaultVisibleProfile(), rows: 4 };
-    expect(cache.read(bars, 1.2, 2.2, style)?.total).toBe(9); bars[1].volume = 20;
-    expect(cache.read(bars, 1.2, 2.2, style)?.total).toBe(27);
-    expect(cache.read(bars.slice(0, 2), 0, 10, style)?.total).toBe(21);
+    expect(cache.read(bars, .8, 3.2, style)?.total).toBe(9); bars[2].volume = 21;
+    expect(cache.read(bars, .8, 3.2, style)?.total).toBe(27);
+    expect(cache.read(bars.slice(0, 2), 0, 10, style)?.total).toBe(3);
     expect(cache.read(bars, 10, 20, style)).toBeNull(); expect(() => cache.read(bars, NaN, 3, style)).toThrow();
   });
   it("validates legacy controls and directs saved catalog entries to the corrected native", () => {
@@ -81,4 +81,25 @@ describe("fixed and visible OHLCV range profiles", () => {
       paintVisibleProfile(ctx, view, new VisibleProfileCache()); expect(outlines).toEqual([]); expect(rects).toHaveLength(1); expect(text.some(s => s.includes("Unavailable"))).toBe(true);
     }
   });
+});
+
+it.each([320, 768, 1440])("keeps offscreen extremes out of the visible profile at %ipx", width => {
+  const bars = [bar(0, 1, 2, 50000), bar(60000, 100, 101, 10), bar(120000, 101, 102, 20), bar(180000, 900, 950, 80000)];
+  const rects: number[][] = [];
+  const ctx = { fillRect: (...args: number[]) => rects.push(args), strokeRect() {} } as unknown as CanvasRenderingContext2D;
+  const view = { data: { rows: 4, widthPct: 30 }, bars,
+    coords: { width, visibleLogicalRange: () => ({ from: .85, to: 2.15 }), priceToY: (p: number) => (102 - p) * 100 },
+    bounds: { top: 0, height: 200 }, scale: {}, theme: { textColor: "#fff" } } as unknown as RendererLayerArgs;
+  const result = paintVisibleProfile(ctx, view, new VisibleProfileCache(), undefined, undefined, () => true);
+  expect(result?.result?.total).toBeCloseTo(30);
+  expect(result).toMatchObject({ first: 60000, last: 120000 });
+  expect(Math.max(...rects.map(r => r[2]))).toBeCloseTo(width * .3);
+});
+
+it("does not invent visible candles after panning beyond history or between centers", () => {
+  const cache = new VisibleProfileCache();
+  expect(cache.select(source, -3, -.8)).toEqual([]);
+  expect(cache.select(source, 1.8, 5)).toEqual([]);
+  expect(cache.select(source, .3, .7)).toEqual([]);
+  expect(cache.select(source, 0, 1)).toEqual(source);
 });
