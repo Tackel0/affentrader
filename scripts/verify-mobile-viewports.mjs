@@ -1853,13 +1853,15 @@ async function run() {
         await tapWorkspaceTarget(cdp, ".workspace-toolbar .symbol-selector", 36);
         await waitForPagePredicate(cdp, '!!document.querySelector(\'.search-modal input[aria-label="Search symbols"]\')', "symbol search opens");
         await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(\'.search-modal input[aria-label="Search symbols"]\').focus()' });
-        await cdp.send("Input.insertText", { text: "Alphabet" });
+        await cdp.send("Input.insertText", { text: "BINANCE:Alphabet" });
         await waitForPagePredicate(cdp, `(() => {
           const row = document.querySelector(".search-modal .symbol-result.highlighted");
           return row?.textContent.includes("GOOGLB") && row.textContent.includes("Binance")
             && row.textContent.includes("269.25") && row.scrollWidth <= row.clientWidth + 1;
         })()`, "Alphabet highlights the Binance token with its price and fits the search row");
-        await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".search-modal input").select()' });
+        await tapWorkspaceTarget(cdp, '.search-modal [aria-label="Clear search"]', 44);
+        await waitForPagePredicate(cdp, `document.activeElement === document.querySelector('.search-modal input')
+          && document.activeElement.value === ''`, "clear keeps the mobile search input focused");
         await cdp.send("Input.insertText", { text: "TSLA" });
         await waitForPagePredicate(cdp, `(() => {
           const sources = Array.from(document.querySelectorAll('.search-modal .result-exchange'));

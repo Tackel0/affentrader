@@ -186,3 +186,70 @@ it("leaves shortcuts, drawing tools and modal editing alone", () => {
     expect(useChartStore.getState().searchOpen).toBe(false);
   } finally { window.removeEventListener("keydown", typeToSearch); }
 });
+
+it("keeps searching until a slow Bybit catalog has settled", async () => {
+  loadCatalog.mockResolvedValueOnce([]);
+  let finish!: (rows: unknown[]) => void;
+  loadBybit.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  useWorkspaceStore.getState().setSearchPreferences({ enabledExchanges: ["bybit"] });
+  useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
+  const { container, getByRole } = render(<SymbolSearch />);
+  fireEvent.change(getByRole("textbox", { name: "Search symbols" }), { target: { value: "ZXTEST" } });
+  await waitFor(() => expect(loadBybit).toHaveBeenCalled());
+  expect(container.querySelector(".empty-state")?.textContent).toContain("Searching");
+  await act(async () => finish([{ category: "linear", ticker: { pair: "ZXTESTUSDT", turnover: 10, price: 1 } }]));
+  expect(container.querySelector(".highlighted")?.textContent).toContain("ZXTEST");
+});
+
+it("returns focus to the input after clearing a search", async () => {
+  loadCatalog.mockResolvedValueOnce(SYMBOLS);
+  useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
+  const { getByRole } = render(<SymbolSearch />);
+  const input = getByRole("textbox", { name: "Search symbols" }) as HTMLInputElement;
+  await act(async () => {});
+  fireEvent.change(input, { target: { value: "ABC" } });
+  const clear = getByRole("button", { name: "Clear search" });
+  clear.focus();
+  fireEvent.click(clear);
+  expect(input.value).toBe("");
+  expect(document.activeElement === input).toBe(true);
+});
+
+it("honours an explicit Binance prefix and the venue filter for Alphabet", async () => {
+  loadCatalog.mockResolvedValueOnce([{ symbol: "GOOGLBUSDT", base: "GOOGLB", name: "GOOGLB", category: "All" }]);
+  useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
+  const { container, getByRole } = render(<SymbolSearch />);
+  await act(async () => {});
+  const input = getByRole("textbox", { name: "Search symbols" });
+  fireEvent.change(input, { target: { value: "binance:GOOGL" } });
+  expect(container.querySelector(".highlighted")?.textContent).toContain("GOOGLB");
+  act(() => useWorkspaceStore.getState().setSearchPreferences({ enabledExchanges: ["yahoo"] }));
+  expect(container.querySelector(".symbol-result")).toBeNull();
+});
+
+it("switches venue while Hyperliquid is pending without leaking its error into Binance", async () => {
+  loadCatalog.mockResolvedValueOnce(SYMBOLS);
+  let fail!: (reason: Error) => void;
+  loadHyperliquid.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+  useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
+  const before = useWorkspaceStore.getState().searchPreferences;
+  const { container, getByRole } = render(<SymbolSearch />);
+  const input = getByRole("textbox", { name: "Search symbols" });
+  fireEvent.change(input, { target: { value: "hyperliquid:ZXTEST" } });
+  await waitFor(() => expect(loadHyperliquid).toHaveBeenCalled());
+  expect(container.querySelector(".empty-state")?.textContent).toContain("Searching");
+  fireEvent.change(input, { target: { value: "BINANCE: BTCUSDT" } });
+  await act(async () => fail(new Error("timeout")));
+  expect(container.textContent).not.toContain("Hyperliquid is temporarily unavailable");
+  expect(container.querySelector(".highlighted")?.textContent).toContain("Binance");
+  expect(useWorkspaceStore.getState().searchPreferences).toEqual(before);
+});
+
+it("buffers the exchange separator while loading the chart search", () => {
+  useChartStore.setState({ searchOpen: false, drawing: "cursor" });
+  window.addEventListener("keydown", typeToSearch);
+  try {
+    for (const key of "BINANCE:GOOGL") fireEvent.keyDown(document.body, { key });
+    expect(useChartStore.getState().searchSeed).toBe("BINANCE:GOOGL");
+  } finally { window.removeEventListener("keydown", typeToSearch); }
+});

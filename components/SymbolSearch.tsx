@@ -92,16 +92,26 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     [perpsRetry, setPerpsRetry] = useState(0),
     [bybitRetry, setBybitRetry] = useState(0),
     [activeSymbol, setActiveSymbol] = useState<string>(),
-    [loading, setLoading] = useState(false);
+    [loading, setLoading] = useState(true),
+    [perpsLoading, setPerpsLoading] = useState(true),
+    [bybitLoading, setBybitLoading] = useState(true),
+    [quotesLoading, setQuotesLoading] = useState(true);
+  const prefix = /^([a-z]+)\s*:/i.exec(query.trim());
+  const venue = SEARCH_EXCHANGES.find(item => item.id === prefix?.[1].toLowerCase())?.id;
+  const term = venue && prefix ? query.trim().slice(prefix[0].length).trim() : query.trim();
+  const sources = useMemo(() => venue
+    ? searchPreferences.enabledExchanges.filter(id => id === venue)
+    : searchPreferences.enabledExchanges, [venue, searchPreferences.enabledExchanges]);
+  const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const close = useCallback(
     () => useChartStore.getState().set({ searchOpen: false, searchSeed: undefined }),
     [],
   );
   useEffect(() => {
-    const timer = setTimeout(() => setDebounced(query), 180);
+    const timer = setTimeout(() => setDebounced(term), 180);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [term]);
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -116,40 +126,47 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
       cancelled = true;
     };
   }, []);
-  const hasQuery = Boolean(debounced.trim());
-  const needsPerps = enabledExchanges.has("hyperliquid") && (market === "perps" || (market === "all" && hasQuery));
+  const hasQuery = Boolean(debounced || venue);
+  const needsPerps = sources.includes("hyperliquid") && (market === "perps" || (market === "all" && hasQuery));
   useEffect(() => {
     if (!needsPerps) return;
     let cancelled = false;
+    setPerpsLoading(true);
     setPerpsError("");
     void hyperliquidCatalog()
       .then(assets => { if (!cancelled) setPerps(assets); })
-      .catch(() => { if (!cancelled) setPerpsError("Hyperliquid is temporarily unavailable."); });
+      .catch(() => { if (!cancelled) setPerpsError("Hyperliquid is temporarily unavailable."); })
+      .finally(() => { if (!cancelled) setPerpsLoading(false); });
     return () => { cancelled = true; };
   }, [needsPerps, perpsRetry]);
-  const needsSnapshots = (enabledExchanges.has("binance") || enabledExchanges.has("kraken"))
+  const needsSnapshots = (sources.includes("binance") || sources.includes("kraken"))
     && (market === "all" || market === "crypto");
   useEffect(() => {
     if (!needsSnapshots) return;
     let cancelled = false;
     const update = (value: SearchMarketSnapshots) => { if (!cancelled) setSnapshots(value); };
-    void searchMarketSnapshots(update).then(update);
+    setQuotesLoading(true);
+    void searchMarketSnapshots(update).then(update).finally(() => {
+      if (!cancelled) setQuotesLoading(false);
+    });
     return () => { cancelled = true; };
   }, [needsSnapshots]);
-  const needsBybit = enabledExchanges.has("bybit") && (hasQuery && (market === "all" || market === "crypto") || market === "perps");
+  const needsBybit = sources.includes("bybit") && (hasQuery && (market === "all" || market === "crypto") || market === "perps");
   useEffect(() => {
     if (!needsBybit) return;
     let cancelled = false;
+    setBybitLoading(true);
     setBybitUnavailable(false);
     void loadBybitCatalog().then(value => {
       if (cancelled) return;
+      setBybitLoading(false);
       setBybit(value);
       setBybitUnavailable(!value.length);
     });
     return () => { cancelled = true; };
   }, [needsBybit, bybitRetry]);
 
-  const searchYahoo = (enabledExchanges.has("yahoo") || enabledExchanges.has("alpaca"))
+  const searchYahoo = (sources.includes("yahoo") || sources.includes("alpaca"))
     && market !== "crypto" && market !== "perps";
   useEffect(() => {
     const text = debounced.trim();
@@ -231,10 +248,10 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     market === "crypto" ? [...crypto, ...krakenRows, ...bybitRows] :
     market === "perps" ? [...perpRows, ...bybitRows] :
     alpaca(market) ? [...(direct ? [direct] : []), ...equityRows] : listings,
-    query.trim(),
+    term,
     150,
-    searchPreferences,
-  ), [market, crypto, krakenRows, perpRows, bybitRows, listings, equityRows, alpaca, direct, query, searchPreferences]);
+    { ...searchPreferences, enabledExchanges: sources },
+  ), [market, crypto, krakenRows, perpRows, bybitRows, listings, equityRows, alpaca, direct, term, sources, searchPreferences]);
 
   useEffect(() => {
     setActiveSymbol(undefined);
@@ -262,7 +279,10 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   const isDefaultPriority = DEFAULT_SEARCH_EXCHANGE_PRIORITY.every(
     (id, index) => searchPreferences.exchangePriority[index] === id,
   );
-  const searching = loading || query.trim() !== debounced.trim() || (searchYahoo && hasQuery && remote.query !== debounced.trim());
+  const searching = term !== debounced || (searchYahoo && debounced !== "" && remote.query !== debounced)
+    || (needsPerps && perpsLoading) || (needsBybit && bybitLoading)
+    || (needsSnapshots && sources.includes("binance") && loading)
+    || (needsSnapshots && sources.includes("kraken") && quotesLoading && !results.length);
   const choose = (row: Row) => {
     if ((row.symbol.startsWith("IEX:") || row.symbol.startsWith("SIP:")) && row.name !== direct?.name) registerSymbolInfo({ symbol: row.symbol, name: row.name, exchange: row.venue, currency: "USD", type: row.type ?? "stock", delayed: row.symbol.startsWith("SIP:"), timezone: "America/New_York" });
     if (row.symbol.startsWith("YF:") && !symbolInfo(row.symbol)) {
@@ -303,6 +323,11 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
       <div className="search-field">
         <Search size={19} />
         <input
+          ref={inputRef}
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="search"
           aria-label="Search symbols"
           aria-controls="symbol-search-results"
           aria-activedescendant={results.length ? `symbol-result-${clampedIndex}` : undefined}
@@ -330,7 +355,9 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
             type="button"
             className="icon-button"
             aria-label="Clear search"
+            onMouseDown={event => event.preventDefault()}
             onClick={() => {
+              inputRef.current?.focus();
               setQuery("");
               setDebounced("");
             }}
@@ -506,7 +533,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
         <span>SYMBOL / NAME</span>
         <span>{market === "all" ? "PRICE" : market === "crypto" ? "SPOT" : market === "perps" ? "PERPETUAL" : alpaca(market) ? `${equityVenue.toUpperCase()} · ALPACA KEY REQUIRED` : "YAHOO FINANCE · DELAYED"}</span>
       </div>
-      <div id="symbol-search-results" className="search-results" ref={resultsRef}>
+      <div id="symbol-search-results" aria-busy={searching} className="search-results" ref={resultsRef}>
         {results.map((s, idx) => (
           <button
             type="button"
@@ -553,14 +580,15 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
                   Alle Börsen aktivieren
                 </button>
               </>
-            ) : perpsError && market === "perps" ? (
+            ) : needsPerps && perpsError && market === "perps" ? (
               <>
                 <span>{perpsError}</span>{" "}
                 <button type="button" className="link-button" onClick={() => setPerpsRetry((n) => n + 1)}>
                   Retry
                 </button>
               </>
-            ) : searching ? "Searching…" : `No symbols match “${query.trim()}”.`}
+            ) : venue && !enabledExchanges.has(venue) ? `${searchExchangeLabel(venue)} ist im Börsenfilter deaktiviert.`
+            : searching ? "Searching…" : `No symbols match “${query.trim()}”.`}
           </div>
         ) : null}
       </div>
@@ -582,7 +610,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
             </button>
           </span>
         ) : null}
-        {market === "all" && hasQuery && perpsError ? (
+        {market === "all" && needsPerps && perpsError ? (
           <span role="status">
             {" "}{perpsError}{" "}
             <button type="button" className="link-button" onClick={() => setPerpsRetry((n) => n + 1)}>

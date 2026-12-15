@@ -5,7 +5,7 @@ export function typeToSearch(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return false;
   const store = useChartStore.getState();
   const buffering = store.searchOpen && store.searchTarget === "chart" && Boolean(store.searchSeed);
-  if (!/^[a-z]$/i.test(event.key) && !(buffering && /^[0-9.-]$/.test(event.key))) return false;
+  if (!/^[a-z]$/i.test(event.key) && !(buffering && /^[0-9.:-]$/.test(event.key))) return false;
   if (store.drawing !== "cursor" || (store.searchOpen && !buffering) || store.commandPaletteOpen) return false;
   const target = event.target;
   if (!(target instanceof Element) || (target !== document.body && !target.closest(".chart-grid"))) return false;

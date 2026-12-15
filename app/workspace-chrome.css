@@ -6072,3 +6072,7 @@ body {
   .search-modal .asset-copy strong { overflow-wrap: anywhere; }
   .search-modal .search-caption { padding-inline: 12px; }
 }
+@media (max-width: 768px), (pointer: coarse) {
+  .search-modal .search-field > .icon-button { width: 44px; height: 44px; }
+  .search-modal .search-field > kbd { display: none; }
+}

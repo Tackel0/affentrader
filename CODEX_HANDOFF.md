@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Direktsuche mit Börsenfilter · 15. Dezember 2026
+
+- Vor dem Durchlauf waren alle vier GitHub-Jobs für `28db31d` erfolgreich. Azure meldete die passende Revision und einen gesunden Dienst.
+- `BINANCE:GOOGL` und `BINANCE:Alphabet` begrenzen die Suche auf Binance. Die Präfixe entsprechen den Anbieter-IDs in `SEARCH_EXCHANGES`. Sie gelten nur für die aktuelle Eingabe und respektieren deaktivierte Börsen. Die Suche ohne Präfix behält die bisherige Sortierung.
+- `components/SymbolSearch.tsx` berücksichtigt noch laufende Katalogabfragen, damit bei langsamen Antworten kein vorzeitiger Leerzustand erscheint. Die Löschtaste hält den Fokus im Suchfeld und hat auf Touch-Geräten eine Trefferfläche von 44 × 44 Pixeln. `lib/chart/typeToSearch.ts` puffert auch den Doppelpunkt.
+- Regressionstests in `tests/symbol-search-rendering.test.tsx` prüfen verzögerte Antworten, Anbieterwechsel, deaktivierte Börsen und Eingabefokus. `scripts/verify-mobile-viewports.mjs` tippt die Löschtaste nach der Alphabet-Suche an und sucht ohne erneutes Fokussieren nach Tesla. Produktionsbuild, 46 gezielte Tests und alle 98 Chromium-Szenarien bestanden.
+
 ## Chart und Direktsuche · 15. Dezember 2026
 
 - Im Chart öffnet ein Buchstabe die Symbolsuche. `lib/chart/typeToSearch.ts` puffert weitere Zeichen bis zum Laden des Dialogs. Eingabefelder, Zeichenmodus und offene Menüs haben Vorrang. Die Auswahl folgt dem Symbol, wenn verspätete Kurse die Ergebnisliste neu sortieren.
