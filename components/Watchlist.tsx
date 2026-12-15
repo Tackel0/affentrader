@@ -693,6 +693,24 @@ export function Watchlist({
       return (listing ? `${listing.name} ${listing.exchange}` : getSymbol(entry).name).toUpperCase().includes(needle);
     });
   }, [active.symbols, flags, filter, flagFilter]);
+  useLayoutEffect(() => {
+    setFilter("");
+    setFlagFilter(null);
+    setSelected(new Set());
+    setEditing(false);
+    setFlagMenu(null);
+    setScroll(0);
+    rowsRef.current?.scrollTo?.(0, 0);
+  }, [active.id]);
+  useLayoutEffect(() => {
+    // Keep off-screen rows selected when scrolling, but never act on filtered-out symbols.
+    setSelected(current => {
+      if (!current.size) return current;
+      const eligible = new Set(matched);
+      const kept = [...current].filter(id => eligible.has(id));
+      return kept.length === current.size ? current : new Set(kept);
+    });
+  }, [matched]);
   const sort = store.sort;
   const needsUsClose = columns.includes("usClosePercent") || sort?.column === "usClosePercent";
   const usCloseTargets = useMemo(
@@ -805,8 +823,6 @@ export function Watchlist({
                   title="Standard-Watchlist hinzufügen"
                   onClick={() => {
                     store.openLiquidMarkets();
-                    setFilter("");
-                    setFlagFilter(null);
                     closeListMenu();
                   }}
                 >
@@ -916,7 +932,10 @@ export function Watchlist({
                 className={flagFilter === f ? "active" : ""}
                 style={{ background: FLAG_COLORS[f] }}
                 title={`Show ${f} flagged`}
-                onClick={() => setFlagFilter(flagFilter === f ? null : f)}
+                onClick={() => {
+                  setFlagFilter(flagFilter === f ? null : f);
+                  resetScroll();
+                }}
               />
             ))}
           </div>}
@@ -931,10 +950,17 @@ export function Watchlist({
               defaultValue=""
               onChange={(e) => {
                 if (!e.target.value) return;
-                const [mode, id] = e.target.value.split(":");
-                store.moveSymbols([...selected], id, mode === "copy");
-                setSelected(new Set());
+                const [mode, ...parts] = e.target.value.split(":");
+                const result = store.moveSymbols([...selected], parts.join(":"), mode === "copy");
                 e.target.value = "";
+                if (result === "ok") setSelected(new Set());
+                else useChartStore.getState().toast(
+                  "Watchlists unverändert",
+                  result === "full"
+                    ? "Die Auswahl passt nicht in die Zielliste. Wähle weniger Symbole oder eine andere Liste."
+                    : "Auswahl oder Zielliste nicht mehr verfügbar.",
+                  "error",
+                );
               }}
             >
               <option value="">Move or copy to…</option>

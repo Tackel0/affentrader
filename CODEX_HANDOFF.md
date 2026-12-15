@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Sicherer Watchlist-Wechsel und Mehrfachauswahl · 15. Dezember 2026
+
+- Alle vier GitHub-Jobs für `1a89383` waren erfolgreich. Die Azure-Statusprüfung bestätigte die zugehörige Revision.
+- `stores/useWatchlistStore.ts` prüft beim Verschieben und Kopieren Quelle, Ziel und Kapazität vor dem ersten Schreibzugriff. Pro Liste gelten 1.000 Symbole und einschließlich Abschnitten 1.100 Zeilen. Bereits vorhandene Symbole zählen nicht doppelt. Bei Platzmangel bleiben beide Listen unverändert, die Auswahl bleibt für einen neuen Versuch erhalten. Farbmarkierungen werden übernommen, bestehende Zielfarben haben Vorrang.
+- `components/Watchlist.tsx` entfernt ausgefilterte Symbole aus der Mehrfachauswahl. Scrollen behält die Auswahl bei. Ein Listenwechsel setzt Text- und Farbfilter, Auswahl, Bearbeitungsmodus und Scrollposition zurück. Die Auswahlleiste passt sich schmalen Seitenleisten an.
+- Produktionsbuild, 61 gezielte Tests und 98 Chromium-Szenarien bestanden. `scripts/verify-mobile-viewports.mjs` prüft die mobile Auswahlleiste und den Wechsel aus einer gefilterten Liste im Bearbeitungsmodus. Die Tests verwenden Testlisten. Zuvor verlorene Einträge werden dadurch nicht wiederhergestellt.
+
 ## Sichtbares Volumenprofil · 15. Dezember 2026
 
 - Alle vier GitHub-Jobs für `10ab803` waren erfolgreich. Der Azure-Status zeigte die passende Revision und einen gesunden Dienst.

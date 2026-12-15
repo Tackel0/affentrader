@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { MAX_LIST_SYMBOLS } from "@/lib/watchlist";
 import { Watchlist } from "@/components/Watchlist";
 import { useQuoteRanges } from "@/hooks/useQuoteRanges";
 import { useOptionsFlow } from "@/hooks/useOptionsFlow";
@@ -146,4 +147,42 @@ it("retains the issuer and token designation after selecting Binance Alphabet", 
   expect(title?.querySelector("p")?.textContent).toBe("GOOGLB / USDT · BINANCE · Token");
   act(() => useChartStore.setState({ symbol: "BTCUSDT" }));
   expect(title?.textContent).not.toContain("Token");
+});
+
+it("drops hidden selections and clears text and flag filters when switching lists", () => {
+  const symbols = ["BTCUSDT", "ETHUSDT", ...Array.from({ length: 12 }, (_, i) => `TEST${i}USDT`)];
+  useWatchlistStore.setState({ activeId: "one", lists: [
+    { id: "one", name: "First", symbols, flags: { ETHUSDT: "red" } },
+    { id: "two", name: "Second", symbols: ["SOLUSDT"] },
+  ] });
+  const { container } = render(<Watchlist />);
+  const assets = container.querySelectorAll(".watchlist-asset");
+  fireEvent.click(assets[0], { ctrlKey: true });
+  fireEvent.click(assets[1], { ctrlKey: true });
+  fireEvent.change(screen.getByLabelText("Filter watchlist"), { target: { value: "ETH" } });
+  expect(container.querySelector(".selection-bar strong")?.textContent).toBe("1 selected");
+  fireEvent.click(screen.getByLabelText("Show red flagged"));
+  fireEvent.click(container.querySelector(".watchlist-select > button")!);
+  fireEvent.click(screen.getByRole("button", { name: /Second/ }));
+  expect(container.querySelector(".watchlist-asset strong")?.textContent).toBe("SOL");
+  expect(container.querySelector(".selection-bar")).toBeNull();
+  expect(screen.queryByLabelText("Filter watchlist")).toBeNull();
+});
+
+it("keeps the selection available after a full destination and allows retrying elsewhere", () => {
+  useWatchlistStore.setState({ activeId: "one", lists: [
+    { id: "one", name: "First", symbols: ["BTCUSDT"] },
+    { id: "full", name: "Full", symbols: Array.from({ length: MAX_LIST_SYMBOLS }, (_, i) => `TEST${i}USDT`) },
+    { id: "other:list", name: "Other", symbols: [] },
+  ] });
+  const { container } = render(<Watchlist />);
+  fireEvent.click(container.querySelector(".watchlist-asset")!, { ctrlKey: true });
+  const picker = screen.getByLabelText("Move or copy to list") as HTMLSelectElement;
+  fireEvent.change(picker, { target: { value: "move:full" } });
+  expect(picker.value).toBe("");
+  expect(useChartStore.getState().toasts.at(-1)?.title).toBe("Watchlists unverändert");
+  expect(container.querySelector(".selection-bar strong")?.textContent).toBe("1 selected");
+  fireEvent.change(picker, { target: { value: "move:other:list" } });
+  expect(container.querySelector(".selection-bar")).toBeNull();
+  expect(useWatchlistStore.getState().lists[2].symbols).toEqual(["BTCUSDT"]);
 });

@@ -111,6 +111,49 @@ describe("watchlist store", () => {
       sort: null,
     });
   });
+  it.each([false, true])("leaves both lists intact if the entire selection cannot fit (copy=%s)", copy => {
+    const store = useWatchlistStore.getState();
+    store.addSymbols(["ETHUSDT"]);
+    store.setFlag("BTCUSDT", "red");
+    store.addSymbols(Array.from({ length: MAX_LIST_SYMBOLS - 1 }, (_, i) => `SYM${i}USDT`), "b");
+    const before = useWatchlistStore.getState().lists;
+    store.moveSymbols(["BTCUSDT", "ETHUSDT"], "b", copy);
+    expect(useWatchlistStore.getState().lists).toBe(before);
+  });
+  it("counts section rows toward the workspace limit and accepts the last free slot", () => {
+    const rows = Array.from({ length: 1099 }, (_, i) => makeSection(String(i)));
+    useWatchlistStore.setState({ lists: [
+      { id: "a", name: "A", symbols: ["BTCUSDT", "ETHUSDT"] },
+      { id: "b", name: "B", symbols: rows },
+    ] });
+    const store = useWatchlistStore.getState();
+    expect(store.moveSymbols(["BTCUSDT"], "b")).toBe("ok");
+    expect(store.moveSymbols(["ETHUSDT"], "b")).toBe("full");
+    expect(store.addSymbols(["ETHUSDT"], "b")).toBe(0);
+    expect(useWatchlistStore.getState().lists[0].symbols).toEqual(["ETHUSDT"]);
+  });
+  it("does not remove symbols when the destination has disappeared", () => {
+    useWatchlistStore.getState().moveSymbols(["BTCUSDT"], "gone");
+    expect(useWatchlistStore.getState().lists[0].symbols).toEqual(["BTCUSDT"]);
+  });
+  it("transfers flags, respects destination flags and ignores stale selections", () => {
+    const store = useWatchlistStore.getState();
+    store.addSymbols(["ETHUSDT"]);
+    store.setFlag("BTCUSDT", "red");
+    store.setFlag("ETHUSDT", "blue");
+    store.moveSymbols(["BTCUSDT"], "b", true);
+    expect(useWatchlistStore.getState().lists[1].flags).toEqual({ BTCUSDT: "red" });
+    expect(useWatchlistStore.getState().lists[0].flags?.BTCUSDT).toBe("red");
+    store.select("b");
+    store.setFlag("BTCUSDT", "green");
+    store.select("a");
+    store.moveSymbols(["BTCUSDT", "ETHUSDT", "ETHUSDT", "MISSING"], "b");
+    const [source, target] = useWatchlistStore.getState().lists;
+    expect(target.symbols).toEqual(["BTCUSDT", "ETHUSDT"]);
+    expect(target.flags).toEqual({ BTCUSDT: "green", ETHUSDT: "blue" });
+    expect(source.symbols).toEqual([]);
+    expect(source.flags).toEqual({});
+  });
   it("creates the preset with unique chartable US listings and benchmark futures", () => {
     useWatchlistStore.getState().openLiquidMarkets();
     const { activeId, lists } = useWatchlistStore.getState();

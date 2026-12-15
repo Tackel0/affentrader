@@ -518,6 +518,9 @@
   background: var(--tv-selection);
 }
 .selection-bar select {
+  flex: 1 1 150px;
+  min-width: 0;
+  text-overflow: ellipsis;
   max-width: 150px;
   height: 24px;
 }

@@ -2029,10 +2029,25 @@ async function run() {
             })()`, "the standard watchlist renders the listing and its quote");
             if (!presetQuotesRequested) throw new Error("The active standard watchlist did not request commodity quotes");
             recordAudit(vp, "/ US markets and commodities watchlist", await inspectViewportDom(cdp, true));
+            await tapWorkspaceTarget(cdp, ".phone-watchlist-actions button:first-child", 44);
+            await waitForPagePredicate(cdp, '!!document.querySelector(".phone-watchlist .row-remove")', "enter edit mode on the long list");
+            await tapWorkspaceTarget(cdp, ".phone-watchlist .watchlist-asset", 36);
+            await waitForPagePredicate(cdp, `(() => {
+              const bar = document.querySelector('.phone-watchlist .selection-bar');
+              return bar?.querySelector('strong')?.textContent === '1 selected'
+                && bar.scrollWidth <= bar.clientWidth + 1 && bar.querySelector('select')?.clientWidth >= 44;
+            })()`, "selected watchlist actions fit the phone sheet");
+            await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".phone-watchlist .watchlist-filter input").focus()' });
+            await cdp.send("Input.insertText", { text: "NVDA" });
+            await waitForPagePredicate(cdp, `document.querySelectorAll('.phone-watchlist .watchlist-asset').length === 1
+              && !!document.querySelector('.phone-watchlist .selection-bar')`, "filtered watchlist keeps matching selections");
             await tapWorkspaceTarget(cdp, ".watchlist-select > button", 36);
             await waitForPagePredicate(cdp, '!!document.querySelector(".watchlist-menu button:not(.selected)")', "existing watchlist is still available");
             await tapWorkspaceTarget(cdp, ".watchlist-menu button:not(.selected)", 36);
             await waitForPagePredicate(cdp, '!document.querySelector(".watchlist-select > button")?.textContent.includes("US-Märkte & Rohstoffe")', "existing watchlist can be reopened");
+            await waitForPagePredicate(cdp, `!!document.querySelector('.phone-watchlist .watchlist-asset')
+              && !document.querySelector('.phone-watchlist .watchlist-filter input')?.value
+              && !document.querySelector('.phone-watchlist .selection-bar')`, "switching lists resets filters and selection");
             if (!(await cdp.send("Runtime.evaluate", { expression: '!document.querySelector(".phone-watchlist .row-remove")', returnByValue: true })).result.value) {
               throw new Error("Watchlist shows destructive actions before entering editing mode");
             }

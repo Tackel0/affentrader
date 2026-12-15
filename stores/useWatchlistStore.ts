@@ -39,7 +39,7 @@ interface WatchlistState {
   addSymbols: (symbols: string[], listId?: string) => number;
   addSection: (name: string) => void;
   removeSymbol: (symbol: string) => void;
-  moveSymbols: (symbols: string[], toListId: string, copy?: boolean) => void;
+  moveSymbols: (symbols: string[], toListId: string, copy?: boolean) => "ok" | "full" | "unavailable";
   reorder: (from: string, to: string) => void;
   setFlag: (symbol: string, flag: WatchFlag | null) => void;
   setColumns: (columns: WatchColumn[]) => void;
@@ -50,6 +50,8 @@ interface WatchlistState {
     options: { mode: "append" | "replace" | "new"; name?: string },
   ) => { added: number; rejected: string[]; truncated: boolean };
 }
+// Workspace serialization also limits the total number of rows, including sections.
+const MAX_LIST_ROWS = 1100;
 const unique = (entries: string[]) => {
   const seen = new Set<string>();
   return entries.filter((e) => {
@@ -187,7 +189,7 @@ export const useWatchlistStore = create<WatchlistState>()(
           lists: s.lists.map((l) => {
             if (l.id !== (listId ?? s.activeId)) return l;
             const have = new Set(l.symbols);
-            const room = MAX_LIST_SYMBOLS - countSymbols(l.symbols);
+            const room = Math.min(MAX_LIST_ROWS - l.symbols.length, MAX_LIST_SYMBOLS - countSymbols(l.symbols));
             const fresh = [...new Set(symbols)]
               .filter((x) => !have.has(x))
               .slice(0, Math.max(0, room));
@@ -200,7 +202,7 @@ export const useWatchlistStore = create<WatchlistState>()(
       addSection: (name) =>
         set((s) => ({
           lists: s.lists.map((l) =>
-            l.id === s.activeId && l.symbols.length < 1100
+            l.id === s.activeId && l.symbols.length < MAX_LIST_ROWS
               ? { ...l, symbols: [...l.symbols, makeSection(name)] }
               : l,
           ),
@@ -214,22 +216,35 @@ export const useWatchlistStore = create<WatchlistState>()(
             return { ...l, symbols: l.symbols.filter((x) => x !== symbol), flags };
           }),
         })),
-      moveSymbols: (symbols, toListId, copy = false) =>
-        set((s) => {
-          const moving = new Set(symbols);
-          return {
-            lists: s.lists.map((l) => {
-              if (l.id === toListId) {
-                const have = new Set(l.symbols);
-                const incoming = symbols.filter((x) => !have.has(x));
-                return { ...l, symbols: capped([...l.symbols, ...incoming]) };
-              }
-              if (!copy && l.id === s.activeId)
-                return { ...l, symbols: l.symbols.filter((x) => !moving.has(x)) };
-              return l;
-            }),
-          };
-        }),
+      moveSymbols: (symbols, toListId, copy = false) => {
+        const { lists, activeId } = get();
+        const source = lists.find(list => list.id === activeId);
+        const target = lists.find(list => list.id === toListId);
+        if (!source || !target || source === target) return "unavailable";
+
+        const available = new Set(source.symbols);
+        const moving = new Set(symbols.filter(id => available.has(id) && !isSection(id)));
+        if (!moving.size) return "unavailable";
+        const existing = new Set(target.symbols);
+        const incoming = [...moving].filter(id => !existing.has(id));
+        // Check the entire batch before removing anything from the source.
+        if (countSymbols(target.symbols) + incoming.length > MAX_LIST_SYMBOLS ||
+            target.symbols.length + incoming.length > MAX_LIST_ROWS) return "full";
+
+        const sourceFlags = { ...source.flags };
+        const targetFlags = { ...target.flags };
+        for (const id of moving) {
+          const flag = sourceFlags[id];
+          if (flag && !targetFlags[id]) targetFlags[id] = flag;
+          if (!copy) delete sourceFlags[id];
+        }
+        set({ lists: lists.map(list => {
+          if (list === target) return { ...list, symbols: [...target.symbols, ...incoming], flags: targetFlags };
+          if (list === source && !copy) return { ...list, symbols: source.symbols.filter(id => !moving.has(id)), flags: sourceFlags };
+          return list;
+        }) });
+        return "ok";
+      },
       reorder: (from, to) =>
         set((s) => ({
           lists: s.lists.map((l) => {
