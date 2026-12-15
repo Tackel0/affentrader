@@ -9,6 +9,18 @@ import { formatPrice } from "@/lib/symbols";
 import { useChartStore } from "@/stores/useChartStore";
 import type { Timeframe } from "@/types/trading";
 
+// Keep the compact chart formatting only when it represents the selected price exactly.
+const precisePrice = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 12 });
+function menuPrice(price: number) {
+  const compact = formatPrice(price);
+  return Number(compact.replaceAll(",", "")) === price ? compact : precisePrice.format(price);
+}
+
+function isPlotEvent(event: MouseEvent | KeyboardEvent) {
+  return !event.defaultPrevented && event.target instanceof Element &&
+    !event.target.closest('button, input, textarea, select, a[href], [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="dialog"], [role="menu"]');
+}
+
 interface MenuPosition {
   x: number;
   y: number;
@@ -44,12 +56,13 @@ export function ChartContextMenu({ host, chart, symbol, timeframe, active = fals
       setPosition({ x, y, price: withPrice ? price : null, time, trigger: focused instanceof HTMLElement && element.contains(focused) ? focused : element });
     };
     const onContextMenu = (event: MouseEvent) => {
-      if (event.defaultPrevented || !(event.target instanceof Element) || event.target.closest("button, input, select, [role=dialog], [role=menu]")) return;
+      if (!isPlotEvent(event)) return;
       event.preventDefault();
       open(event.clientX, event.clientY, true);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
+      if (!isPlotEvent(event)) return;
       event.preventDefault();
       const bounds = element.getBoundingClientRect();
       open(bounds.left + 20, bounds.top + 20, false);
@@ -84,7 +97,7 @@ export function ChartContextMenu({ host, chart, symbol, timeframe, active = fals
 
   if (!chart || !position) return null;
   const { price, time, trigger } = position;
-  const priceLabel = price === null ? "" : formatPrice(price);
+  const priceLabel = price === null ? "" : menuPrice(price);
   const close = () => {
     setPosition(null);
     trigger.focus({ preventScroll: true });
@@ -129,7 +142,7 @@ export function ChartContextMenu({ host, chart, symbol, timeframe, active = fals
       })}><Minus size={15} aria-hidden="true" />Draw horizontal line</button>}
       <button type="button" role="menuitem" tabIndex={-1} onClick={() => run(async () => {
         try {
-          await navigator.clipboard.writeText(String(price));
+          await navigator.clipboard.writeText(precisePrice.format(price).replaceAll(",", ""));
           useChartStore.getState().toast("Price copied", priceLabel, "success");
         } catch {
           useChartStore.getState().toast("Could not copy price", priceLabel, "error");

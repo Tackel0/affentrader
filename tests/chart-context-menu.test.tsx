@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useRef } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { CrosshairEvent, Vela } from "@luxalgo/vela";
 import { ChartContextMenu } from "@/components/ChartContextMenu";
 import { useChartStore } from "@/stores/useChartStore";
@@ -41,4 +41,58 @@ it("keeps the right-clicked price while the crosshair moves and omits prices on 
   expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Chart settings" }));
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   expect(screen.queryByRole("menu")).toBeNull();
+});
+
+function renderPlot(price: number) {
+  const chart = {
+    market: { symbol: "BTCUSDT", timeframe: "15m" },
+    renderer: { onCrosshairMove: (listener: (event: CrosshairEvent) => void) => {
+      listener({ price, time: 1000, paneKind: "price", paneId: "price", values: new Map(), ohlc: null });
+      return () => {};
+    } },
+    drawings: { supported: true },
+  } as unknown as Vela;
+  function Fixture() {
+    const host = useRef<HTMLDivElement>(null);
+    return <><div ref={host} tabIndex={0} aria-label="Plot"><textarea aria-label="Note" /><button>Tool</button></div>
+      <ChartContextMenu host={host} chart={chart} symbol="BTCUSDT" timeframe="15m" active /></>;
+  }
+  render(<Fixture />);
+  return screen.getByLabelText("Plot");
+}
+
+it.each([[1234.56789, "1,234.56789"], [0.00000000123, "0.00000000123"]] as const)(
+  "shows the actual alert threshold for %s", (price, label) => {
+    const plot = renderPlot(price);
+    fireEvent.contextMenu(plot);
+    expect(screen.getByRole("menuitem", { name: /Copy price/ }).textContent).toContain(label);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add alert at " + label }));
+    expect(useChartStore.getState().alertDraft?.price).toBe(price);
+  },
+);
+
+it("leaves native menus available on embedded editors and controls", () => {
+  renderPlot(42);
+  const note = screen.getByLabelText("Note");
+  expect(fireEvent.contextMenu(note)).toBe(true);
+  expect(fireEvent.keyDown(note, { key: "F10", shiftKey: true })).toBe(true);
+  expect(fireEvent.keyDown(screen.getByText("Tool"), { key: "ContextMenu" })).toBe(true);
+  expect(screen.queryByRole("menu")).toBeNull();
+});
+
+it("copies tiny prices in decimal form without rounding them to zero", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  const plot = renderPlot(1.23e-9);
+  const toast = vi.spyOn(useChartStore.getState(), "toast").mockImplementation(() => {});
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  try {
+    fireEvent.contextMenu(plot);
+    fireEvent.click(screen.getByRole("menuitem", { name: /Copy price/ }));
+    expect(writeText).toHaveBeenCalledWith("0.00000000123");
+    await Promise.resolve();
+    expect(toast).toHaveBeenCalledWith("Price copied", "0.00000000123", "success");
+  } finally {
+    vi.unstubAllGlobals();
+    toast.mockRestore();
+  }
 });

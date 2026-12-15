@@ -115,6 +115,8 @@
   width: min(258px, calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
   overflow: auto;
+  overscroll-behavior: contain;
+  grid-template-columns: minmax(0, 1fr);
   padding: 5px;
   border: 1px solid var(--border);
   border-radius: 9px;
@@ -123,6 +125,8 @@
   box-shadow: 0 8px 26px rgb(0 0 0 / 24%);
 }
 .chart-context-menu > button {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -136,6 +140,7 @@
 .chart-context-menu > button > span { margin-inline-start: auto; color: var(--muted); }
 .chart-context-menu > [role="separator"] { margin: 4px; border-top: 1px solid var(--border); }
 @media (pointer: coarse) {
+  .chart-context-menu > button { min-height: 44px; }
   .right-sidebar[aria-label="Watchlist sidebar"] :is(
     .watchlist-select > button, .watchlist-menu button, .watchlist-more-menu button,
     .watchlist-filter input, .flag-filter button, .flag-menu button,

@@ -1512,6 +1512,28 @@ async function run() {
       );
     };
 
+    const verifyChartMenu = async vp => {
+      await waitForPagePredicate(cdp, `(() => {
+        if (document.querySelector('.chart-context-menu')) return true;
+        const host = document.querySelector('.chart-grid-cell.active-cell .vela-container') ?? document.querySelector('.vela-container');
+        if (!host?.querySelector('canvas')) return false;
+        host.dispatchEvent(new MouseEvent('contextmenu', {
+          bubbles: true, cancelable: true, button: 2, clientX: innerWidth - 1, clientY: innerHeight - 1
+        }));
+        return false;
+      })()`, vp.name + " opens chart actions at the viewport edge");
+      await waitForPagePredicate(cdp, `(() => {
+        const menu = document.querySelector('.chart-context-menu');
+        const rect = menu?.getBoundingClientRect();
+        return rect && rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight
+          && menu.scrollWidth <= menu.clientWidth + 1 && menu.contains(document.activeElement)
+          && [...menu.querySelectorAll('button')].every(item => item.getBoundingClientRect().height >= ${vp.mobile ? 44 : 34});
+      })()`, vp.name + " chart menu fits and has usable targets");
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await waitForPagePredicate(cdp, '!document.querySelector(".chart-context-menu")', vp.name + " Escape closes chart actions");
+    };
+
     // Step 1: Audit /login (account sign-in) across all 4 viewports
     for (const vp of VIEWPORTS) {
       activeLabel = `${vp.name}:/login`;
@@ -1717,6 +1739,7 @@ async function run() {
       if (vp.mobile && !opts.liveApis) {
         await waitForPagePredicate(cdp, "window.__sidebarMounted === false", `${vp.name} chart startup skips the sidebar`);
       }
+      if (!opts.liveApis) await verifyChartMenu(vp);
       recordAudit(vp, "/", await inspectViewportDom(cdp, vp.mobile));
       if (vp.width <= 390) {
         await waitForPagePredicate(cdp, `(() => {
@@ -2204,7 +2227,10 @@ async function run() {
         await waitForPagePredicate(cdp, "window.__sidebarMounted === false", `${vp.name} chart startup skips the sidebar`);
       }
       recordAudit(vp, vp.verifySavedLayout ? "/ tablet TradingView layout" : "/ compact navigation", await inspectViewportDom(cdp, true));
-      if (vp.name === "844x390" && !opts.liveApis) await verifyOrderflowDock(vp);
+      if (vp.name === "844x390" && !opts.liveApis) {
+        await verifyChartMenu(vp);
+        await verifyOrderflowDock(vp);
+      }
       await tapWorkspaceTarget(
         cdp,
         vp.verifySavedLayout ? 'nav.utility-rail [aria-label="Watchlists"]' : '.phone-chart-actions [aria-label="Watchlists"]',

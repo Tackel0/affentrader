@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Chart-Kontextmenü · 15. Dezember 2026
+
+- Für `2bbd826` waren alle vier GitHub-Jobs erfolgreich. Die Azure-Statusprüfung lieferte die zugehörige Revision und einen gesunden Dienst.
+- `components/ChartContextMenu.tsx` zeigt den für Alarm und horizontale Linie übernommenen Fadenkreuzpreis mit der bereits verwendeten Genauigkeit von bis zu zwölf signifikanten Stellen. Kleine Preise wie `0.00000000123` bleiben lesbar. Die Zwischenablage erhält die Dezimalzahl ohne Tausendertrennzeichen. Die Marktpreise und die Alarmberechnung bleiben unverändert.
+- Rechtsklick, Kontextmenütaste und Umschalt+F10 lassen eingebettete Eingabefelder und Bedienelemente in Ruhe. Bei grober Zeigereingabe sind die Menüeinträge mindestens 44 Pixel hoch. Lange Preise dürfen umbrechen.
+- Produktionsbuild, 47 gezielte Tests und 98 Chromium-Szenarien bestanden. `tests/chart-context-menu.test.tsx` prüft Anzeige, Alarmwert, Kopieren und eingebettete Bedienelemente. `scripts/verify-mobile-viewports.mjs` öffnet das Menü am unteren rechten Rand und prüft Abmessungen, Fokus und Escape.
+
 ## Watchlist bei Verbindungsabbrüchen · 15. Dezember 2026
 
 - Alle vier GitHub-Jobs für `30349d5` waren erfolgreich. Azure lieferte die passende Revision mit gesundem Status.
