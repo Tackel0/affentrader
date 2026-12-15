@@ -543,6 +543,7 @@ function buildMockApiPayload(urlStr) {
     const sym = url.searchParams.get("symbol") || "BTCUSDT";
     if (resource === "ticker/24hr") {
       const sample = [
+        { symbol: "GOOGLBUSDT", quoteVolume: "28500000", lastPrice: "269.25" },
         {
           symbol: "BTCUSDT",
           quoteVolume: "18500000000",
@@ -615,6 +616,7 @@ function buildMockApiPayload(urlStr) {
     if (resource === "exchangeInfo") {
       return {
         symbols: [
+          { symbol: "GOOGLBUSDT", baseAsset: "GOOGLB", quoteAsset: "USDT", status: "TRADING" },
           {
             symbol: sym,
             baseAsset: sym.replace(/USDT$/, "") || "BTC",
@@ -1688,6 +1690,16 @@ async function run() {
           })()`,
           `${vp.name} / symbol card plots the most recent 24h of prices`,
         );
+        await cdp.send("Runtime.evaluate", { expression: "document.activeElement?.blur()" });
+        for (const key of "googl") {
+          await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key, text: key });
+          await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key });
+        }
+        await waitForPagePredicate(cdp, `document.querySelector('.search-modal input')?.value === 'googl'
+          && document.querySelector('.search-modal .highlighted')?.textContent.includes('GOOGLB')`,
+          "typing GOOGL directly on the chart preserves the whole query");
+        await cdp.send("Runtime.evaluate", { expression: `document.querySelector('.search-modal [aria-label="Close dialog"]').click()` });
+        await waitForPagePredicate(cdp, '!document.querySelector(".search-modal")', "keyboard search closes");
       }
       await settleUi(cdp, 350);
       if (vp.mobile && !opts.liveApis) {
@@ -1841,21 +1853,28 @@ async function run() {
         await tapWorkspaceTarget(cdp, ".workspace-toolbar .symbol-selector", 36);
         await waitForPagePredicate(cdp, '!!document.querySelector(\'.search-modal input[aria-label="Search symbols"]\')', "symbol search opens");
         await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(\'.search-modal input[aria-label="Search symbols"]\').focus()' });
+        await cdp.send("Input.insertText", { text: "Alphabet" });
+        await waitForPagePredicate(cdp, `(() => {
+          const row = document.querySelector(".search-modal .symbol-result.highlighted");
+          return row?.textContent.includes("GOOGLB") && row.textContent.includes("Binance")
+            && row.textContent.includes("269.25") && row.scrollWidth <= row.clientWidth + 1;
+        })()`, "Alphabet highlights the Binance token with its price and fits the search row");
+        await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".search-modal input").select()' });
         await cdp.send("Input.insertText", { text: "TSLA" });
         await waitForPagePredicate(cdp, `(() => {
           const sources = Array.from(document.querySelectorAll('.search-modal .result-exchange'));
-          return sources.length === 3 && ["Hyperliquid", "Bybit", "NASDAQ"].every((source, index) =>
+          return sources.length === 3 && ["Bybit", "Hyperliquid", "NASDAQ"].every((source, index) =>
             sources[index].textContent.includes(source) && sources[index].getClientRects().length > 0);
-        })()`, "Hyperliquid, Bybit and NASDAQ results are visible and ranked by exchange priority");
+        })()`, "Hyperliquid, Bybit and NASDAQ results are visible and ranked by 24h turnover");
         await tapWorkspaceTarget(cdp, ".search-venue-toggle", 36);
         await waitForPagePredicate(cdp, '!!document.querySelector(".search-venue-panel")', "exchange filter and priority controls open");
         recordAudit(vp, "/ universal symbol search (exchange priority)", await inspectViewportDom(cdp, true));
-        await tapWorkspaceTarget(cdp, '.search-priority-actions button[aria-label="Bybit nach oben"]', 36);
+        await tapWorkspaceTarget(cdp, '.search-priority-actions button[aria-label="Hyperliquid nach oben"]', 36);
         await waitForPagePredicate(cdp, `(() => {
           const sources = Array.from(document.querySelectorAll('.search-modal .result-exchange'));
-          return sources.length === 3 && ["Bybit", "Hyperliquid", "NASDAQ"].every((source, index) =>
+          return sources.length === 3 && ["Hyperliquid", "Bybit", "NASDAQ"].every((source, index) =>
             sources[index].textContent.includes(source));
-        })()`, "moving Bybit up puts Bybit first in search results");
+        })()`, "moving Hyperliquid up puts Hyperliquid first in search results");
         await tapWorkspaceTarget(cdp, '.search-exchange-chips button:nth-child(5)', 36);
         await waitForPagePredicate(cdp, `(() => {
           const sources = Array.from(document.querySelectorAll('.search-modal .result-exchange'));
@@ -1864,7 +1883,7 @@ async function run() {
         await tapWorkspaceTarget(cdp, ".search-venue-reset", 36);
         await waitForPagePredicate(cdp, `(() => {
           const sources = Array.from(document.querySelectorAll('.search-modal .result-exchange'));
-          return sources.length === 3 && sources[0].textContent.includes("Hyperliquid");
+          return sources.length === 3 && sources[0].textContent.includes("Bybit");
         })()`, "reset restores default exchange filter and priority");
         await tapWorkspaceTarget(cdp, '.search-modal [aria-label="Close dialog"]', 36);
         await waitForPagePredicate(cdp, '!document.querySelector(".search-modal")', "symbol search closes");

@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Chart und Direktsuche · 15. Dezember 2026
+
+- Im Chart öffnet ein Buchstabe die Symbolsuche. `lib/chart/typeToSearch.ts` puffert weitere Zeichen bis zum Laden des Dialogs. Eingabefelder, Zeichenmodus und offene Menüs haben Vorrang. Die Auswahl folgt dem Symbol, wenn verspätete Kurse die Ergebnisliste neu sortieren.
+- `lib/market/symbolSearch.ts` gewichtet zuerst die Übereinstimmung. Bei gleicher Trefferqualität entscheidet standardmäßig der verfügbare 24-Stunden-Umsatz in USD bzw. Stablecoins. Das ist ein Näherungswert für Liquidität. Spread und Orderbuchtiefe werden nicht gemessen. Eine manuell geänderte Börsenreihenfolge hat Vorrang. Binance und Kraken liefern ihre Kurse unabhängig voneinander.
+- `lib/market/binanceEquities.ts` ordnet bekannten Binance-Token Firmennamen und Kürzel zu. Alphabet ist als `GOOGLBUSDT` im Binance-Spotkatalog geführt. Der Dialog unterscheidet den Token von der Nasdaq-Aktie und von Perpetuals. Die Watchlist-Vorlage prüft den geladenen Katalog. Persönliche Einträge werden durch diese Zuordnung nicht pauschal ersetzt.
+- Session- und Rolling-Profile skalieren mit dem sichtbaren Anteil des Zeitraums. Die starre 220-Pixel-Grenze und das 24-Pixel-Minimum entfallen. `lib/orderflow/profileGeometry.ts` hält auch schmale Preisstufen innerhalb des Panels. Beim fixierten Profil folgen Histogramm und Trefferfläche dem sichtbaren Abschnitt. Ankerzeiten und Volumenberechnung bleiben erhalten.
+- Regressionstests in `tests/symbol-search-rendering.test.tsx`, `tests/search-liquidity.test.ts`, `tests/session-volume-profile.test.ts` und `tests/fixed-profile.test.ts`. Produktionsbuild, TypeScript, 2.968 Tests und 98 Chromium-Szenarien bestanden. Die Chromium-Prüfung verwendet reproduzierbare Marktdaten für Alphabet und Tesla und prüft das direkte Tippen im Desktop-Chart. Der Gerätetest des Android-Starts steht weiterhin aus.
+
 ## Übergabe an GPT Astra · 12. Dezember 2026
 
 **Zuerst den Start auf dem Xiaomi Pad 7 prüfen.** Der Nutzer berichtet, dass AffenTerminal sich gar nicht öffnet oder sofort schließt. [Android 1.0.1](https://github.com/Tackel0/affentrader/releases/tag/android-v1.0.1) ist veröffentlicht. Eine Rückmeldung zum Test dieser Version auf dem Tablet fehlt. Die Ursache ist offen. Es lagen weder ein Geräteprotokoll noch ein angeschlossenes Gerät oder ein Emulator vor.

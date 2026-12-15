@@ -100,6 +100,7 @@ export interface SearchRow {
   quote: string;
   type?: InstrumentType;
   realTime?: boolean;
+  aliases?: readonly string[];
   turnover?: number;
   price?: number;
 }
@@ -114,8 +115,10 @@ function match(row: SearchRow, query: string) {
   const pair = base + normalize(row.quote);
   const unquoted = query.replace(/(USDT|USDC)$/, "");
   if (base === query || ticker === query || pair === query) return 0;
+  if (row.aliases?.some(alias => alias === query || alias === unquoted)) return 0;
   if (unquoted && unquoted !== query && base === unquoted) return 1;
   if (base.startsWith(query) || ticker.startsWith(query)) return 2;
+  if (normalize(row.name).startsWith(query)) return 2;
   if (normalize(`${row.base} ${row.name} ${row.symbol} ${row.venue}`).includes(query)) return 3;
   return 4;
 }
@@ -129,6 +132,7 @@ export function rankedSearchRows(
   const query = normalize(rawQuery);
   const enabled = preferences?.enabledExchanges ? new Set(preferences.enabledExchanges) : null;
   const priorityOrder = preferences?.exchangePriority?.length ? preferences.exchangePriority : null;
+  const automatic = query && (!priorityOrder || DEFAULT_SEARCH_EXCHANGE_PRIORITY.every((id, i) => priorityOrder[i] === id));
   const priorityRank = (symbol: string) => {
     if (!priorityOrder) return 0;
     const index = priorityOrder.indexOf(providerOf(symbol));
@@ -143,6 +147,7 @@ export function rankedSearchRows(
   const turnover = (row: SearchRow) => typeof row.turnover === "number" && Number.isFinite(row.turnover) && row.turnover >= 0 ? row.turnover : -1;
   return [...ranked.values()]
     .sort((a, b) => a.match - b.match
+      || (automatic ? turnover(b.row) - turnover(a.row) : 0)
       || priorityRank(a.row.symbol) - priorityRank(b.row.symbol)
       || Number(Boolean(b.row.realTime)) - Number(Boolean(a.row.realTime))
       || turnover(b.row) - turnover(a.row))

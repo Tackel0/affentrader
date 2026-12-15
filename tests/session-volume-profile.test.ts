@@ -226,3 +226,26 @@ describe("session volume profiles from retained executions", () => {
     expect(labelTexts.every(text => !/999999|000000/.test(text))).toBe(true);
   });
 });
+
+it.each(["Session start", "Session end"] as const)("scales %s against the visible span on both sides", placement => {
+  const style = { ...preferences(), placement, widthPercent: 50 };
+  const model = buildSessionVolumeProfiles([tick("a", 0, 100), tick("b", day - 1, 101, 2)], style, "BTCUSDT");
+  for (const [left, right, expected] of [[10, 910, 450], [-500, 60, 28], [970, 1300, 13], [-300, 1800, 496]]) {
+    const view = args();
+    view.coords.timeToX = (time: number) => left - 3 + time / day * (right - left + 6);
+    const { ctx, calls } = canvas();
+    paintVolumeProfiles(ctx, view, { model, style }, () => true);
+    const rects = calls.filter(c => c.kind === "rect").map(c => c.values as number[]);
+    expect(Math.max(...rects.map(r => r[2]))).toBeCloseTo(expected);
+    expect(rects.every(([x,,w]) => x >= 0 && x + w <= 1000)).toBe(true);
+  }
+});
+
+it("keeps fractional and inverted price bands within the pane", async () => {
+  const { profileBand } = await import("@/lib/orderflow/profileGeometry");
+  const bounds = { top: 10, height: 100 };
+  expect(profileBand(10.25, 10, bounds)).toEqual({ top: 10, height: .25 });
+  expect(profileBand(109.75, 111, bounds)).toEqual({ top: 109.75, height: .25 });
+  expect(profileBand(5, 6, bounds)).toBeUndefined();
+  expect(profileBand(NaN, 20, bounds)).toBeUndefined();
+});

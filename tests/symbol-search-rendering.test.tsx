@@ -2,6 +2,7 @@
 import { Profiler, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { typeToSearch } from "@/lib/chart/typeToSearch";
 import { SymbolSearch } from "@/components/SymbolSearch";
 import { SYMBOLS } from "@/lib/symbols";
 import { useChartStore } from "@/stores/useChartStore";
@@ -96,7 +97,7 @@ it("updates watchlist membership without closing the search", async () => {
   expect(useChartStore.getState().searchOpen).toBe(true);
 });
 
-it("ranks TSLA by exchange priority (Hyperliquid before Bybit before Yahoo) and supports filtering & reordering", async () => {
+it("ranks TSLA by turnover by default and supports filtering & reordering", async () => {
   loadCatalog.mockResolvedValue(SYMBOLS);
   loadHyperliquid.mockResolvedValue([
     { symbol: "HL:xyz:TSLA", name: "TSLA", dex: "xyz", dexName: "XYZ", volume: 30_000_000, mark: 430 },
@@ -111,20 +112,20 @@ it("ranks TSLA by exchange priority (Hyperliquid before Bybit before Yahoo) and 
   const rows = () => [...container.querySelectorAll(".symbol-result")];
   await waitFor(() => expect(rows()).toHaveLength(4));
   expect(rows().map(row => row.querySelector(".result-exchange")?.textContent)).toEqual([
+    "Bybit · Perp · Live · $45M / 24h",
     "Hyperliquid · XYZ · Perp · Live · $30M / 24h",
     "Hyperliquid · Other · Perp · Live · $900K / 24h",
-    "Bybit · Perp · Live · $45M / 24h",
     "NASDAQ · Yahoo Finance · Delayed",
   ]);
 
-  // Open exchange filter & priority controls, move Bybit ahead of Hyperliquid, and hide Yahoo Finance
+  // Open exchange filter & priority controls, pin Hyperliquid ahead of the higher turnover venue, and hide Yahoo Finance
   fireEvent.click(container.querySelector(".search-venue-toggle")!);
-  fireEvent.click(getByRole("button", { name: "Bybit nach oben" }));
+  fireEvent.click(getByRole("button", { name: "Hyperliquid nach oben" }));
   await waitFor(() =>
     expect(rows().map(row => row.querySelector(".result-exchange")?.textContent)).toEqual([
-      "Bybit · Perp · Live · $45M / 24h",
       "Hyperliquid · XYZ · Perp · Live · $30M / 24h",
       "Hyperliquid · Other · Perp · Live · $900K / 24h",
+      "Bybit · Perp · Live · $45M / 24h",
       "NASDAQ · Yahoo Finance · Delayed",
     ]),
   );
@@ -134,5 +135,54 @@ it("ranks TSLA by exchange priority (Hyperliquid before Bybit before Yahoo) and 
   expect(rows().some(row => row.textContent?.includes("Yahoo Finance"))).toBe(false);
 
   fireEvent.keyDown(getByRole("textbox", { name: "Search symbols" }), { key: "Enter" });
-  expect(useChartStore.getState()).toMatchObject({ symbol: "BYBIT:LINEAR:TSLAUSDT", searchOpen: false });
+  expect(useChartStore.getState()).toMatchObject({ symbol: "HL:xyz:TSLA", searchOpen: false });
+});
+
+it("finds Binance Alphabet by issuer and selects the real B-token pair on Enter", async () => {
+  loadCatalog.mockResolvedValue([{ symbol: "GOOGLBUSDT", base: "GOOGLB", name: "GOOGLB", category: "All" }]);
+  snapshot.mockResolvedValue({ binance: new Map([["GOOGLBUSDT", { price: 250, turnover: 20e6 }]]), kraken: new Map() });
+  loadHyperliquid.mockResolvedValue([{ symbol: "HL:xyz:GOOGL", name: "GOOGL", dex: "xyz", dexName: "XYZ", volume: 1e6 }]);
+  useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
+  const { container, getByRole } = render(<SymbolSearch />);
+  const input = getByRole("textbox", { name: "Search symbols" });
+  fireEvent.change(input, { target: { value: "GOOGL" } });
+  await waitFor(() => expect(container.textContent).toContain("Hyperliquid"));
+  expect(container.querySelector(".highlighted")?.textContent).toContain("GOOGLB");
+  fireEvent.change(input, { target: { value: "Alphabet" } });
+  expect(container.querySelector(".highlighted")?.textContent).toContain("Binance");
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(useChartStore.getState().symbol).toBe("GOOGLBUSDT");
+});
+
+it("buffers rapid chart typing and clears the seed on close", async () => {
+  loadCatalog.mockResolvedValue(SYMBOLS);
+  useChartStore.setState({ searchOpen: false, drawing: "cursor" });
+  window.addEventListener("keydown", typeToSearch);
+  try {
+    for (const key of "GOOGL") fireEvent.keyDown(document.body, { key });
+    expect(useChartStore.getState().searchSeed).toBe("GOOGL");
+    const { getByRole } = render(<SymbolSearch />);
+    await act(async () => {});
+    const input = getByRole("textbox", { name: "Search symbols" }) as HTMLInputElement;
+    expect(input.value).toBe("GOOGL");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(useChartStore.getState().searchSeed).toBeUndefined();
+  } finally { window.removeEventListener("keydown", typeToSearch); }
+});
+
+it("leaves shortcuts, drawing tools and modal editing alone", () => {
+  useChartStore.setState({ searchOpen: false, drawing: "cursor" });
+  const { getByRole } = render(<div className="chart-grid"><input /></div>);
+  window.addEventListener("keydown", typeToSearch);
+  try {
+    fireEvent.keyDown(getByRole("textbox"), { key: "t" });
+    fireEvent.keyDown(document.body, { key: "t", altKey: true });
+    fireEvent.keyDown(document.body, { key: "t", isComposing: true });
+    useChartStore.setState({ drawing: "trendline" });
+    fireEvent.keyDown(document.body, { key: "t" });
+    useChartStore.setState({ drawing: "cursor" });
+    render(<div role="dialog" />);
+    fireEvent.keyDown(document.body, { key: "t" });
+    expect(useChartStore.getState().searchOpen).toBe(false);
+  } finally { window.removeEventListener("keydown", typeToSearch); }
 });

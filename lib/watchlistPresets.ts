@@ -1,3 +1,4 @@
+import { binanceEquity } from "./market/binanceEquities";
 import { bybitSymbol, providerOf, registerSymbolInfo, tickerOf, type InstrumentType, type Provider, type SymbolInfo } from "./symbolId";
 import { isSection } from "./watchlist";
 import type { HyperliquidAsset } from "./market/hyperliquid";
@@ -203,6 +204,10 @@ function bestBinanceEquityMatch(
   catalog: readonly (Pick<MarketSymbol, "symbol" | "base" | "name"> & { category?: string })[],
 ) {
   const upper = ticker.toUpperCase();
+  if (binanceEquity(upper + "B")) {
+    const token = catalog.find(item => item.symbol === upper + "BUSDT" && item.base === upper + "B");
+    if (token) return token;
+  }
   if (CRYPTO_TICKER_COLLISIONS.has(upper) || upper.includes("=") || upper.startsWith("^")) return null;
   const preferredPairs = [`${upper}USDT`, `${upper}USDC`];
   for (const pair of preferredPairs) {

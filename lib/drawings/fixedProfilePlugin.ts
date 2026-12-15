@@ -16,7 +16,7 @@ interface NativeFixedProfile extends Drawing {
   afReportNotice?: (message?: string) => boolean;
   afNoticeOwner?: object;
   compute(projector: Projector): FixedProfileResult | null;
-  layout(projector: Projector): { profile: FixedProfileResult["profile"]; yEdges: number[]; pocY: number | null; vahY: number | null; valY: number | null } | null;
+  layout(projector: Projector): { x0: number; x1: number; anchorX: number; grow: number; maxW: number; profile: FixedProfileResult["profile"]; yEdges: number[]; pocY: number | null; vahY: number | null; valY: number | null } | null;
 }
 const REGISTERED = Symbol.for("affentrader.fixed-profile-construction.v1");
 // Drawing instances can be rehydrated by the renderer. Bound retained source copies
@@ -101,7 +101,13 @@ export function registerFixedProfileConstruction(): void {
       const result = layout(projector); if (!result) return null;
       const { profile } = result, project = (price: number) => projector.yOf(price, drawing.paneId);
       const edges = profile.edges.map(project); if (edges.some(edge => edge == null)) return null;
-      return { ...result, yEdges: edges as number[], pocY: project(profile.centers[profile.poc]), vahY: project(profile.edges[profile.vaTo + 1]), valY: project(profile.edges[profile.vaFrom]) };
+      // Keep the original data interval and handles. Only the histogram and its
+      // hit target follow the portion of the drawing visible in the price pane.
+      const left = Math.max(0, result.x0), right = Math.min(projector.width, result.x1);
+      const visible = right > left && (left !== result.x0 || right !== result.x1);
+      const anchorX = visible ? (result.grow === 1 ? left : right) : result.anchorX;
+      const maxW = visible ? result.maxW * (right - left) / (result.x1 - result.x0) : result.maxW;
+      return { ...result, anchorX, maxW, yEdges: edges as number[], pocY: project(profile.centers[profile.poc]), vahY: project(profile.edges[profile.vaTo + 1]), valY: project(profile.edges[profile.vaFrom]) };
     };
     return drawing;
   };

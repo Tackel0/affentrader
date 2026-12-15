@@ -1,4 +1,5 @@
 "use client";
+import { typeToSearch } from "@/lib/chart/typeToSearch";
 import { MarketConnections } from "./MarketConnections";
 import { useTradeArchiveStore } from "@/stores/useTradeArchiveStore";
 import { useAlpacaStore } from "@/stores/useAlpacaStore";
@@ -258,6 +259,7 @@ function Workspace({ deployment, initialSidebar }: WorkspaceProps) {
         e.target.closest('input,textarea,select,[contenteditable="true"]')
       )
         return;
+      if (typeToSearch(e)) return;
       if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         store.set({ searchOpen: true, searchTarget: "chart" });

@@ -5,6 +5,7 @@ import { useChartStore } from "@/stores/useChartStore";
 import { useWatchlistStore } from "@/stores/useWatchlistStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import { SYMBOLS, formatPrice } from "@/lib/symbols";
+import { binanceEquity } from "@/lib/market/binanceEquities";
 import { loadSymbolCatalog } from "@/hooks/useSymbolCatalog";
 import {
   exchangeOfTicker,
@@ -75,7 +76,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   const watchSymbols = useWatchlistStore((state) => target === "watchlist"
     ? state.lists.find((list) => list.id === state.activeId)?.symbols
     : undefined);
-  const [query, setQuery] = useState(""),
+  const [query, setQuery] = useState(() => useChartStore.getState().searchSeed ?? ""),
     [debounced, setDebounced] = useState(""),
     [category, setCategory] = useState<AssetCategory>("All"),
     [market, setMarket] = useState<SearchMarket>("all"),
@@ -90,11 +91,11 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     [perpsError, setPerpsError] = useState(""),
     [perpsRetry, setPerpsRetry] = useState(0),
     [bybitRetry, setBybitRetry] = useState(0),
-    [activeIndex, setActiveIndex] = useState(0),
+    [activeSymbol, setActiveSymbol] = useState<string>(),
     [loading, setLoading] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
   const close = useCallback(
-    () => useChartStore.getState().set({ searchOpen: false }),
+    () => useChartStore.getState().set({ searchOpen: false, searchSeed: undefined }),
     [],
   );
   useEffect(() => {
@@ -127,11 +128,12 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     return () => { cancelled = true; };
   }, [needsPerps, perpsRetry]);
   const needsSnapshots = (enabledExchanges.has("binance") || enabledExchanges.has("kraken"))
-    && hasQuery && (market === "all" || market === "crypto");
+    && (market === "all" || market === "crypto");
   useEffect(() => {
     if (!needsSnapshots) return;
     let cancelled = false;
-    void searchMarketSnapshots().then(value => { if (!cancelled) setSnapshots(value); });
+    const update = (value: SearchMarketSnapshots) => { if (!cancelled) setSnapshots(value); };
+    void searchMarketSnapshots(update).then(update);
     return () => { cancelled = true; };
   }, [needsSnapshots]);
   const needsBybit = enabledExchanges.has("bybit") && (hasQuery && (market === "all" || market === "crypto") || market === "perps");
@@ -170,10 +172,14 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   const dexes = useMemo(() => [...new Map(perps.filter(a => a.dex).map(a => [a.dex, a.dexName])).entries()], [perps]);
   const crypto = useMemo<Row[]>(() => catalog
     .filter(s => market !== "crypto" || category === "All" || s.category === category)
-    .map(s => ({
-      symbol: s.symbol, base: s.base, name: s.name, venue: "Binance · Spot", quote: "USDT",
-      realTime: true, ...snapshots?.binance.get(s.symbol),
-    })), [catalog, category, market, snapshots]);
+    .map(s => {
+      const token = binanceEquity(s.base);
+      return {
+        symbol: s.symbol, base: s.base, name: token?.name ?? s.name, aliases: token?.aliases,
+        venue: token ? "Binance · Spot · Token" : "Binance · Spot", quote: "USDT",
+        realTime: true, ...snapshots?.binance.get(s.symbol),
+      };
+    }), [catalog, category, market, snapshots]);
   const krakenRows = useMemo<Row[]>(() => (market !== "crypto" || category === "All" ? [
     ...new Set([...DEFAULT_KRAKEN_PAIRS, ...(snapshots?.kraken.keys() ?? [])]),
   ].map(pair => {
@@ -231,15 +237,21 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   ), [market, crypto, krakenRows, perpRows, bybitRows, listings, equityRows, alpaca, direct, query, searchPreferences]);
 
   useEffect(() => {
-    setActiveIndex(0);
-  }, [query, market, category, exchange, dex]);
+    setActiveSymbol(undefined);
+    if (resultsRef.current) resultsRef.current.scrollTop = 0;
+  }, [query, market, category, exchange, dex, feed, searchPreferences]);
 
-  const clampedIndex = results.length ? Math.min(activeIndex, results.length - 1) : 0;
+  // Preserve an explicit keyboard selection while late quotes re-sort the list.
+  const clampedIndex = activeSymbol ? Math.max(0, results.findIndex(row => row.symbol === activeSymbol)) : 0;
 
   const scrollResultIntoView = useCallback((index: number) => {
     const el = resultsRef.current?.children[index] as HTMLElement | undefined;
     if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
   }, []);
+
+  useEffect(() => {
+    if (activeSymbol) scrollResultIntoView(clampedIndex);
+  }, [activeSymbol, clampedIndex, scrollResultIntoView]);
 
   const allExchangesEnabled = searchPreferences.enabledExchanges.length === SEARCH_EXCHANGES.length;
   const activePriorityPreview = searchPreferences.exchangePriority
@@ -250,7 +262,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   const isDefaultPriority = DEFAULT_SEARCH_EXCHANGE_PRIORITY.every(
     (id, index) => searchPreferences.exchangePriority[index] === id,
   );
-  const searching = loading || (searchYahoo && hasQuery && remote.query !== debounced.trim());
+  const searching = loading || query.trim() !== debounced.trim() || (searchYahoo && hasQuery && remote.query !== debounced.trim());
   const choose = (row: Row) => {
     if ((row.symbol.startsWith("IEX:") || row.symbol.startsWith("SIP:")) && row.name !== direct?.name) registerSymbolInfo({ symbol: row.symbol, name: row.name, exchange: row.venue, currency: "USD", type: row.type ?? "stock", delayed: row.symbol.startsWith("SIP:"), timezone: "America/New_York" });
     if (row.symbol.startsWith("YF:") && !symbolInfo(row.symbol)) {
@@ -292,21 +304,22 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
         <Search size={19} />
         <input
           aria-label="Search symbols"
+          aria-controls="symbol-search-results"
+          aria-activedescendant={results.length ? `symbol-result-${clampedIndex}` : undefined}
           placeholder={market === "crypto" || market === "perps" ? "Search symbol or asset name" : "Search by name or ticker"}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
             if (e.key === "ArrowDown" && results.length > 0) {
               e.preventDefault();
               const next = (clampedIndex + 1) % results.length;
-              setActiveIndex(next);
-              scrollResultIntoView(next);
+              setActiveSymbol(results[next].symbol);
             } else if (e.key === "ArrowUp" && results.length > 0) {
               e.preventDefault();
               const next = (clampedIndex - 1 + results.length) % results.length;
-              setActiveIndex(next);
-              scrollResultIntoView(next);
-            } else if (e.key === "Enter" && query.trim() === debounced.trim() && results[clampedIndex]) {
+              setActiveSymbol(results[next].symbol);
+            } else if (e.key === "Enter" && results[clampedIndex]) {
               e.preventDefault();
               choose(results[clampedIndex]);
             }
@@ -351,7 +364,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
           <SlidersHorizontal size={14} />
           <span className="search-venue-summary">
             Börsen: {allExchangesEnabled ? "Alle" : `${searchPreferences.enabledExchanges.length}/${SEARCH_EXCHANGES.length}`}
-            {activePriorityPreview ? ` · Priorität: ${activePriorityPreview}` : ""}
+            {isDefaultPriority ? " · 24h-Umsatz" : activePriorityPreview ? ` · Priorität: ${activePriorityPreview}` : ""}
           </span>
         </button>
         {(!allExchangesEnabled || !isDefaultPriority) ? (
@@ -405,7 +418,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
           <div className="search-venue-section">
             <div className="search-venue-heading">
               <span>Priorität in Suchergebnissen</span>
-              <span className="muted">1 = zuerst</span>
+              <span className="muted">{isDefaultPriority ? "Bei gleichem Umsatz" : "1 = zuerst"}</span>
             </div>
             <ol className="search-priority-list" aria-label="Börsen-Priorität">
               {searchPreferences.exchangePriority.map((id, index) => {
@@ -491,16 +504,17 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
       ) : null}
       <div className="search-caption">
         <span>SYMBOL / NAME</span>
-        <span>{market === "all" ? "SOURCE / 24H TURNOVER" : market === "crypto" ? "SPOT" : market === "perps" ? "PERPETUAL" : alpaca(market) ? `${equityVenue.toUpperCase()} · ALPACA KEY REQUIRED` : "YAHOO FINANCE · DELAYED"}</span>
+        <span>{market === "all" ? "PRICE" : market === "crypto" ? "SPOT" : market === "perps" ? "PERPETUAL" : alpaca(market) ? `${equityVenue.toUpperCase()} · ALPACA KEY REQUIRED` : "YAHOO FINANCE · DELAYED"}</span>
       </div>
-      <div className="search-results" ref={resultsRef}>
+      <div id="symbol-search-results" className="search-results" ref={resultsRef}>
         {results.map((s, idx) => (
           <button
             type="button"
             className={`symbol-result${idx === clampedIndex ? " highlighted" : ""}`}
             data-active={idx === clampedIndex ? "true" : undefined}
+            id={`symbol-result-${idx}`}
             key={s.symbol}
-            onMouseEnter={() => setActiveIndex(idx)}
+            onMouseMove={() => setActiveSymbol(s.symbol)}
             onClick={() => choose(s)}
           >
             <AssetBadge symbol={s.symbol} />
@@ -509,7 +523,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
                 {s.base}
                 {s.quote ? <span className="muted">{s.quote}</span> : null}
               </strong>
-              <small>{s.name}</small>
+              {s.name !== s.base && <small title={s.name}>{s.name}</small>}
               <span className="result-exchange">{searchVenue(s)}</span>
             </span>
             <SearchQuote symbol={s.symbol} snapshot={s.price} />
@@ -546,7 +560,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
                   Retry
                 </button>
               </>
-            ) : searching ? "Searching…" : `No symbols match “${debounced}”.`}
+            ) : searching ? "Searching…" : `No symbols match “${query.trim()}”.`}
           </div>
         ) : null}
       </div>
@@ -554,7 +568,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
         {searching
           ? "Searching…"
           : market === "all"
-            ? "Exakte Treffer zuerst, sortiert nach deiner Börsen-Priorität und 24h-Umsatz."
+            ? isDefaultPriority ? "Exakte Treffer zuerst · Sortiert nach 24h-Umsatz" : "Exakte Treffer zuerst · Eigene Börsenreihenfolge"
             : market === "crypto"
             ? "Spot markets from Binance, Kraken and Bybit."
             : market === "perps"

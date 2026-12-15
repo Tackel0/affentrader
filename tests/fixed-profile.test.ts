@@ -114,3 +114,11 @@ describe("native fixed-range estimated volume profile", () => {
     expect(targets).toHaveLength(5); for (const source of targets) expect(source.split("/* Affentrader fixed profile notice v1 */")).toHaveLength(2);
   });
 });
+
+it.each(["left", "right"])("keeps the fixed profile visible when zooming past the %s anchor", anchor => {
+  const shape = drawing({ anchor, widthPct: 40 });
+  const view = { ...project([bar(0, 0, 4, 40), bar(100, 0, 4, 10)]), xOf: (t: number) => t * 20 - 500 };
+  expect(shape.layout(view)).toMatchObject({ x0: -500, x1: 1500, maxW: 400, anchorX: anchor === "left" ? 0 : 1000 });
+  expect(shape.compute(view)?.total).toBeCloseTo(50, 10);
+  expect(shape.hitTest(anchor === "left" ? 50 : 950, shape.layout(view).pocY, view, 3)).toBe(true);
+});

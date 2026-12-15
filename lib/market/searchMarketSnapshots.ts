@@ -46,18 +46,30 @@ async function fetchKrakenSearchQuotes(): Promise<Map<string, Snapshot>> {
   return quotes;
 }
 
-let current: { expires: number; snapshots: SearchMarketSnapshots } | undefined;
-let request: Promise<SearchMarketSnapshots> | undefined;
+// Slow or blocked exchanges must not hold back the other venue's prices.
+function cachedQuotes(load: () => Promise<Map<string, Snapshot>>) {
+  let cached: { expires: number; quotes: Map<string, Snapshot> } | undefined;
+  let request: Promise<Map<string, Snapshot>> | undefined;
+  return () => {
+    if (cached && cached.expires > Date.now()) return Promise.resolve(cached.quotes);
+    request ??= load().then(quotes => {
+      cached = { expires: Date.now() + 30_000, quotes };
+      return quotes;
+    }).catch(() => new Map<string, Snapshot>()).finally(() => { request = undefined; });
+    return request;
+  };
+}
 
-export function searchMarketSnapshots(): Promise<SearchMarketSnapshots> {
-  if (current && current.expires > Date.now()) return Promise.resolve(current.snapshots);
-  request ??= Promise.allSettled([fetchBinanceSearchQuotes(), fetchKrakenSearchQuotes()]).then(([binance, kraken]) => {
-    const snapshots = {
-      binance: binance.status === "fulfilled" ? binance.value : new Map<string, Snapshot>(),
-      kraken: kraken.status === "fulfilled" ? kraken.value : new Map<string, Snapshot>(),
-    };
-    current = { expires: Date.now() + 30_000, snapshots };
-    return snapshots;
-  }).finally(() => { request = undefined; });
-  return request;
+const binanceQuotes = cachedQuotes(fetchBinanceSearchQuotes);
+const krakenQuotes = cachedQuotes(fetchKrakenSearchQuotes);
+
+export async function searchMarketSnapshots(onPartial?: (value: SearchMarketSnapshots) => void): Promise<SearchMarketSnapshots> {
+  const snapshots: SearchMarketSnapshots = { binance: new Map(), kraken: new Map() };
+  let first = true;
+  await Promise.all([binanceQuotes(), krakenQuotes()].map(async (request, index) => {
+    snapshots[index === 0 ? "binance" : "kraken"] = await request;
+    if (first) onPartial?.({ ...snapshots });
+    first = false;
+  }));
+  return snapshots;
 }

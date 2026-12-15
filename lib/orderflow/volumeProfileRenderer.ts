@@ -1,3 +1,4 @@
+import { profileBand } from "./profileGeometry";
 import type { RendererLayerArgs } from "@luxalgo/vela";
 import type { VolumeProfileModel } from "./volumeProfileModel";
 import type { VolumeProfilePreferences } from "./volumeProfileSettings";
@@ -39,19 +40,13 @@ export function paintVolumeProfiles(ctx: CanvasRenderingContext2D, args: Rendere
     const left = coords.timeToX(start) + 3, right = coords.timeToX(session.end) - 3;
     if (right < 0 || left > coords.width || right <= left) continue;
     const observedRight = payload.kind === "rolling" ? right : session.end > (model.lastTrade ?? -Infinity) ? coords.timeToX(session.lastTrade) + 3 : right;
-    const profileRight = Math.max(left + 1, Math.min(right, observedRight));
-    const clippedLeft = left < 0 && profileRight > 0;
-    const clippedRight = profileRight > coords.width && left < coords.width;
-    const visibleLeft = Math.max(4, left);
-    const visibleRight = Math.min(coords.width - 4, profileRight);
-    const visibleSpan = Math.max(1, visibleRight - visibleLeft);
-    const anchor = style.placement === "Session start"
-      ? (clippedLeft ? visibleLeft : left)
-      : (clippedRight ? visibleRight : profileRight);
+    const profileRight = Math.min(right, observedRight);
+    const visibleLeft = left < 0 ? 4 : left;
+    const visibleRight = profileRight > coords.width ? coords.width - 4 : profileRight;
+    const visibleSpan = Math.max(0, visibleRight - visibleLeft);
     const direction = style.placement === "Session start" ? 1 : -1;
-    const rawSpan = (style.placement === "Session start" ? clippedLeft : clippedRight) ? visibleSpan : (profileRight - left);
-    const baseWidth = Math.min(payload.maximumWidth ?? 220, rawSpan * style.widthPercent / 100);
-    const width = (clippedLeft || clippedRight) ? Math.min(payload.maximumWidth ?? 220, Math.max(24, baseWidth)) : baseWidth;
+    const anchor = direction === 1 ? visibleLeft : visibleRight;
+    const width = Math.min(payload.maximumWidth ?? Infinity, visibleSpan * style.widthPercent / 100);
     const maximum = Math.max(...session.rows.map(row => style.volumeMode === "Delta" ? Math.abs(row.buy - row.sell) : row.total));
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("svp-frame-audit")) {
       const report = { placement: style.placement, histogram: style.showHistogram, left, right, observedRight, anchor, width, maximum,
@@ -60,10 +55,11 @@ export function paintVolumeProfiles(ctx: CanvasRenderingContext2D, args: Rendere
       if (audits.get(ctx) !== signature) { audits.set(ctx, signature); console.debug("[svp-frame-audit]", JSON.stringify(report)); }
     }
     session.rows.forEach((row, index) => {
-      if (!row.total || !style.showHistogram || maximum === 0) return;
+      if (!(width > 0) || !row.total || !style.showHistogram || maximum === 0) return;
       const a = coords.priceToY(row.price, scale, bounds), b = coords.priceToY(session.rowGrid?.[index]?.upper ?? row.price + session.step, scale, bounds);
-      const top = Math.min(a, b), height = Math.max(1, Math.abs(a - b) - .5);
-      if (top > bounds.top + bounds.height || top + height < bounds.top) return;
+      const band = profileBand(a, b, bounds);
+      if (!band) return;
+      const { top, height } = band;
       const inArea = index >= session.valueArea.low && index <= session.valueArea.high;
       const buy = inArea && style.showValueArea ? style.buyColor : style.outsideBuyColor;
       const sell = inArea && style.showValueArea ? style.sellColor : style.outsideSellColor;
@@ -140,6 +136,10 @@ export function paintVolumeProfiles(ctx: CanvasRenderingContext2D, args: Rendere
     for (const label of labels) {
       ctx.textAlign = "left"; const x = Math.max(4, left + 3);
       const maxW = Math.max(1, Math.min(right, coords.width) - x - 4);
+      if (ctx.measureText(label.text).width > maxW) {
+        label.text = label.text.split(" ")[0];
+        if (ctx.measureText(label.text).width > maxW) continue;
+      }
       if (typeof ctx.strokeText === "function") {
         ctx.strokeStyle = halo; ctx.lineWidth = 3; ctx.lineJoin = "round";
         ctx.strokeText(label.text, x, label.y, maxW);

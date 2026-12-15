@@ -6025,3 +6025,50 @@ body {
 
 
 
+
+/* Keep the venue readable even when symbols and quotes have different lengths. */
+.search-modal .search-results {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+.search-modal .symbol-result {
+  min-height: 56px;
+  padding: 9px clamp(12px, 3vw, 22px);
+  gap: 10px;
+  border-bottom-color: color-mix(in srgb, var(--border) 60%, transparent);
+}
+.search-modal .symbol-result.highlighted {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  box-shadow: inset 3px 0 var(--accent);
+  outline: none;
+}
+.search-modal .symbol-result:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.search-modal .symbol-result .asset-copy {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 3px 9px;
+}
+.search-modal .asset-copy small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-modal .asset-copy .result-exchange {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.search-modal .symbol-result > .mono {
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 520px) {
+  .search-modal .symbol-result .asset-copy { grid-template-columns: minmax(0, 1fr); }
+  .search-modal .asset-copy strong { overflow-wrap: anywhere; }
+  .search-modal .search-caption { padding-inline: 12px; }
+}

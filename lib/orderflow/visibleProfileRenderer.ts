@@ -1,3 +1,4 @@
+import { profileBand } from "./profileGeometry";
 import type { RendererLayerArgs } from "@luxalgo/vela";
 import { formatVolume } from "@/lib/symbols";
 import { VisibleProfileCache, visibleProfileSettings } from "./visibleProfile";
@@ -33,7 +34,9 @@ export function paintVisibleProfile(ctx: CanvasRenderingContext2D, args: Rendere
       const project = (price: number) => coords.priceToY(price, scale, bounds);
       profile.rows.forEach((row, index) => {
         const total = row.up + row.down; if (!(total > 0)) return;
-        const a = project(profile.edges[index]), b = project(profile.edges[index + 1]), top = Math.min(a, b), height = Math.max(1, Math.abs(a - b) - 1);
+        const band = profileBand(project(profile.edges[index]), project(profile.edges[index + 1]), bounds);
+        if (!band) return;
+        const { top, height } = band;
         const size = total / profile.maxTotal * width, up = row.up / total * size, x = coords.width - size;
         ctx.globalAlpha = index >= profile.vaFrom && index <= profile.vaTo ? .62 : .28;
         if (up > 0) { ctx.fillStyle = style.upColor; ctx.fillRect(x, top, up, height); }
@@ -42,7 +45,13 @@ export function paintVisibleProfile(ctx: CanvasRenderingContext2D, args: Rendere
       if (style.showPoc) {
         const a = project(profile.edges[profile.poc]), b = project(profile.edges[profile.poc + 1]);
         ctx.globalAlpha = .9; ctx.strokeStyle = theme.textColor; ctx.lineWidth = 1;
-        ctx.strokeRect(coords.width - width + .5, Math.min(a, b) + .5, Math.max(1, width - 1), Math.max(1, Math.abs(a - b) - 1));
+        const band = profileBand(a, b, bounds);
+        if (band && band.height >= 2) {
+          ctx.strokeRect(coords.width - width + .5, band.top + .5, width - 1, band.height - 1);
+        } else if (band) {
+          ctx.fillStyle = theme.textColor;
+          ctx.fillRect(coords.width - width, band.top, width, band.height);
+        }
       }
       if (profile.rows.length >= 8 && profile.nodes?.length) {
         ctx.save();
