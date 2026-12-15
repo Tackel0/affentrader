@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Direktsuche · Google und explizite Kurswährungen
+
+- Alle vier GitHub-Jobs für `6da5b24` waren erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261215224841-6da5b245`.
+- `lib/market/symbolSearch.ts` normalisiert Aliasnamen genauso wie die Sucheingabe. Zuvor blieb `Google` ohne Binance-Treffer. Jetzt finden auch `binance:google` und `BINANCE:Google/USDT` den Alphabet-Token `GOOGLBUSDT`, sofern der Katalog ihn enthält und Binance aktiviert ist.
+- Ein Alias mit angehängter Kurswährung zählt nur bei passender Währung als exakter Treffer. Im Test verdrängte ein hoher USDT-Umsatz bei `GOOGL/USDC` das passende USDC-Paar. Der Test verwendet simulierte Märkte und belegt keine aktuelle Börsennotierung. Die Umsatzsortierung und persönliche Börsenprioritäten für gleichwertige Treffer bleiben unverändert.
+- Produktionsbuild, 98 Chromium-Szenarien (360 × 800 bis 1440 × 900), 238 Tests in 20 Dateien und Biome bestanden. Die neuen Dialogtests decken die Auswahl per Eingabetaste sowie Bybit-Spot und Perpetuals ab. Die mobile Browserprüfung testet zusätzlich `binance:Google/USDT` mit anschließendem Löschen der Eingabe.
+
 ## Watchlist · Handelsplätze und Farben beim erneuten Import
 
 - Alle vier GitHub-Jobs für `333f259` waren erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261215220413-333f2598`.

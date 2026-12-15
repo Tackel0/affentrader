@@ -112,10 +112,15 @@ function normalize(value: string): string {
 function match(row: SearchRow, query: string) {
   const base = normalize(row.base);
   const ticker = normalize(tickerOf(row.symbol));
-  const pair = base + normalize(row.quote);
+  const quote = normalize(row.quote);
+  const pair = base + quote;
   const unquoted = query.replace(/(USDT|USDC)$/, "");
   if (base === query || ticker === query || pair === query) return 0;
-  if (row.aliases?.some(alias => alias === query || alias === unquoted)) return 0;
+  // An alias can stand in for the base, never for a different quote currency.
+  if (row.aliases?.some(alias => {
+    const key = normalize(alias);
+    return key === query || key + quote === query;
+  })) return 0;
   if (unquoted && unquoted !== query && base === unquoted) return 1;
   if (base.startsWith(query) || ticker.startsWith(query)) return 2;
   if (normalize(row.name).startsWith(query)) return 2;

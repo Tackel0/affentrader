@@ -253,3 +253,43 @@ it("buffers the exchange separator while loading the chart search", () => {
     expect(useChartStore.getState().searchSeed).toBe("BINANCE:GOOGL");
   } finally { window.removeEventListener("keydown", typeToSearch); }
 });
+
+it("finds Alphabet by its Google alias and keeps the explicit quote currency ahead of turnover", async () => {
+  loadCatalog.mockResolvedValueOnce([{ symbol: "GOOGLBUSDT", base: "GOOGLB", name: "GOOGLB", category: "All" }]);
+  snapshot.mockResolvedValueOnce({ binance: new Map([["GOOGLBUSDT", { price: 250, turnover: 20e6 }]]), kraken: new Map() });
+  loadBybit.mockResolvedValueOnce([{ category: "spot", ticker: { pair: "GOOGLUSDC", turnover: 100, price: 245 } }]);
+  useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
+  const { container, getByRole } = render(<SymbolSearch />);
+  const input = getByRole("textbox", { name: "Search symbols" });
+  await act(async () => {});
+  for (const value of ["Google", "binance:google", "BINANCE:Google/USDT"]) {
+    fireEvent.change(input, { target: { value } });
+    expect(container.querySelector(".highlighted")?.textContent).toContain("GOOGLB");
+  }
+  fireEvent.change(input, { target: { value: "BINANCE:GOOGL/USDC" } });
+  expect(container.querySelector(".symbol-result")).toBeNull();
+  fireEvent.change(input, { target: { value: "GOOGL/USDC" } });
+  await waitFor(() => expect(container.querySelector(".highlighted")?.textContent).toContain("Bybit"));
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(useChartStore.getState().symbol).toBe("BYBIT:SPOT:GOOGLUSDC");
+});
+
+it("accepts Bybit watchlist identifiers without switching between spot and perpetuals", async () => {
+  loadCatalog.mockResolvedValueOnce([]);
+  loadBybit.mockResolvedValueOnce(["spot", "linear"].map(category => ({
+    category, ticker: { pair: "BTCUSDT", turnover: category === "linear" ? 1e8 : 1e6, price: 90000 },
+  })));
+  useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
+  const { container, getByRole } = render(<SymbolSearch />);
+  const input = getByRole("textbox", { name: "Search symbols" });
+  fireEvent.change(input, { target: { value: "BYBIT:BTCUSDT" } });
+  await waitFor(() => expect(container.querySelectorAll(".symbol-result")).toHaveLength(2));
+  expect(container.querySelector(".highlighted")?.textContent).toContain("Perp");
+  fireEvent.change(input, { target: { value: "bybit:linear:BTCUSDT" } });
+  expect(container.querySelectorAll(".symbol-result")).toHaveLength(1);
+  expect(container.querySelector(".highlighted")?.textContent).toContain("Perp");
+  fireEvent.change(input, { target: { value: "BYBIT:SPOT:BTCUSDT" } });
+  expect(container.querySelectorAll(".symbol-result")).toHaveLength(1);
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(useChartStore.getState().symbol).toBe("BYBIT:SPOT:BTCUSDT");
+});
