@@ -1698,8 +1698,20 @@ async function run() {
         await waitForPagePredicate(cdp, `document.querySelector('.search-modal input')?.value === 'googl'
           && document.querySelector('.search-modal .highlighted')?.textContent.includes('GOOGLB')`,
           "typing GOOGL directly on the chart preserves the whole query");
-        await cdp.send("Runtime.evaluate", { expression: `document.querySelector('.search-modal [aria-label="Close dialog"]').click()` });
-        await waitForPagePredicate(cdp, '!document.querySelector(".search-modal")', "keyboard search closes");
+        await cdp.send("Runtime.evaluate", { expression: `document.querySelector('.search-modal .highlighted').click()` });
+        await waitForPagePredicate(cdp, `(() => {
+          const detail = document.querySelector('.symbol-detail');
+          return detail?.querySelector('h2')?.textContent === 'Alphabet Class A'
+            && detail.querySelector('.detail-title p')?.textContent.includes('GOOGLB / USDT · BINANCE · Token')
+            && detail.scrollWidth <= detail.clientWidth + 1;
+        })()`, "Alphabet keeps its token identity in the Watchlist detail card");
+        await cdp.send("Runtime.evaluate", { expression: `document.querySelector('.workspace-toolbar .symbol-selector').click()` });
+        await waitForPagePredicate(cdp, `document.activeElement?.matches('.search-modal input')`, "reopen symbol search");
+        await cdp.send("Input.insertText", { text: "BINANCE:BTCUSDT" });
+        await waitForPagePredicate(cdp, `document.querySelector('.search-modal .highlighted')?.textContent.includes('BTCUSDT')`, "restore Bitcoin");
+        await cdp.send("Runtime.evaluate", { expression: `document.querySelector('.search-modal .highlighted').click()` });
+        await waitForPagePredicate(cdp, `document.querySelector('.detail-title h2')?.textContent === 'Bitcoin'
+          && !document.querySelector('.detail-title p')?.textContent.includes('Token')`, "switching away clears the token label");
       }
       await settleUi(cdp, 350);
       if (vp.mobile && !opts.liveApis) {

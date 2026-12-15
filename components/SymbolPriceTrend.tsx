@@ -45,15 +45,18 @@ export const SymbolPriceTrend = memo(function SymbolPriceTrend({ symbol }: { sym
     let active = true;
     let loading = false;
     let lastAttempt = -Infinity;
+    let retryPending = false;
     const refresh = async () => {
       if (document.hidden || loading) return;
       const end = Date.now();
+      retryPending = false;
       lastAttempt = end;
       loading = true;
       try {
         const bars = await marketService.fetchBars(symbol, INTERVAL, BAR_COUNT, end);
         if (active) setSnapshot({ key, end, sampledAt: end, bars, failed: false });
       } catch {
+        retryPending = true;
         if (active) setSnapshot(previous => previous?.key === key
           ? { ...previous, end, failed: true }
           : { key, end, sampledAt: end, bars: [], failed: true });
@@ -62,17 +65,19 @@ export const SymbolPriceTrend = memo(function SymbolPriceTrend({ symbol }: { sym
       }
     };
     const refreshOnReturn = () => {
-      if (Date.now() - lastAttempt >= REFRESH_MS) void refresh();
+      if (retryPending || Date.now() - lastAttempt >= REFRESH_MS) void refresh();
     };
     // Let the workspace apply a new market feed before requesting history.
     const initial = window.setTimeout(refresh, 0);
     const interval = window.setInterval(refresh, REFRESH_MS);
     document.addEventListener("visibilitychange", refreshOnReturn);
+    window.addEventListener("online", refreshOnReturn);
     return () => {
       active = false;
       window.clearTimeout(initial);
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", refreshOnReturn);
+      window.removeEventListener("online", refreshOnReturn);
     };
   }, [key, symbol]);
 
@@ -121,7 +126,13 @@ export const SymbolPriceTrend = memo(function SymbolPriceTrend({ symbol }: { sym
       <div className="detail-chart-plot">
         {chart ?? <span role="status">{!current ? "Loading price history…" : current.failed ? "Price history unavailable" : "No prices in the last 24h"}</span>}
       </div>
-      <figcaption><span>24h ago</span><span>Now</span></figcaption>
+      <figcaption>
+        <span>24h ago</span>
+        {chart && current?.failed && (
+          <span role="status" title={`Last successful update: ${new Date(current.sampledAt).toLocaleString()}`}>Update failed</span>
+        )}
+        <span>Now</span>
+      </figcaption>
     </figure>
   );
 });

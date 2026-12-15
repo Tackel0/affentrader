@@ -40,3 +40,58 @@ it("refreshes the Yahoo trend immediately when dividend adjustment changes", asy
     useChartStore.setState({ adjustDividends });
   }
 });
+
+it("marks retained history after a failed refresh and recovers immediately on reconnect", async () => {
+  vi.useFakeTimers();
+  const now = Date.now();
+  const bars = [30, 15].map(minutes => ({
+    time: now - minutes * 60_000, close: 101, high: 102, low: 100, open: 100, volume: 1,
+  }));
+  const fetchBars = vi.spyOn(marketService, "fetchBars")
+    .mockResolvedValueOnce(bars).mockRejectedValueOnce(new Error("offline")).mockResolvedValue(bars);
+  const view = render(<SymbolPriceTrend symbol="BTCUSDT" />);
+  await act(async () => vi.advanceTimersByTimeAsync(60_000));
+  expect(view.queryByRole("img")).toBeTruthy();
+  expect(view.container.querySelector("figcaption [role=status]")?.textContent).toBe("Update failed");
+  await act(async () => { window.dispatchEvent(new Event("online")); });
+  expect(fetchBars).toHaveBeenCalledTimes(3);
+  expect(view.queryByRole("status")).toBeNull();
+  view.unmount();
+  window.dispatchEvent(new Event("online"));
+  expect(fetchBars).toHaveBeenCalledTimes(3);
+});
+
+it("recovers from initial offline failure without waiting a full minute", async () => {
+  vi.useFakeTimers();
+  const fetchBars = vi.spyOn(marketService, "fetchBars")
+    .mockRejectedValueOnce(new Error("offline")).mockResolvedValue([]);
+  const view = render(<SymbolPriceTrend symbol="ETHUSDT" />);
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  expect(view.getByRole("status").textContent).toBe("Price history unavailable");
+  await act(async () => { window.dispatchEvent(new Event("online")); });
+  expect(fetchBars).toHaveBeenCalledTimes(2);
+  expect(view.getByRole("status").textContent).toBe("No prices in the last 24h");
+});
+
+it("keeps the 24h cutoff while offline and retries only when the page returns", async () => {
+  vi.useFakeTimers();
+  const old = Date.now() - 86_400_000 - 900_000;
+  const fetchBars = vi.spyOn(marketService, "fetchBars")
+    .mockResolvedValueOnce([{ time: old, close: 10, high: 10, low: 10, open: 10, volume: 1 }])
+    .mockRejectedValueOnce(new Error("offline")).mockResolvedValue([]);
+  const view = render(<SymbolPriceTrend symbol="BTCUSDT" />);
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  expect(view.queryByRole("img")).toBeTruthy();
+  await act(async () => vi.advanceTimersByTimeAsync(60_000));
+  expect(view.queryByRole("img")).toBeNull();
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  await act(async () => { window.dispatchEvent(new Event("online")); });
+  expect(fetchBars).toHaveBeenCalledTimes(2);
+  hidden.mockReturnValue(false);
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("online"));
+  });
+  expect(fetchBars).toHaveBeenCalledTimes(3);
+  expect(view.getByRole("status").textContent).toBe("No prices in the last 24h");
+});

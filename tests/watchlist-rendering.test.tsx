@@ -136,3 +136,14 @@ it("updates quote cells independently and renders the list again when the sorted
   expect(rows()).toEqual(["250.00", "210.00"]);
   expect(renders()).toBeGreaterThan(initialRenders);
 });
+
+it("retains the issuer and token designation after selecting Binance Alphabet", async () => {
+  useChartStore.setState({ symbol: "GOOGLBUSDT" });
+  const { container } = render(<Watchlist />);
+  await screen.findByText("No prices in the last 24h");
+  const title = container.querySelector(".detail-title");
+  expect(title?.querySelector("h2")?.textContent).toBe("Alphabet Class A");
+  expect(title?.querySelector("p")?.textContent).toBe("GOOGLB / USDT · BINANCE · Token");
+  act(() => useChartStore.setState({ symbol: "BTCUSDT" }));
+  expect(title?.textContent).not.toContain("Token");
+});

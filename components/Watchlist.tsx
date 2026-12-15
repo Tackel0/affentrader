@@ -47,6 +47,7 @@ import { LIQUID_MARKETS_ID, LIQUID_MARKETS_NAME, LIQUID_MARKETS_SIZE, liquidMark
 import { loadSymbolCatalog } from "@/hooks/useSymbolCatalog";
 import { hyperliquidCatalog } from "@/hooks/useHyperliquidCatalog";
 import { loadBybitCatalog } from "@/lib/market/bybitClient";
+import { binanceEquity } from "@/lib/market/binanceEquities";
 import { registerSymbolInfo, symbolInfo } from "@/lib/symbolId";
 import { downloadFile } from "@/lib/files";
 import type { Quote, WatchFlag } from "@/types/trading";
@@ -509,6 +510,7 @@ const SymbolDetail = memo(function SymbolDetail({ symbol }: { symbol: string }) 
   const usCloseMove = changeSinceUsClose(quote?.price, usClosePrice);
   const usCloseLabel = formatUsCloseAnchor(usClose.closeMs);
   const asset = getSymbol(symbol), about = describeSymbol(symbol);
+  const token = symbol === `${asset.base}USDT` ? binanceEquity(asset.base) : undefined;
   const up = (quote?.changePercent ?? 0) >= 0;
   const range = quoteRange(quote), volume = baseVolume(quote), notional = notionalVolume(quote);
   const rangePeriod = periodLabel(quote?.metrics?.range.period), volumePeriod = periodLabel(quote?.metrics?.volume.period);
@@ -517,8 +519,8 @@ const SymbolDetail = memo(function SymbolDetail({ symbol }: { symbol: string }) 
       <header className="detail-title">
         <AssetBadge symbol={symbol} size="large" />
         <div>
-          <h2>{asset.name}</h2>
-          <p>{about.crypto ? `${asset.base} / ${about.quote}` : asset.base} · {about.venue}</p>
+          <h2>{token?.name ?? asset.name}</h2>
+          <p>{about.crypto ? `${asset.base} / ${about.quote}` : asset.base} · {about.venue}{token && " · Token"}</p>
         </div>
       </header>
       <div className="detail-price mono">

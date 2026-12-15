@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Watchlist bei Verbindungsabbrüchen · 15. Dezember 2026
+
+- Alle vier GitHub-Jobs für `30349d5` waren erfolgreich. Azure lieferte die passende Revision mit gesundem Status.
+- `components/SymbolPriceTrend.tsx` zeigt bei einem fehlgeschlagenen Abruf mit vorhandenen Kursen „Update failed“ zwischen den Zeitbeschriftungen. Der letzte erfolgreiche Abruf ist als Tooltip verfügbar. Die bisherige Kurve bleibt nur innerhalb des rollierenden 24-Stunden-Fensters sichtbar. Bei Wiederverbindung oder Rückkehr zum sichtbaren Tab wird eine fehlgeschlagene Anfrage sofort wiederholt. Laufende Abfragen und Hintergrund-Tabs lösen keine doppelten Abrufe aus.
+- `components/Watchlist.tsx` übernimmt bei bekannten Binance-USDT-Aktientoken den Namen aus der Direktsuche und kennzeichnet den Token neben dem Handelsplatz. Für Alphabet bleibt das handelbare Paar `GOOGLB / USDT` sichtbar. Der Wechsel zurück zu Bitcoin entfernt die Kennzeichnung.
+- Regressionstests in `tests/symbol-price-trend.test.tsx` und `tests/watchlist-rendering.test.tsx`. Produktionsbuild, 39 gezielte Tests und 98 Chromium-Szenarien einschließlich des Wechsels von Alphabet zu Bitcoin bestanden.
+
 ## Direktsuche mit Börsenfilter · 15. Dezember 2026
 
 - Vor dem Durchlauf waren alle vier GitHub-Jobs für `28db31d` erfolgreich. Azure meldete die passende Revision und einen gesunden Dienst.
