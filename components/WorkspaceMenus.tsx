@@ -36,6 +36,7 @@ import { marketService } from "@/lib/market/service";
 import { usePwa } from "@/hooks/usePwa";
 import { LINK_GROUPS, useLinkStore } from "@/stores/useLinkStore";
 import { isPopout, openAffenTerminalWindow, openPopout } from "@/lib/windowScope";
+import { useAccountSyncStore, useSyncStore } from "@/stores/useSyncStore";
 import { saveBeforeLogout } from "@/lib/sync";
 import { workspaceProfile } from "@/lib/accountScope";
 import { Modal, IconButton } from "./ui";
@@ -103,6 +104,19 @@ export function useDismiss(open: boolean, close: () => void) {
   }, [open]);
   return ref;
 }
+function SyncMenuLabel() {
+  const byKey = useSyncStore(s => Boolean(s.key));
+  const status = useAccountSyncStore(s => s.status);
+  const auto = useAccountSyncStore(s => s.auto);
+  if (!byKey && workspaceProfile()) {
+    if (status === "conflict") return "Sync-Konflikt lösen…";
+    if (status === "offline") return "Sync offline…";
+    if (status === "error") return "Sync fehlgeschlagen…";
+    if (!auto) return "Sync pausiert…";
+  }
+  return "Sync across devices…";
+}
+
 function MainMenuContent({
   close,
   onExport,
@@ -169,7 +183,7 @@ function MainMenuContent({
         }}
       >
         <Cloud size={16} />
-        Sync across devices…
+        <SyncMenuLabel />
       </button>
       <hr />
       <button onClick={() => { useAlpacaStore.setState({ open: true }); close(); }}><Cloud size={16}/>Market data connections…</button>

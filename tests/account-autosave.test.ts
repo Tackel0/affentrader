@@ -530,3 +530,73 @@ it.each([undefined, -1, 1, 2, 2.5])("rejects account downloads behind a verified
   expect(restore).not.toHaveBeenCalled();
   expect(useAccountSyncStore.getState()).toMatchObject({ revision: 2, status: "error", adopt: false });
 });
+
+it.each(["recovered", "conflict", "still offline", "disabled", "unchanged"] as const)(
+  "checks a failed account save once when switching apps without an online event (%s)", async scenario => {
+    renderHook(useSync);
+    useAccountSyncStore.setState({ status: "error", auto: scenario !== "disabled" });
+    if (scenario !== "unchanged") useWorkspaceStore.getState().setTheme("dark");
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    server.mockResolvedValueOnce(Response.json({ revision: scenario === "conflict" ? 3 : 2, updatedAt: 200 },
+      { status: scenario === "still offline" ? 503 : 200 }));
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    if (scenario === "disabled" || scenario === "unchanged") {
+      expect(server).not.toHaveBeenCalled();
+      return;
+    }
+    expect(server.mock.calls[0]?.[0]).toBe("/api/sync?peek=1");
+    const writes = server.mock.calls.filter(([, init]) => init?.method === "PUT");
+    expect(writes).toHaveLength(scenario === "recovered" ? 1 : 0);
+    if (scenario === "recovered") {
+      expect(writes[0][1]?.keepalive).toBe(true);
+      expect(useAccountSyncStore.getState().syncedFingerprint).toBe(workspaceFingerprint());
+    }
+    if (scenario === "conflict") expect(useAccountSyncStore.getState().status).toBe("conflict");
+  },
+);
+
+it.each([
+  ["conflict", true, "Sync-Konflikt lösen"],
+  ["error", true, "Sync fehlgeschlagen"],
+  ["offline", true, "Sync offline"],
+  ["idle", false, "Sync pausiert"],
+] as const)("shows an actionable account sync state in the main menu (%s)", async (status, auto, label) => {
+  const { MainMenu } = await import("@/components/WorkspaceMenus");
+  useAccountSyncStore.setState({ status, auto });
+  const menu = render(createElement(MainMenu, { onExport: vi.fn(), onImport: vi.fn() }));
+  act(() => menu.getByRole("button", { name: "Main menu" }).click());
+  act(() => menu.getByText(label, { exact: false }).click());
+  expect(useChartStore.getState().syncOpen).toBe(true);
+  expect(server).not.toHaveBeenCalled();
+});
+
+it.each(["timer", "foreground check", "lost response", "disabled", "still failing"] as const)(
+  "rechecks a pending upload that fails after the account tab is hidden (%s)", async scenario => {
+    const meta = { revision: 2, updatedAt: 200 };
+    let finish!: (response: Response) => void;
+    const initial = scenario === "foreground check";
+    server.mockResolvedValueOnce(Response.json(meta))
+      .mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
+    renderHook(useSync);
+    if (!initial) await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+    useWorkspaceStore.getState().setTheme("dark");
+    await act(async () => { await vi.advanceTimersByTimeAsync(initial ? 150 : 1850); });
+    const uploadId = useAccountSyncStore.getState().pendingUpload!.id;
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pagehide"));
+    if (scenario === "disabled") useAccountSyncStore.setState({ auto: false });
+    server.mockResolvedValueOnce(Response.json(scenario === "lost response" ? { revision: 3, updatedAt: 300, uploadId } : meta))
+      .mockResolvedValueOnce(Response.json({ revision: 3, updatedAt: 300 }, { status: scenario === "still failing" ? 503 : 200 }));
+    await act(async () => { finish(Response.json({}, { status: 503 })); });
+    const calls = server.mock.calls.map(([, init]) => init?.method ?? "GET");
+    expect(calls).toEqual(scenario === "disabled" ? ["GET", "PUT"] : scenario === "lost response" ?
+      ["GET", "PUT", "GET"] : ["GET", "PUT", "GET", "PUT"]);
+    if (scenario !== "disabled" && scenario !== "still failing") {
+      expect(useAccountSyncStore.getState()).toMatchObject({ revision: 3, syncedFingerprint: workspaceFingerprint() });
+    }
+  },
+);

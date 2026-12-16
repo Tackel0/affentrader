@@ -28,6 +28,7 @@ export function useSync() {
     if (isPopout()) return;
     let disposed = false, checking = false;
     let announced = 0;
+    let retryAfterCheck = false;
     const initial = store.getState();
     // After a pull + reload, stores are synchronously hydrated from localStorage;
     // record the restored baseline immediately so early user edits are not swallowed.
@@ -64,6 +65,10 @@ export function useSync() {
         if (state.auto && changed && remote.revision === state.revision && state.status !== "conflict") await pushWorkspace();
       } finally {
         checking = false;
+        if (retryAfterCheck) {
+          retryAfterCheck = false;
+          void tick(true);
+        }
       }
     };
     const first = setTimeout(() => void tick(), account ? 150 : 3000);
@@ -82,6 +87,12 @@ export function useSync() {
     const onHide = () => {
       if (!account || stopWaiting) return;
       const pending = store.getState();
+      // A transient server failure need not cause an offline/online event.
+      // Verify the revision again before retrying outstanding changes on hide.
+      if (pending.status === "error" || pending.status === "offline") {
+        void tick(true);
+        return;
+      }
       if (pending.status !== "syncing") {
         saveChanges(true);
         return;
@@ -93,8 +104,14 @@ export function useSync() {
         if (next.status === "syncing") return;
         stopWaiting?.();
         stopWaiting = undefined;
-        if (next.status === "idle" && !next.adopt && next.revision > pending.revision &&
-            !disposed && !useSyncStore.getState().key) saveChanges(true);
+        if (disposed || !next.auto || next.adopt || useSyncStore.getState().key) return;
+        if (next.status === "idle" && next.revision > pending.revision) saveChanges(true);
+        // A PUT can fail after the tab was hidden. Only retry after checking
+        // the upload ID, once the foreground tick has released its guard.
+        if (next.pendingUpload && (next.status === "error" || next.status === "offline")) {
+          if (checking) retryAfterCheck = true;
+          else void tick(true);
+        }
       });
     };
     const onVisibility = () => { if (document.hidden) onHide(); else void tick(); };

@@ -51,7 +51,7 @@ function SyncDialogBody() {
     if (ok) setMessage(success);
   };
   return (
-    <Modal title="Sync across devices" onClose={close} className="small-modal">
+    <Modal title="Sync across devices" onClose={close} className="small-modal sync-modal">
       <div className="form-body">
         {account && <>
           <p className="form-help">Dein Konto speichert Watchlists, Chart-Layouts, Zeichnungen, Indikatorvorlagen, Pine-Entwürfe, Alerts und das Setup-Journal.</p>

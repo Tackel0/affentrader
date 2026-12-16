@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Kontosync · kurze Ausfälle beim App-Wechsel und Touch-Bedienung
+
+- Alle vier GitHub-Jobs für `76217a6` bestanden. Azure bestätigte `affenterminal--r20261216232048-76217a6b`. Nach diesem Commit erneut GitHub Actions und den Azure-Revisionsnamen prüfen.
+- Nach HTTP 503 ohne Netzwerkwechsel blieb das Testkonto auf Revision 1. Bei einem Fehler vor dem Ausblenden oder bei einem bereits laufenden Upload prüft die App ausstehende Änderungen jetzt beim App-Wechsel erneut. Vor dem Wiederholen werden Serverrevision und ggf. Upload-ID geprüft. Keine automatische Wiederholungsschleife. Eine erneute Speicherung ist weiterhin von Netzwerk und Browserlaufzeit abhängig.
+- Isolierte Konten in Chromium. Beide Fehlerzeitpunkte erreichten Revision 2 mit dunklem Design. Bei verlorener Bestätigung genügte ein einziger Upload. Bei konkurrierender Änderung blieb lokal MSFT mit dunklem Design erhalten, im Konto AAPL. Das Hauptmenü zeigte den Konflikt und öffnete die Sicherungsaktion. Es kennzeichnet auch Pause, fehlende Verbindung und Fehler.
+- Im Sync-Dialog auf Touch-Geräten war der Schalter 18 px hoch. Schalter, Aktionen und aufklappbarer Schlüsselbereich sind jetzt mindestens 44 px hoch. Der dauerhafte Browserlauf pausiert und reaktiviert per Touch. Menü und Sicherung in elf Größen von 320×568 bis 1600×1067 geprüft, jeweils auch im Querformat. Kein Test auf physischem Xiaomi Pad 7.
+- Produktionsbuild, 3.144 Tests in 308 Dateien und 98 Browser-Szenarien bestanden. Bestehender Biome-Hinweis zu Hook-Abhängigkeiten im Sync-Dialog. Fremde Worker-Änderung weiter ausgeklammert. GitHub-App-Berechtigungen erneut geprüft, Inhalte beschreibbar, kein Administrationsrecht zur Umbenennung. Für den nächsten Lauf den Abbruch einer Hintergrundanforderung durch das Betriebssystem und die Wiederanmeldung bei instabiler Verbindung prüfen.
+
 ## Direktsuche · Enter bei verzögertem Binance-Umsatz
 
 - Alle vier GitHub-Jobs für `62d47e4` erfolgreich, Azure bestätigte `affenterminal--r20261216231328-62d47e47`.
