@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Sichtbares Volumenprofil · Balkenbreite beim vertikalen Zoom
+
+- Alle vier GitHub-Jobs für `e23259d` erfolgreich. Azure meldete `affenterminal--r20261216185334-e23259d6` als gesund.
+- Eine außerhalb der sichtbaren Preisachse liegende POC-Zeile verkleinerte bei 360 px und 35 % Breite den größten sichtbaren Balken im Test auf 0,0252 statt 126 px. Vier Regressionstests schlugen vorab fehl. `paintVisibleProfile` verwendet für die Breite jetzt das größte Volumen der tatsächlich gezeichneten Preisstufen. Der POC und die Value Area bleiben auf den gesamten gewählten Zeitbereich bezogen. Ein POC außerhalb des Bildes erhält keine Ersatzmarkierung. Sitzungs- und rollierende Profile sind unverändert.
+- Separate Chromium-Canvas-Messung mit 360/390/768/1440 px, Pixeldichte 1/2/3, 5/35/90 % Breite und beiden Achsenrichtungen ergab in 72 Kombinationen maximal 0,8 CSS-Pixel Abweichung. Kein physischer Gerätetest.
+- Produktionsbuild, Biome, 392 Tests in 32 Dateien und 98 Chromium-Szenarien bestanden. Isoliertes Konto bestätigte 80 Zeilen, 35 % Breite und 0 % Value Area nach Gerätewechsel und erneuter Anmeldung. Tests zu verzögertem Speichern im Hintergrund und konkurrierenden Änderungen ebenfalls bestanden. Vorbestehende Änderung an `public/workers/session-profile.js` bleibt außerhalb des Commits.
+
 ## Volumenprofil · Skalierungswerte beim Bearbeiten und Gerätewechsel
 
 - Vorab waren alle vier GitHub-Jobs für `e1e3189` erfolgreich. Azure meldete `affenterminal--r20261216174957-e1e3189f` als gesund.

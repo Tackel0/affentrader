@@ -129,3 +129,27 @@ it.each([320, 768, 1440])("centers volume nodes on their bands and contains labe
     expect(labels.every(y => y >= top + 8 && y <= top + height - 8)).toBe(true);
   }
 });
+
+it.each([360, 390, 768, 1440])("scales visible price bands without moving the actual POC at %ipx", width => {
+  const bars = [bar(0, 100, 104, 4), bar(60000, 100.5, 100.5, 99999),
+    bar(120000, 102.5, 102.5, 19), bar(180000, 103.5, 103.5, 9)];
+  const cache = new VisibleProfileCache();
+  for (const inverted of [false, true]) for (const low of [102, 100, 105]) {
+    const rects: number[][] = [], outlines: number[][] = [];
+    const ctx = { fillRect: (...v: number[]) => rects.push(v), strokeRect: (...v: number[]) => outlines.push(v) } as unknown as CanvasRenderingContext2D;
+    const view = { data: { rows: 4, widthPct: 35 }, bars, bounds: { top: 35, height: 200 },
+      coords: { width, visibleLogicalRange: () => ({ from: 0, to: 3 }),
+        priceToY: (p: number) => 35 + (inverted ? p - low : low + 2 - p) * 100 },
+      scale: {}, theme: { textColor: "#fff" } } as unknown as RendererLayerArgs;
+    const snapshot = paintVisibleProfile(ctx, view, cache, undefined, undefined, () => true);
+    expect(snapshot?.result?.profile).toMatchObject({ poc: 0, maxTotal: 100000 });
+    expect(outlines).toHaveLength(low === 100 ? 1 : 0);
+    if (low === 105) {
+      expect(rects).toHaveLength(0);
+      continue;
+    }
+    expect(rects).toHaveLength(2);
+    expect(rects[0][2]).toBeCloseTo(width * .35);
+    if (low === 102) expect(rects[1][2]).toBeCloseTo(width * .175);
+  }
+});

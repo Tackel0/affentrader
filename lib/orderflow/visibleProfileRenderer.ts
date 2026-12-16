@@ -32,20 +32,26 @@ export function paintVisibleProfile(ctx: CanvasRenderingContext2D, args: Rendere
     else {
       const { profile } = result, width = Math.max(1, coords.width * style.widthPct / 100);
       const project = (price: number) => coords.priceToY(price, scale, bounds);
+      // Vertical zoom changes the drawing scale only. Keep POC and value area for the full time range.
+      const edges = profile.edges.map(project);
+      let visibleMax = 0;
+      const bands = profile.rows.map((row, index) => {
+        const band = profileBand(edges[index], edges[index + 1], bounds);
+        if (band) visibleMax = Math.max(visibleMax, row.up + row.down);
+        return band;
+      });
       profile.rows.forEach((row, index) => {
-        const total = row.up + row.down; if (!(total > 0)) return;
-        const band = profileBand(project(profile.edges[index]), project(profile.edges[index + 1]), bounds);
-        if (!band) return;
+        const band = bands[index], total = row.up + row.down;
+        if (!band || !(total > 0)) return;
         const { top, height } = band;
-        const size = total / profile.maxTotal * width, up = row.up / total * size, x = coords.width - size;
+        const size = total / visibleMax * width, up = row.up / total * size, x = coords.width - size;
         ctx.globalAlpha = index >= profile.vaFrom && index <= profile.vaTo ? .62 : .28;
         if (up > 0) { ctx.fillStyle = style.upColor; ctx.fillRect(x, top, up, height); }
         if (size > up) { ctx.fillStyle = style.downColor; ctx.fillRect(x + up, top, size - up, height); }
       });
       if (style.showPoc) {
-        const a = project(profile.edges[profile.poc]), b = project(profile.edges[profile.poc + 1]);
         ctx.globalAlpha = .9; ctx.strokeStyle = theme.textColor; ctx.lineWidth = 1;
-        const band = profileBand(a, b, bounds);
+        const band = bands[profile.poc];
         if (band && band.height >= 2) {
           ctx.strokeRect(coords.width - width + .5, band.top + .5, width - 1, band.height - 1);
         } else if (band) {
