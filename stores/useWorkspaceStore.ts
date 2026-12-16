@@ -1,4 +1,5 @@
 "use client";
+import { MAX_SAVED_LAYOUTS, MAX_STUDY_TEMPLATES } from "@/lib/templateLimits";
 import { DEFAULT_CHART_TYPE_SETTINGS } from "@/lib/chart/chartTypes";
 import { statusLinePreferences } from "@/lib/chart/statusLine";
 import { clampSidebarWidth } from "@/lib/chart/sidebarResize";
@@ -148,10 +149,10 @@ interface WorkspaceState {
   setSync: (kind: keyof ChartSync, value: boolean) => void;
   maximize: (id: string) => void;
   setSidebarWidth: (width: number) => void;
-  saveLayout: (name: string) => void;
+  saveLayout: (name: string) => boolean;
   loadLayout: (id: string) => void;
   deleteLayout: (id: string) => void;
-  saveStudies: (name: string) => void;
+  saveStudies: (name: string) => boolean;
   loadStudies: (id: string) => void;
   deleteStudies: (id: string) => void;
   setReplay: (patch: Partial<ReplayInfo>) => void;
@@ -264,6 +265,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         if (sidebarWidth !== get().sidebarWidth) set({ sidebarWidth });
       },
       saveLayout: (name) => {
+        if (get().layouts.length >= MAX_SAVED_LAYOUTS) return false;
         get().capture();
         const s = get();
         set({
@@ -278,8 +280,9 @@ export const useWorkspaceStore = create<WorkspaceState>()(
               sync: { ...s.sync },
               savedAt: Date.now(),
             },
-          ].slice(-50),
+          ],
         });
+        return true;
       },
       loadLayout: (id) => {
         const saved = get().layouts.find((l) => l.id === id);
@@ -300,7 +303,8 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       },
       deleteLayout: (id) =>
         set((s) => ({ layouts: s.layouts.filter((l) => l.id !== id) })),
-      saveStudies: (name) =>
+      saveStudies: (name) => {
+        if (get().studies.length >= MAX_STUDY_TEMPLATES) return false;
         set((s) => ({
           studies: [
             ...s.studies,
@@ -310,8 +314,10 @@ export const useWorkspaceStore = create<WorkspaceState>()(
               indicators: structuredClone(useChartStore.getState().indicators),
               savedAt: Date.now(),
             },
-          ].slice(-100),
-        })),
+          ],
+        }));
+        return true;
+      },
       loadStudies: (id) => {
         const saved = get().studies.find((t) => t.id === id);
         if (saved)

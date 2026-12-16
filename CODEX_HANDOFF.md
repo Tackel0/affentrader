@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Konto · Gespeicherte Layouts und Indikatorvorlagen erhalten
+
+- Für `5d1b735` waren alle vier GitHub-Jobs erfolgreich. Azure meldete `affenterminal--r20261216165409-5d1b7354` als gesund.
+- Die 51. Layoutspeicherung und die 101. Indikatorvorlage verdrängten jeweils still den ältesten Eintrag. Zwei Tests in `tests/premium.test.ts` reproduzierten das. Store und Import nutzen jetzt dieselben Grenzen. Bei voller Sammlung blockiert der Store den Schreibversuch und der Dialog nennt die Grenze und das Menü zum Freigeben eines Platzes. Bereits entfernte Daten lassen sich dadurch nicht rekonstruieren.
+- Produktionsbuild, Biome, 373 Tests in 29 Dateien und 98 Chromium-Szenarien bestanden. Die Tests prüfen auch gezieltes Löschen, erneutes Speichern und Wiederherstellen. Separater Chromium-Lauf mit isoliertem Konto, 50 Layouts und 100 Vorlagen bestätigte die ältesten Einträge in der zweiten Sitzung und beide Sperrhinweise nach erneuter Anmeldung bei 360×800, 390×844, 768×1024 und 1440×900. Hintergrundwechsel und gleichzeitige Änderungen mit gleichen und unterschiedlichen Daten ebenfalls bestanden. Kein physischer Gerätetest.
+- Die vorbestehende Änderung an `public/workers/session-profile.js` blieb unverändert und außerhalb des Commits.
+
 ## Chart · Eigene Intervallfavoriten beim Gerätewechsel
 
 - Vorab waren alle vier GitHub-Jobs für `a1d8bae7` erfolgreich und Azure meldete `affenterminal--r20261216155208-a1d8bae7` als gesund.

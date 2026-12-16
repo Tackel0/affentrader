@@ -29,6 +29,7 @@ import {
   Command,
 } from "lucide-react";
 import type { DrawingTypeKey } from "@luxalgo/vela";
+import { MAX_SAVED_LAYOUTS, MAX_STUDY_TEMPLATES } from "@/lib/templateLimits";
 import { LAYOUTS, useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import { useChartStore } from "@/stores/useChartStore";
 import { marketService } from "@/lib/market/service";
@@ -606,11 +607,14 @@ export function SavedLayoutsMenu() {
       {form ? (
         <NameForm
           title="Save chart layout"
+          limitMessage={layouts.length >= MAX_SAVED_LAYOUTS
+            ? `All ${MAX_SAVED_LAYOUTS} layouts are in use. Remove one in Manage layouts before saving another.`
+            : undefined}
           onClose={() => setForm(false)}
           name={name}
           setName={setName}
           onSave={() => {
-            useWorkspaceStore.getState().saveLayout(name);
+            if (!useWorkspaceStore.getState().saveLayout(name)) return;
             setForm(false);
             useChartStore.getState().toast("Layout saved", name, "success");
           }}
@@ -672,11 +676,14 @@ export function IndicatorTemplateMenu() {
       {form ? (
         <NameForm
           title="Save indicator template"
+          limitMessage={templates.length >= MAX_STUDY_TEMPLATES
+            ? `All ${MAX_STUDY_TEMPLATES} templates are in use. Remove one in Indicator templates before saving another.`
+            : undefined}
           onClose={() => setForm(false)}
           name={name}
           setName={setName}
           onSave={() => {
-            useWorkspaceStore.getState().saveStudies(name);
+            if (!useWorkspaceStore.getState().saveStudies(name)) return;
             setForm(false);
           }}
         />
@@ -686,12 +693,14 @@ export function IndicatorTemplateMenu() {
 }
 function NameForm({
   title,
+  limitMessage,
   onClose,
   name,
   setName,
   onSave,
 }: {
   title: string;
+  limitMessage?: string;
   onClose: () => void;
   name: string;
   setName: (value: string) => void;
@@ -702,13 +711,15 @@ function NameForm({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          onSave();
+          if (!limitMessage) onSave();
         }}
       >
         <div className="form-body">
+          {limitMessage && <p role="alert" className="error-message">{limitMessage}</p>}
           <label>
             Name
             <input
+              disabled={!!limitMessage}
               required
               aria-label="Template name"
               value={name}
@@ -721,7 +732,7 @@ function NameForm({
           <button className="button" type="button" onClick={onClose}>
             Cancel
           </button>
-          <button className="button primary">Save</button>
+          <button className="button primary" disabled={!!limitMessage}>Save</button>
         </div>
       </form>
     </Modal>

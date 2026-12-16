@@ -1,3 +1,4 @@
+import { MAX_SAVED_LAYOUTS, MAX_STUDY_TEMPLATES } from "@/lib/templateLimits";
 import {validChartTrading} from "@/lib/trading/chartPreferences";
 import {validDomPreferences} from "@/lib/orderflow/domPreferences";
 import {validSearchPreferences} from "@/lib/market/symbolSearch";
@@ -551,9 +552,9 @@ function validatePremium(value: unknown, backup: WorkspaceBackup) {
   validateSync(s.sync);
   if (
     !Array.isArray(s.layouts) ||
-    s.layouts.length > 50 ||
+    s.layouts.length > MAX_SAVED_LAYOUTS ||
     !Array.isArray(s.studies) ||
-    s.studies.length > 100
+    s.studies.length > MAX_STUDY_TEMPLATES
   )
     throw new Error("Invalid template collection.");
   for (const layout of s.layouts) {

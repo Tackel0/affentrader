@@ -193,3 +193,20 @@ describe("multi-chart workspace state", () => {
     );
   });
 });
+
+it.each([
+  ["layouts", "saveLayout", "deleteLayout", 50],
+  ["studies", "saveStudies", "deleteStudies", 100],
+] as const)("preserves all saved %s at capacity until an explicit deletion", (key, save, remove, limit) => {
+  const ws = useWorkspaceStore.getState();
+  for (let i = 0; i < limit; i++) ws[save](String(i));
+  const full = useWorkspaceStore.getState()[key];
+  expect(full).toHaveLength(limit);
+  ws[save]("overflow");
+  expect(useWorkspaceStore.getState()[key] === full).toBe(true);
+  ws[remove](full[1].id);
+  ws[save]("replacement");
+  const restored = parseWorkspace(JSON.stringify(createWorkspaceBackup())).premium?.state[key];
+  expect(restored).toHaveLength(limit);
+  expect(restored).toMatchObject([full[0], ...full.slice(2), { name: "replacement" }]);
+});
