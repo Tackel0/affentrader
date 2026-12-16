@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Chart · Eigene Intervallfavoriten beim Gerätewechsel
+
+- Vorab waren alle vier GitHub-Jobs für `a1d8bae7` erfolgreich und Azure meldete `affenterminal--r20261216155208-a1d8bae7` als gesund.
+- Im Intervallmenü fehlte bei eigenen Intervallen der Stern. Eingaben wie `7min`, das aktive Intervall und gespeicherte Favoriten erscheinen jetzt ohne doppelte Zeilen in der Liste. Ein Stern ändert nur die Favoriten. Die bisherige Importgrenze von 60 gilt auch beim Hinzufügen, damit ein 61. Eintrag die Wiederherstellung des Workspace nicht verhindert. Bestehende Einträge bleiben entfernbar.
+- Zwei Regressionstests reproduzierten beide Fehler. Produktionsbuild, 353 Tests und 98 Chromium-Szenarien bestanden. Im isolierten Konto am Desktop 7m markiert, nach erneuter Anmeldung mobil bei MSFT auf 1D geprüft und per Touch entfernt. Separate Tests mit konkurrierenden Änderungen und verzögertem Speichern im Hintergrund bestanden.
+- Menü bei 360×800, 390×844, 768×1024 und 1440×900 ohne horizontalen Überlauf. Sterne und Favoriten auf emulierten Touch-Geräten mindestens 44×44 CSS-Pixel. Kein physischer Xiaomi-Test. Lokale Änderung an `public/workers/session-profile.js` unverändert ausgeklammert.
+
 ## Watchlist · Symbolansicht beim Gerätewechsel
 
 - Für `32ab32d` waren alle vier GitHub-Jobs erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261216145610-32ab32da`.

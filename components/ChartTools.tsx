@@ -19,8 +19,8 @@ import {
   isTickInterval,
   normalizeInterval,
   parseInterval,
-  QUICK_INTERVALS,
 } from "@/lib/market/intervals";
+import { intervalPickerRows, MAX_FAVORITE_INTERVALS } from "@/lib/chart/intervalFavorites";
 import {
   CHART_TYPES,
   chartTypeInfo,
@@ -67,12 +67,20 @@ export function IntervalPicker() {
     setCustom("");
     setError("");
   };
-  const toggleFavorite = (value: string) =>
+  const full = favorites.length >= MAX_FAVORITE_INTERVALS;
+  const toggleFavorite = (value: string) => {
+    if (full && !favorites.includes(value)) {
+      ref.current?.querySelector(".interval-popover")?.scrollTo?.({ top: 0 });
+      setError(`Limit of ${MAX_FAVORITE_INTERVALS} favorites. Remove a star to add another.`);
+      return;
+    }
+    setError("");
     useChartStore.getState().set({
       favoriteIntervals: favorites.includes(value)
         ? favorites.filter((f) => f !== value)
         : [...favorites, value],
     });
+  };
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     const parsed = parseInterval(custom);
@@ -111,8 +119,8 @@ export function IntervalPicker() {
             />
             <button className="button primary small">Set</button>
           </form>
-          {error ? <p className="error-message interval-error">{error}</p> : null}
-          <div className="popover-label">Favorites</div>
+          {error ? <p role="alert" className="error-message interval-error">{error}</p> : null}
+          {favorites.length > 0 && <div className="popover-label">Favorites</div>}
           <div className="interval-grid">
             {favorites.map((f) => (
               <button
@@ -126,7 +134,7 @@ export function IntervalPicker() {
           </div>
           <div className="popover-label">All intervals</div>
           <div className="interval-list">
-            {QUICK_INTERVALS.map((f) => (
+            {intervalPickerRows(custom, timeframe, favorites).map((f) => (
               <div className="interval-row" key={f}>
                 <button
                   className={f === timeframe ? "selected" : ""}

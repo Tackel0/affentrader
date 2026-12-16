@@ -1759,6 +1759,17 @@ body {
   transform: scale(0.92);
 }
 
+.interval-popover .interval-row > .icon-button {
+  flex: 0 0 36px;
+  padding: 0;
+}
+@media (pointer: coarse) {
+  .interval-popover :is(.interval-row, .interval-grid) > button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
 /* Single-row custom interval input + compact Set pill */
 .interval-popover .interval-custom {
   display: flex;

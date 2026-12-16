@@ -8,6 +8,7 @@ import { validChartTypeSettings } from "@/lib/chart/derivedSettings";
 import { validSeriesPreferences } from "@/lib/chart/seriesPreferences";
 import { validAppearancePreferences } from "@/lib/chart/appearance";
 import { validChartView } from "@/lib/chart/viewPreferences";
+import { MAX_FAVORITE_INTERVALS } from "@/lib/chart/intervalFavorites";
 import { isValidInterval } from "@/lib/market/intervals";
 import { CHART_TYPE_IDS } from "@/lib/chart/chartTypes";
 import { validateRuleShape } from "@/lib/alerts/rules";
@@ -433,7 +434,7 @@ function validateChartExtras(chart: JsonRecord) {
   if (
     chart.favoriteIntervals !== undefined &&
     (!Array.isArray(chart.favoriteIntervals) ||
-      chart.favoriteIntervals.length > 60 ||
+      chart.favoriteIntervals.length > MAX_FAVORITE_INTERVALS ||
       !chart.favoriteIntervals.every((i) => typeof i === "string" && isValidInterval(i)))
   )
     throw new Error("Invalid favorite intervals.");

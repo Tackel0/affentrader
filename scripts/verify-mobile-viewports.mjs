@@ -2640,6 +2640,14 @@ async function run() {
         const sync = JSON.parse(localStorage.getItem(${JSON.stringify(prefix + "affentrader-account-sync-v1")}))?.state;
         return sync?.revision >= 1 && !sync.adopt && document.querySelector('[aria-label="Main menu"]');
       })()`, "account has adopted the first device's workspace");
+      await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".interval-picker .interval-button").click()' });
+      await waitForPagePredicate(cdp, '!!document.querySelector(".interval-custom input")', "desktop custom interval field");
+      await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".interval-custom input").focus()' });
+      await cdp.send("Input.insertText", { text: "7min" });
+      await waitForPagePredicate(cdp, `!!document.querySelector('.interval-row [aria-label="Favorite 7m"]')`, "custom interval star");
+      await cdp.send("Runtime.evaluate", { expression: `document.querySelector('.interval-row [aria-label="Favorite 7m"]').click()` });
+      await waitForPagePredicate(cdp, `!!document.querySelector('.interval-row [aria-label="Unfavorite 7m"]')`, "custom interval starred");
+      await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".interval-picker .interval-button").click()' });
       await cdp.send("Runtime.evaluate", { expression: `document.querySelector('[aria-label="Main menu"]').click()` });
       await waitForPagePredicate(cdp, `!!document.querySelector('.main-menu form[action="/logout"]')`, "account logout in main menu");
       await cdp.send("Runtime.evaluate", { expression: `(() => {
@@ -2655,6 +2663,8 @@ async function run() {
       } });
       if (!saved.ok) throw new Error("The separate registration session could not read the saved workspace");
       const received = JSON.parse((await saved.json()).data);
+      if (!received.chart.state.favoriteIntervals?.includes("7m"))
+        throw new Error("Custom interval favorite missing from the saved account");
       if (received.watchlists.state.columns?.length !== 0)
         throw new Error("The account lost the symbol-only watchlist layout");
       if (received.premium?.state.theme !== "dark" || received.chart.state.symbol !== "YF:MSFT" || received.chart.state.timeframe !== "1D")
@@ -2672,6 +2682,13 @@ async function run() {
         "a fresh mobile login restores theme and symbol-only watchlist");
       await waitForPagePredicate(cdp, '!!document.querySelector(".chart-section") && !document.body.innerText.includes("Chart Grid encountered an error")',
         "the restored equity chart renders with incomplete market metadata");
+      await waitForPagePredicate(cdp, '!!document.querySelector(".phone-chart-actions .interval-button")', "mobile interval picker");
+      await tapWorkspaceTarget(cdp, ".phone-chart-actions .interval-button", 36);
+      await waitForPagePredicate(cdp, `[...document.querySelectorAll(".interval-grid button")].some(button => button.textContent === "7m")`,
+        "a fresh mobile login restores the desktop interval favorite");
+      await tapWorkspaceTarget(cdp, '.interval-row [aria-label="Unfavorite 7m"]');
+      await waitForPagePredicate(cdp, `![...document.querySelectorAll(".interval-grid button")].some(button => button.textContent === "7m")`,
+        "the restored custom interval can be unstarred by touch");
       if (consoleErrors.some(error => error.includes("[personal workspace synchronization]")))
         throw new Error("Browser error during personal workspace synchronization: " + consoleErrors.at(-1));
       personalWorkspaceChecked = true;
