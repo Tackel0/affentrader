@@ -359,3 +359,53 @@ it("does not overwrite a different account revision found during logout recovery
   expect(useAccountSyncStore.getState().status).toBe("conflict");
   expect(server.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
 });
+
+it.each(["changed", "conflict", "unchanged", "disabled", "unmounted", "still offline"] as const)(
+  "checks outstanding account changes on reconnect while hidden (%s)", async scenario => {
+    const hook = renderHook(useSync);
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    useAccountSyncStore.setState({ status: "offline", auto: scenario !== "disabled" });
+    if (scenario !== "unchanged") useWorkspaceStore.getState().setTheme("dark");
+    let finish!: (response: Response) => void;
+    server.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
+    window.dispatchEvent(new Event("online"));
+    window.dispatchEvent(new Event("online"));
+    if (scenario === "disabled" || scenario === "unchanged") {
+      expect(server).not.toHaveBeenCalled();
+      return;
+    }
+    expect(server).toHaveBeenCalledOnce();
+    expect(server.mock.calls[0][0]).toBe("/api/sync?peek=1");
+    if (scenario === "unmounted") hook.unmount();
+    await act(async () => {
+      finish(Response.json({ revision: scenario === "conflict" ? 3 : 2, updatedAt: 100 },
+        { status: scenario === "still offline" ? 503 : 200 }));
+    });
+    const uploads = server.mock.calls.filter(([, init]) => init?.method === "PUT");
+    expect(uploads).toHaveLength(scenario === "changed" ? 1 : 0);
+    if (scenario === "changed") {
+      expect(uploads[0][1]?.keepalive).toBe(true);
+      expect(useAccountSyncStore.getState().syncedFingerprint).toBe(workspaceFingerprint());
+    }
+    if (scenario === "conflict") expect(useAccountSyncStore.getState().status).toBe("conflict");
+  },
+);
+
+it("recovers a lost acknowledgement and a local revert when reconnecting in the background", async () => {
+  const { pushWorkspace } = await import("@/lib/sync");
+  useWorkspaceStore.getState().setTheme("dark");
+  server.mockRejectedValueOnce(new Error("lost response"));
+  await pushWorkspace();
+  const uploadId = useAccountSyncStore.getState().pendingUpload!.id;
+  useWorkspaceStore.getState().setTheme("light");
+  server.mockResolvedValueOnce(Response.json({ revision: 3, updatedAt: 200, uploadId }))
+    .mockResolvedValueOnce(Response.json({ revision: 4, updatedAt: 300 }));
+  renderHook(useSync);
+  vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  await act(async () => { window.dispatchEvent(new Event("online")); });
+  expect(server).toHaveBeenCalledTimes(3);
+  const body = JSON.parse(String(server.mock.calls[2][1]?.body));
+  expect(body.baseRevision).toBe(3);
+  expect(parseWorkspace(body.data).premium?.state.theme).toBe("light");
+  expect(useAccountSyncStore.getState().revision).toBe(4);
+});

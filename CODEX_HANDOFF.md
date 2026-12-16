@@ -1,5 +1,14 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Konto und Watchlist · Wiederverbindung, Listenauswahl und Touch-Menüs
+
+- Vorab alle vier GitHub-Jobs für `05981ff` erfolgreich. Azure bestätigte `affenterminal--r20261216214726-05981ff9`.
+- Nach HTTP 503 und Netzwerkwechsel im Hintergrund blieb das isolierte Testkonto auf Revision 1. `useSync` prüft beim Online-Ereignis jetzt ausstehende Änderungen eines bekannten Kontos auch im Hintergrund. Ein Upload erfolgt nur bei bestätigter Revision. Keine automatische Wiederherstellung durch diese Hintergrundprüfung. Zweite Sitzung bestätigte danach Revision 2 mit dunklem Design. Gleichzeitige Änderungen, ausgebliebene Bestätigung, deaktivierte Automatik und Tabwechsel getestet.
+- Bei 18 angezeigten Watchlist-Zeilen blockierten Bildanfragen das Speichern beim Abmelden. Suche und Watchlist teilen nun die Warteschlange für maximal drei gleichzeitig geladene Listensymbole. Bei mobiler Neuanmeldung blieben Design, Intervallfavorit und Sortierung erhalten. Die Abmeldefrist von drei Sekunden bleibt bestehen.
+- Strg-, ⌘- und Umschalt-Klicks auf Kurszellen wählen wie beim Symbol aus. Mehrfachlöschung erzeugt eine einzige Listenaktualisierung. Gleichnamige Abschnittsüberschriften werden einzeln entfernt. Im Spaltenmenü lässt sich eine aktive Sortierung auch bei versteckter Spalte aufheben.
+- Bei 844×390 endete das Spaltenmenü unterhalb von 730 px. Die Menüs passen sich der Seitenleiste an und sind scrollbar. Letzter Eintrag bei 360×800, 390×844, 768×1024, 1440×900 und 844×390 erreichbar. Der dauerhafte Browserlauf prüft die letzte Exportaktion und tippt Import per Touch an.
+- Produktionsbuild, 419 Tests in 35 Dateien und 98 Chromium-Szenarien bestanden. Vier bestehende Biome-Hinweise zu Hook-Abhängigkeiten. Kein physischer Gerätetest. Lokale Änderung an `public/workers/session-profile.js` ausgeklammert.
+
 ## Konto · Letzte Änderung während der Abmeldung
 
 - Vorab alle vier GitHub-Jobs für `34b21cd` erfolgreich. Azure bestätigte `affenterminal--r20261216205840-34b21cd5` als gesund.

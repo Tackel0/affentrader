@@ -215,6 +215,10 @@ const SymbolRow = memo(function SymbolRow({
   const asset = getSymbol(symbol);
   const listing = liquidMarketListing(symbol);
   const label = listing?.type === "future" ? listing.name : asset.base;
+  const activate = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (editMode || event.ctrlKey || event.metaKey || event.shiftKey) onSelect(symbol, event);
+    else onOpen(symbol);
+  };
   const flowLabel = optionsFlow ? optionsBiasLabels[optionsFlow.bias] : optionsStatus;
   return (
     <div
@@ -240,9 +244,9 @@ const SymbolRow = memo(function SymbolRow({
           className="watchlist-asset"
           aria-label={listing ? [label, listing.exchange, flowLabel].filter(Boolean).join(" · ") : undefined}
           title={listing ? `${listing.name} · ${listing.exchange} · ${listing.delayed ? "Yahoo Finance (ggf. zeitverzögert)" : "Live-Feed"}` : undefined}
-          onClick={(e) => (editMode || e.ctrlKey || e.metaKey || e.shiftKey ? onSelect(symbol, e) : onOpen(symbol))}
+          onClick={activate}
         >
-          <AssetBadge symbol={symbol} />
+          <AssetBadge symbol={symbol} queuedIcon />
           <span>
             <strong>{label}</strong>
             <small className={optionsStatus || optionsFlow ? "watch-flow" : listing ? "watch-venue" : undefined} data-bias={optionsFlow?.bias}
@@ -256,7 +260,7 @@ const SymbolRow = memo(function SymbolRow({
         </button>
       </div>
       {columns.map((c) => (
-        <button key={c} className="watch-cell-button" tabIndex={-1} title={c === "last" && quote ? `${formatPrice(quote.price)} · ${quotePriceLabel(quote)} · ${new Date(quote.time).toISOString()}` : undefined} onClick={(event) => editMode ? onSelect(symbol, event) : onOpen(symbol)}>
+        <button key={c} className="watch-cell-button" tabIndex={-1} title={c === "last" && quote ? `${formatPrice(quote.price)} · ${quotePriceLabel(quote)} · ${new Date(quote.time).toISOString()}` : undefined} onClick={activate}>
           <Cell column={c} quote={quote} usClosePrice={usClosePrice} usCloseAnchor={usCloseAnchor} />
         </button>
       ))}
@@ -267,9 +271,33 @@ const SymbolRow = memo(function SymbolRow({
   );
 });
 
+// The resizable watchlist sheet clips absolute menus before the viewport edge.
+function useWatchlistMenu(open: boolean, close: () => void) {
+  const ref = useDismiss(open, close);
+  useLayoutEffect(() => {
+    const menu = ref.current?.querySelector<HTMLElement>(".dropdown");
+    const sidebar = menu?.closest<HTMLElement>(".right-sidebar");
+    if (!open || !menu || !sidebar) return;
+    const fit = () => {
+      const bottom = Math.min(window.innerHeight, sidebar.getBoundingClientRect().bottom);
+      const available = Math.max(0, bottom - menu.getBoundingClientRect().top - 8);
+      menu.style.setProperty("--watchlist-menu-space", `${available}px`);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(sidebar);
+    window.addEventListener("resize", fit);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [open, ref]);
+  return ref;
+}
+
 function ListMenu({ onImport, onRename, onCreate, onSyncVenues }: { onImport: () => void; onRename: () => void; onCreate: () => void; onSyncVenues: () => void }) {
   const [open, setOpen] = useState(false);
-  const ref = useDismiss(open, () => setOpen(false));
+  const ref = useWatchlistMenu(open, () => setOpen(false));
   return (
     <div ref={ref} className="watchlist-more">
       <IconButton label="Watchlist options" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
@@ -392,16 +420,24 @@ function ListMenuBody({
 }
 
 function ColumnMenu() {
+  const sort = useWatchlistStore((s) => s.sort);
+  const sortLabel = sort?.column === "symbol" ? "Symbol" : sort?.column === "flag" ? "Flag" : sort && COLUMN_LABELS[sort.column];
   const columns = useWatchlistStore((s) => s.columns);
   const [open, setOpen] = useState(false);
-  const ref = useDismiss(open, () => setOpen(false));
+  const ref = useWatchlistMenu(open, () => setOpen(false));
   return (
     <div ref={ref} className="watchlist-more">
-      <IconButton label="Choose columns" onClick={() => setOpen(!open)}>
+      <IconButton label="Choose columns" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Columns3 size={16} />
       </IconButton>
       {open ? (
         <div className="dropdown watchlist-more-menu">
+          {sort && (
+            <button type="button" onClick={() => useWatchlistStore.getState().setSort(null)}>
+              <ArrowDownUp size={14} />
+              Clear sort · {sortLabel} {sort.direction === "desc" ? "↓" : "↑"}
+            </button>
+          )}
           <div className="popover-label">Columns</div>
           {(Object.keys(COLUMN_LABELS) as WatchColumn[]).map((c) => (
             <label key={c} className="sync-option">
@@ -665,7 +701,7 @@ export function Watchlist({
     return () => query.removeListener(syncRowHeight);
   }, []);
   const flagRef = useDismiss(flagMenu !== null, () => setFlagMenu(null));
-  const menuRef = useDismiss(menu, () => setMenu(false));
+  const menuRef = useWatchlistMenu(menu, () => setMenu(false));
   const scrollFrameRef = useRef<number | null>(null);
   useEffect(
     () => () => {
@@ -1008,7 +1044,7 @@ export function Watchlist({
             type="button"
             className="link-button"
             onClick={() => {
-              for (const s of selected) store.removeSymbol(s);
+              store.removeSymbols(selected);
               setSelected(new Set());
             }}
           >
@@ -1057,7 +1093,7 @@ export function Watchlist({
                   {showActions && <button
                     type="button"
                     aria-label={`Remove section ${sectionName(entry)}`}
-                    onClick={() => store.removeSymbol(entry)}
+                    onClick={() => store.removeSection(first + i, entry)}
                   >
                     <X size={11} />
                   </button>}

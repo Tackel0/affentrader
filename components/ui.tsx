@@ -10,7 +10,7 @@ import {
 } from "react";
 import { X } from "lucide-react";
 import { getSymbol } from "@/lib/symbols";
-import { requestSearchIcon } from "@/lib/market/searchIcons";
+import { requestListIcon } from "@/lib/market/listIcons";
 import { assetIconUrl } from "@/lib/assetIcon";
 export function IconButton({
   label,
@@ -132,10 +132,10 @@ const failedAssetIcons = new Set<string>();
 export const AssetBadge = memo(function AssetBadge({
   symbol,
   size = "small",
-  searchResult = false,
+  queuedIcon = false,
 }: {
   symbol: string;
-  searchResult?: boolean;
+  queuedIcon?: boolean;
   size?: "xs" | "small" | "large";
 }) {
   const asset = getSymbol(symbol);
@@ -146,8 +146,8 @@ export const AssetBadge = memo(function AssetBadge({
   );
   useEffect(() => {
     setState(loadedAssetIcons.has(src) ? "loaded" : failedAssetIcons.has(src) ? "error" : "idle");
-    if (!searchResult || !badge.current || loadedAssetIcons.has(src) || failedAssetIcons.has(src)) return;
-    const request = () => requestSearchIcon(src, loaded => {
+    if (!queuedIcon || !badge.current || loadedAssetIcons.has(src) || failedAssetIcons.has(src)) return;
+    const request = () => requestListIcon(src, loaded => {
       (loaded ? loadedAssetIcons : failedAssetIcons).add(src);
       setState(loaded ? "loaded" : "error");
     });
@@ -159,7 +159,7 @@ export const AssetBadge = memo(function AssetBadge({
     });
     observer.observe(badge.current);
     return () => { observer.disconnect(); cancel?.(); };
-  }, [src, searchResult]);
+  }, [src, queuedIcon]);
   const fallback =
     asset.base === "BTC"
       ? "₿"
@@ -179,7 +179,7 @@ export const AssetBadge = memo(function AssetBadge({
       }}
     >
       <span className="asset-badge-fallback" aria-hidden="true">{fallback}</span>
-      {state !== "error" && (!searchResult || loadedAssetIcons.has(src)) ? (
+      {state !== "error" && (!queuedIcon || loadedAssetIcons.has(src)) ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           key={src}

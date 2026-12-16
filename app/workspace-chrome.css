@@ -107,7 +107,15 @@
   font-size: 9px;
   white-space: nowrap;
 }
-.watchlist-menu { top: 100%; max-height: min(45dvh, 320px); overflow-y: auto; }
+.watchlist-menu, .watchlist-more-menu {
+  max-height: var(--watchlist-menu-space, 75dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.watchlist-menu { top: 100%; max-height: min(45dvh, 320px, var(--watchlist-menu-space, 75dvh)); }
+@media (pointer: coarse) {
+  .right-sidebar[aria-label="Watchlist sidebar"] .watchlist-more-menu :is(button, .sync-option) { min-height: 44px; }
+}
 .chart-context-menu {
   position: fixed;
   z-index: 2000;
@@ -142,7 +150,7 @@
 @media (pointer: coarse) {
   .chart-context-menu > button { min-height: 44px; }
   .right-sidebar[aria-label="Watchlist sidebar"] :is(
-    .watchlist-select > button, .watchlist-menu button, .watchlist-more-menu button,
+    .watchlist-select > button, .watchlist-menu button,
     .watchlist-filter input, .flag-filter button, .flag-menu button,
     .watchlist-columns > button, .watchlist-section > button, .watchlist-asset,
     .watch-cell-button, .add-symbol-row, .watchlist-flag,

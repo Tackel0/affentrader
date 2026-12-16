@@ -568,7 +568,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
             onMouseMove={() => setActiveSymbol(s.symbol)}
             onClick={() => choose(s)}
           >
-            <AssetBadge symbol={s.symbol} searchResult />
+            <AssetBadge symbol={s.symbol} queuedIcon />
             <span className="asset-copy">
               <strong>
                 {s.base}

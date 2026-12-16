@@ -2108,8 +2108,23 @@ async function run() {
             }
             await tapWorkspaceTarget(cdp, '.phone-watchlist [aria-label="Watchlist options"]', 36);
             await waitForPagePredicate(cdp, '!!document.querySelector(".watchlist-more-menu")', "watchlist options open");
-            await cdp.send("Runtime.evaluate", { expression: `[...document.querySelectorAll('.watchlist-more-menu button')]
-              .find(button => button.textContent.includes('Import list'))?.click()` });
+            const importIndex = (await cdp.send("Runtime.evaluate", { returnByValue: true, expression: `(() => {
+              const menu = document.querySelector(".watchlist-more-menu");
+              const buttons = [...menu.querySelectorAll("button")];
+              const index = buttons.findIndex(button => button.textContent.includes("Import list"));
+              menu.scrollTop = menu.scrollHeight;
+              return index + 1;
+            })()` })).result.value;
+            const importButton = `.watchlist-more-menu button:nth-of-type(${importIndex})`;
+            await waitForPagePredicate(cdp, `(() => {
+              const menu = document.querySelector(".watchlist-more-menu");
+              const sheet = menu.closest(".right-sidebar");
+              const last = menu.lastElementChild.getBoundingClientRect();
+              return menu.getBoundingClientRect().bottom <= sheet.getBoundingClientRect().bottom
+                && last.bottom <= innerHeight && menu.lastElementChild.contains(document.elementFromPoint(last.left + 16, last.top + 16));
+            })()`, "the final export action is reachable inside the watchlist sheet");
+            await cdp.send("Runtime.evaluate", { expression: `document.querySelector(${JSON.stringify(importButton)}).scrollIntoView({block:"nearest"})` });
+            await tapWorkspaceTarget(cdp, importButton, 44);
             await waitForPagePredicate(cdp, '!!document.querySelector(".small-modal textarea")', "watchlist import opens");
             await tapWorkspaceTarget(cdp, ".small-modal textarea");
             await waitForPagePredicate(cdp, 'document.activeElement?.matches(".watchlist-import textarea")', "watchlist textarea receives focus");

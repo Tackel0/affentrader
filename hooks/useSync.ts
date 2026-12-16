@@ -33,9 +33,12 @@ export function useSync() {
     // record the restored baseline immediately so early user edits are not swallowed.
     if (initial.adopt) initial.set({ adopt: false, syncedFingerprint: workspaceFingerprint() });
     const initialFingerprint = account && !hadLocalAccountWorkspace() && !initial.revision && !initial.syncedFingerprint ? workspaceFingerprint() : null;
-    const tick = async () => {
+    const tick = async (background = false) => {
       const s = store.getState();
-      if (disposed || checking || s.status === "syncing" || s.adopt || document.hidden) return;
+      if (disposed || checking || s.status === "syncing" || s.adopt || (document.hidden && !background)) return;
+      // A reconnect may be the last opportunity to send edits before the OS suspends this tab.
+      if (background && (!account || !s.auto || s.status === "conflict" ||
+          (!s.pendingUpload && (!s.syncedFingerprint || s.syncedFingerprint === workspaceFingerprint())))) return;
       checking = true;
       try {
         const remote = await checkRemote();
@@ -43,6 +46,12 @@ export function useSync() {
         const state = store.getState();
         const fingerprint = workspaceFingerprint();
         const changed = state.syncedFingerprint !== fingerprint;
+        if (background) {
+          // Never reload a hidden workspace. Only write against a verified revision.
+          if (state.auto && changed && state.status === "idle" && remote.revision === state.revision)
+            await pushWorkspace(true);
+          return;
+        }
         const untouched = !changed || (state.revision === 0 && !state.syncedFingerprint && initialFingerprint === fingerprint);
         if (account && remote.revision > state.revision && untouched && state.auto) {
           await pullWorkspace(fingerprint);
@@ -88,7 +97,8 @@ export function useSync() {
     const onVisibility = () => { if (document.hidden) onHide(); else void tick(); };
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", onHide);
-    window.addEventListener("online", tick);
+    const onOnline = () => void tick(document.hidden);
+    window.addEventListener("online", onOnline);
     return () => {
       disposed = true;
       stopWaiting?.();
@@ -97,7 +107,7 @@ export function useSync() {
       clearInterval(changeTimer);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onHide);
-      window.removeEventListener("online", tick);
+      window.removeEventListener("online", onOnline);
     };
   }, [key]);
 }

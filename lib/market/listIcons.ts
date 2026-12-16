@@ -21,7 +21,7 @@ function pump() {
   }
 }
 
-export function requestSearchIcon(url: string, notify: (loaded: boolean) => void) {
+export function requestListIcon(url: string, notify: (loaded: boolean) => void) {
   const listeners = pending.get(url) ?? new Set();
   listeners.add(notify);
   pending.set(url, listeners);

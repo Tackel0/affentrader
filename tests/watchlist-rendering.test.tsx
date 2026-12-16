@@ -291,3 +291,57 @@ it("round-trips a symbol-only watchlist after hiding all optional columns", asyn
   fireEvent.click(checked[0]);
   expect(container.querySelectorAll(".watchlist-columns > button")).toHaveLength(2);
 });
+
+it.each(["ctrlKey", "metaKey"] as const)("selects a range from price cells with %s and Shift without switching charts", key => {
+  useWatchlistStore.setState({ activeId: "a", lists: [{ id: "a", name: "A", symbols: ["BTCUSDT", "ETHUSDT", "SOLUSDT"] }],
+    columns: ["last"], sort: null });
+  useChartStore.setState({ symbol: "BNBUSDT" });
+  const { container } = render(<Watchlist />);
+  const cells = container.querySelectorAll(".watch-cell-button");
+  fireEvent.click(cells[0], { [key]: true });
+  fireEvent.click(cells[2], { shiftKey: true });
+  expect(useChartStore.getState().symbol).toBe("BNBUSDT");
+  expect(screen.getByText("3 selected")).toBeTruthy();
+  fireEvent.click(cells[1], { [key]: true });
+  expect(screen.getByText("2 selected")).toBeTruthy();
+  fireEvent.click(cells[1]);
+  expect(useChartStore.getState().symbol).toBe("ETHUSDT");
+});
+
+it("reveals a saved hidden sort and restores manual order without changing column choices", () => {
+  useWatchlistStore.setState({ columns: ["last"], sort: { column: "volume", direction: "desc" } });
+  const { container } = render(<Watchlist />);
+  const row = () => container.querySelector<HTMLElement>(".watchlist-row")!;
+  expect(row().draggable).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Choose columns" }));
+  fireEvent.click(screen.getByRole("button", { name: /Clear sort.*Volume/ }));
+  expect(useWatchlistStore.getState()).toMatchObject({ sort: null, columns: ["last"] });
+  expect(row().draggable).toBe(true);
+});
+
+it("removes only the targeted section when two headings have the same name", () => {
+  useWatchlistStore.setState({ activeId: "a", lists: [{ id: "a", name: "A",
+    symbols: ["###Core", "BTCUSDT", "###Core", "ETHUSDT"] }], sort: null });
+  render(<Watchlist />);
+  fireEvent.click(screen.getAllByRole("button", { name: "Remove section Core" })[1]);
+  expect(useWatchlistStore.getState().lists[0].symbols).toEqual(["###Core", "BTCUSDT", "ETHUSDT"]);
+});
+
+it("removes a watchlist selection in one update and keeps unrelated flags and headings", () => {
+  useWatchlistStore.setState({ activeId: "a", lists: [{ id: "a", name: "A",
+    symbols: ["###Core", "BTCUSDT", "ETHUSDT", "SOLUSDT"], flags: { BTCUSDT: "red", SOLUSDT: "blue" } }], sort: null });
+  const { container } = render(<Watchlist />);
+  const rows = container.querySelectorAll(".watchlist-asset");
+  fireEvent.click(rows[0], { ctrlKey: true });
+  fireEvent.click(rows[1], { ctrlKey: true });
+  const changed = vi.fn();
+  const unsubscribe = useWatchlistStore.subscribe(changed);
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+  } finally {
+    unsubscribe();
+  }
+  expect(changed).toHaveBeenCalledOnce();
+  expect(useWatchlistStore.getState().lists[0]).toMatchObject({ symbols: ["###Core", "SOLUSDT"], flags: { SOLUSDT: "blue" } });
+  expect(useWatchlistStore.getState().lists[0].flags?.BTCUSDT).toBeUndefined();
+});

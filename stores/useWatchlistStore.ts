@@ -39,6 +39,8 @@ interface WatchlistState {
   addSymbols: (symbols: string[], listId?: string) => number;
   addSection: (name: string) => void;
   removeSymbol: (symbol: string) => void;
+  removeSymbols: (symbols: ReadonlySet<string>) => void;
+  removeSection: (index: number, heading: string) => void;
   moveSymbols: (symbols: string[], toListId: string, copy?: boolean) => "ok" | "full" | "unavailable";
   reorder: (from: string, to: string) => void;
   setFlag: (symbol: string, flag: WatchFlag | null) => void;
@@ -193,13 +195,21 @@ export const useWatchlistStore = create<WatchlistState>()(
               : l,
           ),
         })),
-      removeSymbol: (symbol) =>
+      removeSection: (index, heading) =>
         set((s) => ({
-          lists: s.lists.map((l) => {
-            if (l.id !== s.activeId) return l;
-            const flags = { ...(l.flags ?? {}) };
-            delete flags[symbol];
-            return { ...l, symbols: l.symbols.filter((x) => x !== symbol), flags };
+          lists: s.lists.map(list => {
+            if (list.id !== s.activeId || !isSection(heading) || list.symbols[index] !== heading) return list;
+            return { ...list, symbols: list.symbols.filter((_, i) => i !== index) };
+          }),
+        })),
+      removeSymbol: symbol => get().removeSymbols(new Set([symbol])),
+      removeSymbols: symbols =>
+        set((s) => ({
+          lists: s.lists.map(list => {
+            if (list.id !== s.activeId) return list;
+            const flags = { ...list.flags };
+            for (const symbol of symbols) delete flags[symbol];
+            return { ...list, symbols: list.symbols.filter(entry => isSection(entry) || !symbols.has(entry)), flags };
           }),
         })),
       moveSymbols: (symbols, toListId, copy = false) => {
