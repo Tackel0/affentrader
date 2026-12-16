@@ -95,3 +95,64 @@ it("keeps the 24h cutoff while offline and retries only when the page returns", 
   expect(fetchBars).toHaveBeenCalledTimes(3);
   expect(view.getByRole("status").textContent).toBe("No prices in the last 24h");
 });
+
+const sample = (time: number, close = 100) => ({ time, close, high: close, low: close, open: close, volume: 1 });
+
+it("drops expired points immediately on returning to the tab, before the next response", async () => {
+  vi.useFakeTimers();
+  const now = Date.now();
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  const fetchBars = vi.spyOn(marketService, "fetchBars")
+    .mockResolvedValueOnce([sample(now - 900_000)])
+    .mockReturnValueOnce(new Promise(() => {}));
+  const view = render(<SymbolPriceTrend symbol="BTCUSDT" />);
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  expect(view.queryByRole("img")).toBeTruthy();
+  hidden.mockReturnValue(true);
+  vi.setSystemTime(now + 86_400_001);
+  hidden.mockReturnValue(false);
+  await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+  expect(fetchBars).toHaveBeenCalledTimes(2);
+  expect(view.queryByRole("img")).toBeNull();
+  expect(view.getByRole("status").textContent).toContain("Loading");
+});
+
+it.each(["resolve", "reject"])("recovers from a stuck request and ignores its late %s", async outcome => {
+  vi.useFakeTimers();
+  const now = Date.now();
+  let finish!: () => void;
+  const fetchBars = vi.spyOn(marketService, "fetchBars")
+    .mockReturnValueOnce(new Promise((resolve, reject) => {
+      finish = () => outcome === "resolve" ? resolve([]) : reject(new Error("stale request"));
+    }))
+    .mockResolvedValue([sample(now - 900_000), sample(now, 105)]);
+  const view = render(<SymbolPriceTrend symbol="BTCUSDT" />);
+  await act(async () => vi.advanceTimersByTimeAsync(60_000));
+  expect(fetchBars).toHaveBeenCalledTimes(2);
+  expect(view.queryByRole("img")).toBeTruthy();
+  await act(async () => { finish(); });
+  expect(view.queryByRole("img")).toBeTruthy();
+  expect(view.queryByRole("status")).toBeNull();
+  await act(async () => { window.dispatchEvent(new Event("online")); });
+  expect(fetchBars).toHaveBeenCalledTimes(2);
+});
+
+it("does not restore an old curve when switching back before the intermediate symbol loads", async () => {
+  vi.useFakeTimers();
+  const now = Date.now();
+  let finish!: () => void;
+  vi.spyOn(marketService, "fetchBars")
+    .mockResolvedValueOnce([sample(now - 900_000)])
+    .mockReturnValueOnce(new Promise(resolve => { finish = () => resolve([sample(now - 900_000, 200)]); }))
+    .mockResolvedValueOnce([]);
+  const view = render(<SymbolPriceTrend symbol="BTCUSDT" />);
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  expect(view.queryByRole("img")).toBeTruthy();
+  view.rerender(<SymbolPriceTrend symbol="ETHUSDT" />);
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  view.rerender(<SymbolPriceTrend symbol="BTCUSDT" />);
+  expect(view.queryByRole("img")).toBeNull();
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  await act(async () => { finish(); });
+  expect(view.getByRole("status").textContent).toBe("No prices in the last 24h");
+});

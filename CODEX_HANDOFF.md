@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Watchlist · 24-Stunden-Kurve nach längerer Abwesenheit
+
+- Alle vier GitHub-Jobs für `b687809` waren erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261216055324-b6878097`.
+- `components/SymbolPriceTrend.tsx` verschiebt das 24-Stunden-Fenster bereits beim Start der Aktualisierung. Vorhandene Kurse behalten ihren ursprünglichen Zeitpunkt. Sind alle Punkte abgelaufen, erscheint bis zur Antwort der Ladehinweis. Die Kurve bleibt unabhängig vom Chartintervall bei 15-Minuten-Kerzen, Technicals bleiben ausgeblendet.
+- Ein hängender Abruf blockierte alle Folgetermine. Bei einem mindestens eine Minute alten, noch offenen Abruf darf die nächste Aktualisierung starten. Eine laufende Nummer schützt die neuere Kurve vor verspäteten Antworten und Fehlern. Die alte Netzwerkanfrage kann im Hintergrund bis zum Ende des jeweiligen Anbieter-Timeouts weiterlaufen, da `fetchBars` kein Abbruchsignal entgegennimmt.
+- Produktionsbuild, 98 Chromium-Szenarien, 269 Tests in 21 Dateien und Biome bestanden. Vier neue Tests decken Rückkehr zum Tab, verspäteten Erfolg und Fehler sowie schnellen Wechsel BTC → ETH → BTC ab. Ein separater Chromium-Test mit simulierter Uhr und Testkerzen prüfte bei 360 × 800, 390 × 844, 768 × 1024 und 1440 × 900 px das Ablaufen der Punkte, den Ladehinweis und den Schutz vor einer verspäteten Antwort.
+
 ## Mobiles Orderbuch · Datenalter beim Wechsel aus Time & Sales
 
 - Alle vier GitHub-Jobs für `f13211f` waren erfolgreich. Azure meldete die Revision `affenterminal--r20261216045231-f13211f3` als gesund.

@@ -19,6 +19,7 @@ interface Snapshot {
   sampledAt: number;
   bars: readonly OHLCV[];
   failed: boolean;
+  pending?: boolean;
 }
 
 function trendPoints({ bars, end, sampledAt }: Snapshot) {
@@ -42,26 +43,32 @@ export const SymbolPriceTrend = memo(function SymbolPriceTrend({ symbol }: { sym
   const gradient = useId();
 
   useEffect(() => {
-    let active = true;
+    let revision = 0;
     let loading = false;
     let lastAttempt = -Infinity;
     let retryPending = false;
     const refresh = async () => {
-      if (document.hidden || loading) return;
+      if (document.hidden) return;
       const end = Date.now();
+      if (loading && end - lastAttempt < REFRESH_MS) return;
+      // A suspended request must not block the next window or overwrite newer data.
+      const attempt = ++revision;
       retryPending = false;
       lastAttempt = end;
       loading = true;
+      // Advance the axis immediately, keeping retained prices at their original times.
+      setSnapshot(previous => previous?.key === key ? { ...previous, end, pending: true } : undefined);
       try {
         const bars = await marketService.fetchBars(symbol, INTERVAL, BAR_COUNT, end);
-        if (active) setSnapshot({ key, end, sampledAt: end, bars, failed: false });
+        if (attempt === revision) setSnapshot({ key, end, sampledAt: end, bars, failed: false });
       } catch {
+        if (attempt !== revision) return;
         retryPending = true;
-        if (active) setSnapshot(previous => previous?.key === key
-          ? { ...previous, end, failed: true }
+        setSnapshot(previous => previous?.key === key
+          ? { ...previous, end, pending: false, failed: true }
           : { key, end, sampledAt: end, bars: [], failed: true });
       } finally {
-        loading = false;
+        if (attempt === revision) loading = false;
       }
     };
     const refreshOnReturn = () => {
@@ -73,7 +80,7 @@ export const SymbolPriceTrend = memo(function SymbolPriceTrend({ symbol }: { sym
     document.addEventListener("visibilitychange", refreshOnReturn);
     window.addEventListener("online", refreshOnReturn);
     return () => {
-      active = false;
+      revision++;
       window.clearTimeout(initial);
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", refreshOnReturn);
@@ -124,7 +131,7 @@ export const SymbolPriceTrend = memo(function SymbolPriceTrend({ symbol }: { sym
   return (
     <figure className="detail-chart">
       <div className="detail-chart-plot">
-        {chart ?? <span role="status">{!current ? "Loading price history…" : current.failed ? "Price history unavailable" : "No prices in the last 24h"}</span>}
+        {chart ?? <span role="status">{!current || current.pending ? "Loading price history…" : current.failed ? "Price history unavailable" : "No prices in the last 24h"}</span>}
       </div>
       <figcaption>
         <span>24h ago</span>
