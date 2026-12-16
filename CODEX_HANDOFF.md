@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Volumenprofil · Skalierungswerte beim Bearbeiten und Gerätewechsel
+
+- Vorab waren alle vier GitHub-Jobs für `e1e3189` erfolgreich. Azure meldete `affenterminal--r20261216174957-e1e3189f` als gesund.
+- Zwei UI-Tests reproduzierten, dass ein geleertes Feld „Value area %“ als 0 übernommen wurde und vor dem Laden des Chart-Indikators sogar 401 Zeilen gespeichert werden konnten. Die numerischen Indikatorfelder lassen jetzt Zwischeneingaben stehen und übernehmen nur gültige Zahlen in den Entwurf. Die Einstellungen des sichtbaren Volumenprofils nutzen schon beim Laden dieselben Eingabegrenzen wie der Chart. Die Berechnung und Darstellung der Balken bleiben unverändert.
+- Im isolierten Chromium-Testkonto blieb das leere Feld gesperrt. Nach ausdrücklicher Eingabe wurden 80 Zeilen, 35 % Breite und 0 % Value Area in einer zweiten Sitzung sowie nach mobiler Neuanmeldung bestätigt. Der Dialog passte bei 360×800, 390×844, 768×1024 und 1440×900 ohne horizontalen Überlauf. Kein physischer Gerätetest.
+- Produktionsbuild, Biome, 381 Tests in 31 Dateien und 98 Chromium-Szenarien bestanden. Separate Kontotests für konkurrierende Änderungen mit gleichen und unterschiedlichen Daten und verzögertes Speichern im Hintergrund ebenfalls bestanden. Vorbestehende Änderung an `public/workers/session-profile.js` unverändert ausgeklammert.
+
 ## Konto · Gespeicherte Layouts und Indikatorvorlagen erhalten
 
 - Für `5d1b735` waren alle vier GitHub-Jobs erfolgreich. Azure meldete `affenterminal--r20261216165409-5d1b7354` als gesund.

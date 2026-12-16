@@ -54,6 +54,7 @@ import { CVD_CANDLE_COLORS } from "@/lib/orderflow/cvdSettings";
 import { tpoOverlayInputVisible } from "@/lib/orderflow/tpoOverlay";
 import { footprintOverlayInputVisible } from "@/lib/orderflow/footprintOverlay";
 import { validChartColor } from "@/lib/chart/appearance";
+import { visibleProfileInputs } from "@/lib/orderflow/visibleProfileInputs";
 import { volumeProfileInputVisible } from "@/lib/orderflow/volumeProfileSettings";
 import { tailsInputVisible } from "@/lib/orderflow/volumeTails";
 import type {
@@ -1133,7 +1134,8 @@ function IndicatorSettingsForm({
   const candleFamily = indicator.definitionId === "cvd" || indicator.definitionId === "ctcd";
   const candlePlot = candleFamily && (draft.inputs.plot ?? "Candles") === "Candles";
   const signedCvdColumns = indicator.definitionId === "cvd" && draft.inputs.calculation === "Bar delta" && draft.inputs.plot === "Histogram";
-  const schema = handle?.inputs ?? [];
+  const schema = handle?.inputs?.length ? handle.inputs
+    : indicator.definitionId === "vpvr" ? visibleProfileInputs() : [];
   const inputs = schema.length
     ? schema.map((s) => ({
         key: s.key,
@@ -1325,9 +1327,16 @@ function IndicatorInputControl({ input, value, onChange, exactColor = false, alp
     {input.type === "bool" ? <input type="checkbox" checked={Boolean(value)} onChange={event => onChange(event.target.checked)} /> :
       input.options?.length ? <select value={String(value)} onChange={event => onChange(event.target.value)}>
         {input.options.map(option => <option key={String(option)} value={String(option)}>{String(option)}</option>)}
-      </select> : <input required type={["int", "float"].includes(input.type) ? "number" : input.type === "color" ? "color" : "text"}
-        min={input.min} max={input.max} step={input.step ?? "any"} value={String(value ?? "")}
-        onChange={event => onChange(["int", "float"].includes(input.type) ? Number(event.target.value) : event.target.value)} />}
+      </select> : ["int", "float"].includes(input.type) ? (
+        <input required type="number" min={input.min} max={input.max} step={input.step ?? "any"}
+          defaultValue={String(value ?? "")}
+          onChange={event => {
+            // Let the browser retain partial numbers. Only valid edits belong in the draft.
+            const field = event.currentTarget;
+            if (field.validity.valid) onChange(field.valueAsNumber);
+          }} />
+      ) : <input required type={input.type === "color" ? "color" : "text"} value={String(value ?? "")}
+        onChange={event => onChange(event.target.value)} />}
   </label>;
 }
 
