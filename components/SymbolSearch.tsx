@@ -261,7 +261,11 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   }, [query, market, category, exchange, dex, feed, searchPreferences]);
 
   // Preserve an explicit keyboard selection while late quotes re-sort the list.
-  const clampedIndex = activeSymbol ? Math.max(0, results.findIndex(row => row.symbol === activeSymbol)) : 0;
+  const selectable = useMemo(() => watchFull ? [] : results.flatMap((row, index) =>
+    watchMembers?.has(row.symbol) ? [] : [index]), [results, watchFull, watchMembers]);
+  const cursor = activeSymbol ? Math.max(0, selectable.findIndex(index => results[index].symbol === activeSymbol)) : 0;
+  const clampedIndex = selectable[cursor] ?? -1;
+  const selectedSymbol = results[clampedIndex]?.symbol;
 
   const scrollResultIntoView = useCallback((index: number) => {
     const el = resultsRef.current?.children[index] as HTMLElement | undefined;
@@ -269,8 +273,8 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   }, []);
 
   useEffect(() => {
-    if (activeSymbol) scrollResultIntoView(clampedIndex);
-  }, [activeSymbol, clampedIndex, scrollResultIntoView]);
+    if (activeSymbol && selectedSymbol === activeSymbol) scrollResultIntoView(clampedIndex);
+  }, [activeSymbol, clampedIndex, selectedSymbol, scrollResultIntoView]);
 
   const allExchangesEnabled = searchPreferences.enabledExchanges.length === SEARCH_EXCHANGES.length;
   const activePriorityPreview = searchPreferences.exchangePriority
@@ -333,22 +337,24 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
           enterKeyHint="search"
           aria-label="Search symbols"
           aria-controls="symbol-search-results"
-          aria-activedescendant={results.length ? `symbol-result-${clampedIndex}` : undefined}
+          aria-activedescendant={clampedIndex >= 0 ? `symbol-result-${clampedIndex}` : undefined}
           placeholder={market === "crypto" || market === "perps" ? "Search symbol or asset name" : "Search by name or ticker"}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
-            if (e.key === "ArrowDown" && results.length > 0) {
+            if ((e.key === "ArrowDown" || e.key === "ArrowUp") && selectable.length) {
               e.preventDefault();
-              const next = (clampedIndex + 1) % results.length;
-              setActiveSymbol(results[next].symbol);
-            } else if (e.key === "ArrowUp" && results.length > 0) {
-              e.preventDefault();
-              const next = (clampedIndex - 1 + results.length) % results.length;
-              setActiveSymbol(results[next].symbol);
+              const step = e.key === "ArrowDown" ? 1 : -1;
+              const next = (cursor + step + selectable.length) % selectable.length;
+              setActiveSymbol(results[selectable[next]].symbol);
             } else if (e.key === "Enter" && results[clampedIndex]) {
               e.preventDefault();
+              if (e.repeat) return;
+              if (target === "watchlist") {
+                const next = selectable[cursor + 1] ?? selectable[cursor - 1];
+                setActiveSymbol(results[next]?.symbol);
+              }
               choose(results[clampedIndex]);
             }
           }}

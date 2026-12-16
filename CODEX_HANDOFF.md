@@ -1,5 +1,11 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Watchlist · Tastaturauswahl in der Symbolsuche
+
+- Alle vier Jobs für `600cb57` waren erfolgreich. Azure meldete `affenterminal--r20261216074757-600cb570` als gesund.
+- In `SymbolSearch` blieb die Markierung auf deaktivierten Treffern stehen. Die Pfeiltasten überspringen jetzt vorhandene Symbole. Nach Enter wird der nächste verfügbare Treffer markiert, am Ende der vorherige. Gedrückthalten von Enter fügt keine weiteren Symbole hinzu. Sind alle Treffer gesperrt, entfallen Markierung und `aria-activedescendant`. Die Reihenfolge der Suchergebnisse bleibt erhalten.
+- Regression vorab reproduziert. 276 Tests in 22 Dateien bestanden, einschließlich beider Watchlist-Limits und der erneuten Auswahl nach Freigabe eines Platzes. Produktionsbuild und 98 Chromium-Szenarien bei 360 × 800, 390 × 844, 768 × 1024 und 1440 × 900 px bestanden. Tastaturablauf in Vitest mit jsdom getestet. Biome meldet dieselben drei Warnungen zu Hook-Abhängigkeiten wie vor der Änderung.
+
 ## Chart · Kontextmenü beim Zoomen schließen
 
 - Für `a066fb4` waren alle vier GitHub-Jobs erfolgreich. Azure meldete `affenterminal--r20261216064939-a066fb41` als gesund.
