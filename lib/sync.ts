@@ -103,8 +103,17 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
 export async function pushWorkspace(background = false): Promise<boolean> {
   const target = connection();
   if (!target) return false;
-  const state = target.store.getState();
-  if (state.status === "syncing") return false;
+  let state = target.store.getState();
+  if (state.status === "syncing" || state.adopt) return false;
+  // A manual retry can precede the online event. Keep the previous upload ID
+  // until the server confirms which revision the retry should build on.
+  if (target.store === useAccountSyncStore && state.pendingUpload && state.status !== "idle") {
+    const remote = await checkRemote();
+    if (!remote || !active(target)) return false;
+    state = target.store.getState();
+    if (state.status !== "idle" || state.adopt || remote.revision !== state.revision) return false;
+    if (state.syncedFingerprint === workspaceFingerprint()) return true;
+  }
   state.set({ status: "syncing", error: "" });
   try {
     // The baseline must describe the bytes sent, not edits made while awaiting HTTP.
@@ -177,7 +186,10 @@ export async function saveBeforeLogout(): Promise<void> {
       await new Promise<void>(resolve => {
         unsubscribe = store.subscribe(s => { if (s.status !== "syncing") resolve(); });
       });
-    } else if (!store.getState().remote) {
+    }
+    const before = store.getState();
+    if (!expired && active(target) && before.auto && !before.adopt &&
+        (!before.remote || (before.pendingUpload && before.status !== "idle"))) {
       await checkRemote();
     }
     const s = store.getState();

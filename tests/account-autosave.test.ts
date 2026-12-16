@@ -263,3 +263,42 @@ it("keeps the confirmed revision until a truncated upload response can be checke
   expect(store.getState().pendingUpload).toBeUndefined();
   expect(server).toHaveBeenCalledTimes(2);
 });
+
+it.each(["manual", "logout", "unchanged", "offline", "conflict", "rejected"] as const)(
+  "checks an uncertain account save before retrying (%s)", async scenario => {
+    const { pushWorkspace, saveBeforeLogout } = await import("@/lib/sync");
+    useWorkspaceStore.getState().setTheme("dark");
+    server.mockRejectedValueOnce(new Error("response lost"));
+    expect(await pushWorkspace()).toBe(false);
+    const pending = useAccountSyncStore.getState().pendingUpload!;
+    if (scenario !== "unchanged") useChartStore.setState({ timeframe: "1D" });
+    const remote = { revision: scenario === "rejected" ? 2 : 3, updatedAt: 300, device: "tablet",
+      uploadId: scenario === "conflict" ? "another-upload" : pending.id };
+    if (scenario === "offline") server.mockRejectedValueOnce(new Error("still offline"));
+    else server.mockResolvedValueOnce(Response.json(remote));
+    server.mockResolvedValueOnce(Response.json(scenario === "conflict"
+      ? { ...remote, data: "different" }
+      : { revision: remote.revision + 1, updatedAt: 400 }));
+    if (scenario === "logout") await saveBeforeLogout();
+    else await pushWorkspace();
+    expect(server.mock.calls[1]?.[0]).toBe("/api/sync?peek=1");
+    const state = useAccountSyncStore.getState();
+    const uploads = server.mock.calls.filter(([, init]) => init?.method === "PUT");
+    if (scenario === "offline" || scenario === "conflict") {
+      expect(uploads).toHaveLength(1);
+      expect(state).toMatchObject({ revision: 2, status: scenario });
+      if (scenario === "offline") expect(state.pendingUpload).toEqual(pending);
+      return;
+    }
+    if (scenario === "unchanged") expect(uploads).toHaveLength(1);
+    else {
+      expect(uploads).toHaveLength(2);
+      expect(JSON.parse(String(uploads[1][1]?.body))).toMatchObject({
+        baseRevision: remote.revision, data: JSON.stringify(createWorkspaceBackup()),
+      });
+    }
+    expect(state).toMatchObject({ revision: scenario === "unchanged" ? 3 : remote.revision + 1,
+      status: "idle", syncedFingerprint: workspaceFingerprint() });
+    expect(state.pendingUpload).toBeUndefined();
+  },
+);

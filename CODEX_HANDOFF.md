@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Konto · Erneutes Speichern vor der automatischen Verbindungsprüfung
+
+- Alle vier GitHub-Jobs für `99e65dc` waren erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261216135816-99e65dca`.
+- Nach verlorener Serverantwort konnte „Jetzt speichern“ die Kennung des ersten Uploads ersetzen, bevor dessen Ergebnis feststand. Bei sofortigem Abmelden wurde die ausstehende Bestätigung bei bereits bekannten Serverdaten übersprungen. Beide Wege prüfen jetzt zuerst den Kontostand. Bei unverändert bestätigten Daten entfällt der zweite Upload. Bei weiteren Änderungen baut er auf der bestätigten Revision auf. Konflikte bleiben geschützt. Die Abmeldung wartet weiterhin maximal drei Sekunden.
+- Sechs Regressionstests schlugen vorab fehl. Produktionsbuild, Biome, 349 Tests in 27 Dateien und 98 Chromium-Szenarien einschließlich erneuter Anmeldung und Gerätewechsel bei 360 × 800 bis 1440 × 900 px bestanden.
+- In zwei separaten Chromium-Versuchen mit isoliertem Konto wurde nach dem Speichern des dunklen Designs die Antwort unterbrochen und das Design direkt wieder auf hell gestellt. Die zweite Sitzung bestätigte sowohl bei manuellem Speichern als auch bei sofortiger Abmeldung Revision 3 mit hellem Design. Drei weitere Versuche prüften Tabwechsel und konkurrierende Änderungen mit gleichen und unterschiedlichen Daten.
+
 ## Konto · Verlorene Speicherbestätigung
 
 - Für `bf66aac` waren alle vier GitHub-Jobs erfolgreich. Azure meldete die gesunde Revision `affenterminal--r20261216125129-bf66aacc`.
