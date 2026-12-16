@@ -177,3 +177,38 @@ it("retains the conflict when the winning revision cannot be verified", async ()
   expect(await pushWorkspace()).toBe(false);
   expect(useAccountSyncStore.getState()).toMatchObject({ status: "conflict", revision: 2, remote: meta });
 });
+
+it.each(["changed", "unchanged", "conflict", "disabled", "unmounted"] as const)(
+  "handles a pending upload when the account tab is hidden (%s)", async scenario => {
+    const { pushWorkspace } = await import("@/lib/sync");
+    const hook = renderHook(useSync);
+    let finish!: (response: Response) => void;
+    server.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }))
+      .mockResolvedValueOnce(Response.json({ revision: 4, updatedAt: 456 }));
+    useWorkspaceStore.getState().setTheme("dark");
+    const first = pushWorkspace();
+    if (scenario !== "unchanged") useChartStore.setState({ timeframe: "1D" });
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pagehide"));
+    expect(server).toHaveBeenCalledOnce();
+    if (scenario === "disabled") useAccountSyncStore.setState({ auto: false });
+    if (scenario === "unmounted") hook.unmount();
+    await act(async () => {
+      finish(scenario === "conflict" ? Response.json({ current: { revision: 3 } }, { status: 409 })
+        : Response.json({ revision: 3, updatedAt: 123 }));
+      await first;
+    });
+    const uploads = server.mock.calls.filter(([, init]) => init?.method === "PUT");
+    expect(uploads).toHaveLength(scenario === "changed" ? 2 : 1);
+    if (scenario === "changed") {
+      const init = uploads[1][1]!;
+      expect(init.keepalive).toBe(true);
+      const payload = JSON.parse(String(init.body));
+      expect(payload.baseRevision).toBe(3);
+      expect(parseWorkspace(payload.data).chart.state.timeframe).toBe("1D");
+      expect(useAccountSyncStore.getState()).toMatchObject({ revision: 4, syncedFingerprint: workspaceFingerprint() });
+    }
+    if (scenario === "conflict") expect(useAccountSyncStore.getState().status).toBe("conflict");
+  },
+);

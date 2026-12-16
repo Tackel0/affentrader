@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Konto · Tabwechsel während eines Uploads
+
+- Alle vier GitHub-Jobs für `9f126f0` bestanden. Azure meldete die gesunde Revision `affenterminal--r20261216114918-9f126f0d`.
+- Bei einer Änderung während des Uploads und anschließendem Tabwechsel blieb der neuere Stand bis zur Rückkehr lokal. Der Test erhielt vor der Korrektur nur einen PUT. `useSync` prüft nach erfolgreicher Bestätigung einmal, ob weitere Änderungen vorliegen. Ein Folgeupload nutzt die bestätigte Revision. Konflikte, deaktivierter Autosync, laufende Wiederherstellung und unveränderte Daten lösen keinen Folgeupload aus. Beim Abbau des Hooks endet die Beobachtung. Ein endgültig geschlossener oder vom Betriebssystem beendeter Tab kann keinen Folgeupload garantieren.
+- In Chromium mit isoliertem Testkonto wurde der erste Upload verzögert, das Design erneut geändert und ein zweiter Tab geöffnet. Eine separate Sitzung bestätigte den letzten Stand (hell, Revision 3), während der erste Tab noch verborgen war. Zwei weitere Versuche mit gleichen und abweichenden Änderungen aus getrennten Sitzungen bestätigten jeweils genau einen Browser-Upload und den Konfliktschutz.
+- Produktionsbuild, Biome für beide geänderten Quelldateien, 339 Tests in 27 Dateien und 98 Chromium-Szenarien einschließlich erneuter Anmeldung und Gerätewechsel bestanden (360 × 800, 390 × 844, 768 × 1024 und 1440 × 900 px).
+
 ## Konto · Gleichzeitiges Speichern auf zwei Geräten
 
 - Alle vier GitHub-Jobs für `526fee0` bestanden. Azure meldete `affenterminal--r20261216104531-526fee0d` als gesund.

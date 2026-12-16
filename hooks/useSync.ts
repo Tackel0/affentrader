@@ -66,13 +66,32 @@ export function useSync() {
         void pushWorkspace(background);
     };
     const changeTimer = setInterval(() => saveChanges(false), account ? 2000 : CHANGE_MS);
-    const onHide = () => { if (account) saveChanges(true); };
+    let stopWaiting: (() => void) | undefined;
+    const onHide = () => {
+      if (!account || stopWaiting) return;
+      const pending = store.getState();
+      if (pending.status !== "syncing") {
+        saveChanges(true);
+        return;
+      }
+      if (!pending.auto || pending.adopt) return;
+      // Hidden tabs skip the periodic save. Recheck once after the active upload,
+      // using its acknowledged revision and fingerprint instead of racing it.
+      stopWaiting = store.subscribe(next => {
+        if (next.status === "syncing") return;
+        stopWaiting?.();
+        stopWaiting = undefined;
+        if (next.status === "idle" && !next.adopt && next.revision > pending.revision &&
+            !disposed && !useSyncStore.getState().key) saveChanges(true);
+      });
+    };
     const onVisibility = () => { if (document.hidden) onHide(); else void tick(); };
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", onHide);
     window.addEventListener("online", tick);
     return () => {
       disposed = true;
+      stopWaiting?.();
       clearTimeout(first);
       clearInterval(remoteTimer);
       clearInterval(changeTimer);
