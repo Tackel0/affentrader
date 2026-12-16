@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Konto · Verlorene Speicherbestätigung
+
+- Für `bf66aac` waren alle vier GitHub-Jobs erfolgreich. Azure meldete die gesunde Revision `affenterminal--r20261216125129-bf66aacc`.
+- Zwei Tests reproduzierten einen Verbindungsabbruch nach erfolgreichem Schreiben. Weitere Änderungen konnten als Konflikt gelten. Beim Zurückstellen auf den vorherigen Wert konnte die App die ältere Kontokopie laden.
+- Konto-Uploads erhalten eine zufällige Kennung. Der Browser merkt sich bis zur Bestätigung Kennung, Basisrevision und Fingerabdruck der gesendeten Kopie. Die API speichert die Kennung zusammen mit der Revision. Stimmen Kennung und unmittelbar folgende Revision beim erneuten Prüfen überein, bleiben spätere lokale Änderungen für den nächsten Upload vorgemerkt. Unvollständige Antworten bestätigen keinen Speicherstand. Alte Kontokopien ohne Kennung bleiben lesbar. Schlüssel-Sync bleibt getrennt.
+- In zwei isolierten Chromium-Versuchen wurde nach dem Speichern des dunklen Designs die Antwort unterbrochen. Eine zweite Sitzung bestätigte nach Wiederverbindung und nach Neuladen jeweils das zurückgestellte helle Design bei Revision 3. Weitere Versuche prüften verborgene Tabs und konkurrierende Speicherungen mit gleichen und unterschiedlichen Daten.
+- Produktionsbuild, Biome, 343 Tests in 27 Dateien und 98 Chromium-Szenarien bei 360 × 800, 390 × 844, 768 × 1024 und 1440 × 900 px bestanden. Die neue Zuordnung setzt voraus, dass Browser und Server die Kennung unterstützen. Bei abweichenden Kopien bleibt die Konfliktprüfung aktiv.
+
 ## Konto · Tabwechsel während eines Uploads
 
 - Alle vier GitHub-Jobs für `9f126f0` bestanden. Azure meldete die gesunde Revision `affenterminal--r20261216114918-9f126f0d`.

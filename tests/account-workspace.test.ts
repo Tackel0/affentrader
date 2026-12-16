@@ -75,16 +75,25 @@ describe("personal workspaces", () => {
       method: body ? "PUT" : "GET", headers: { cookie, [header]: value, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined,
     });
     const data = JSON.stringify({ version: 1, chart: { state: { symbol: "YF:NVDA" } }, watchlists: {}, alerts: {} });
-    const upload = { data, baseRevision: 0, device: "Fixture device" };
+    const upload = { data, baseRevision: 0, device: "Fixture device", uploadId: "a".repeat(32) };
+    expect((await writeSync(request(alice.cookie, ACCOUNT_SCOPE_HEADER, alice.profile, { ...upload, uploadId: "bad" }))).status).toBe(400);
     expect((await writeSync(request(alice.cookie, ACCOUNT_SCOPE_HEADER, alice.profile, upload))).status).toBe(200);
     expect((await writeSync(request(alice.cookie, ACCOUNT_SCOPE_HEADER, alice.profile, upload))).status).toBe(409);
     expect((await readSync(request(bob.cookie, ACCOUNT_SCOPE_HEADER, alice.profile))).status).toBe(401);
     expect((await readSync(request("", ACCOUNT_SCOPE_HEADER, alice.profile))).status).toBe(401);
     expect((await (await readSync(request(bob.cookie, ACCOUNT_SCOPE_HEADER, bob.profile))).json()).revision).toBe(0);
     expect((await (await readSync(request(alice.cookie, ACCOUNT_SCOPE_HEADER, alice.profile))).json()).data).toBe(data);
+    const peek = new NextRequest(`${origin}/api/sync?peek=1`, { headers: {
+      cookie: alice.cookie, [ACCOUNT_SCOPE_HEADER]: alice.profile,
+    } });
+    const meta = await (await readSync(peek)).json();
+    expect(meta).toMatchObject({ revision: 1, uploadId: upload.uploadId });
+    expect(meta).not.toHaveProperty("data");
     const key = "d".repeat(48);
     expect((await writeSync(request(alice.cookie, "x-affentrader-sync", key, upload))).status).toBe(200);
-    expect((await (await readSync(request(bob.cookie, "x-affentrader-sync", key))).json()).data).toBe(data);
+    const keyed = await (await readSync(request(bob.cookie, "x-affentrader-sync", key))).json();
+    expect(keyed.data).toBe(data);
+    expect(keyed).not.toHaveProperty("uploadId");
   });
 
   it("uses bound OAuth state and PKCE and supports explicitly linked Google sign-in", async () => {

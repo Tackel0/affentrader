@@ -8,6 +8,7 @@ import {
 } from "@/lib/workspaceBackup";
 
 interface PullResponse extends RemoteInfo {
+  uploadId?: string;
   data: string | null;
   error?: string;
   current?: RemoteInfo;
@@ -56,7 +57,20 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
       fail(target, body.error ?? `Server responded with HTTP ${status}`);
       return null;
     }
+    if (!Number.isSafeInteger(body.revision) || body.revision < 0) {
+      fail(target, "Die Serverantwort enthält keinen gültigen Speicherstand.");
+      return null;
+    }
     const remote = { revision: body.revision, updatedAt: body.updatedAt, device: body.device };
+    // Recover the exact baseline of a committed upload whose response was lost.
+    // Newer edits (even a revert to the previous baseline) must stay local and dirty.
+    const pending = current.pendingUpload;
+    if (target.store === useAccountSyncStore && pending && pending.id === body.uploadId &&
+        pending.baseRevision === current.revision && remote.revision === current.revision + 1) {
+      current.set({ remote, revision: remote.revision, syncedFingerprint: pending.fingerprint,
+        pendingUpload: undefined, lastSyncedAt: remote.updatedAt, status: "idle", error: "" });
+      return remote;
+    }
     const conflicting = remote.revision > current.revision && current.syncedFingerprint !== workspaceFingerprint();
     // A keepalive PUT may finish after the page closes. Only acknowledge identical bytes.
     if (conflicting && target.store === useAccountSyncStore && current.auto && (current.revision || hadLocalAccountWorkspace()) &&
@@ -66,7 +80,7 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
       if (!active(target) || latest.revision !== state.revision || latest.status === "syncing" || latest.adopt) return null;
       if (copy.status === 200 && copy.body.revision === remote.revision && copy.body.data &&
           copy.body.data === JSON.stringify(createWorkspaceBackup())) {
-        latest.set({ remote, revision: remote.revision, syncedFingerprint: workspaceFingerprint(copy.body.data),
+        latest.set({ remote, pendingUpload: undefined, revision: remote.revision, syncedFingerprint: workspaceFingerprint(copy.body.data),
           lastSyncedAt: remote.updatedAt, status: "idle", error: "" });
         return remote;
       }
@@ -96,7 +110,11 @@ export async function pushWorkspace(background = false): Promise<boolean> {
     // The baseline must describe the bytes sent, not edits made while awaiting HTTP.
     const data = JSON.stringify(createWorkspaceBackup());
     const fingerprint = workspaceFingerprint(data);
-    const payload = JSON.stringify({ data, baseRevision: state.revision, device: state.device || defaultDevice() });
+    const uploadId = target.store === useAccountSyncStore
+      ? Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("")
+      : undefined;
+    if (uploadId) state.set({ pendingUpload: { id: uploadId, baseRevision: state.revision, fingerprint } });
+    const payload = JSON.stringify({ data, uploadId, baseRevision: state.revision, device: state.device || defaultDevice() });
     const { status, body } = await call(target, {
       method: "PUT",
       body: payload,
@@ -105,6 +123,7 @@ export async function pushWorkspace(background = false): Promise<boolean> {
     });
     if (!active(target)) return false;
     if (status === 409) {
+      if (uploadId) state.set({ pendingUpload: undefined });
       // Another session may have saved exactly this snapshot before our PUT arrived.
       // Compare the submitted bytes so intervening local changes remain unsynced.
       if (target.store === useAccountSyncStore && body.current && body.current.revision > state.revision) {
@@ -124,9 +143,14 @@ export async function pushWorkspace(background = false): Promise<boolean> {
       fail(target, body.error ?? `Server responded with HTTP ${status}`);
       return false;
     }
+    if (uploadId && body.revision !== state.revision + 1) {
+      fail(target, "Der Server hat den Speicherstand nicht bestätigt.");
+      return false;
+    }
     target.store.getState().set({
       revision: body.revision,
       syncedFingerprint: fingerprint,
+      pendingUpload: undefined,
       lastSyncedAt: Date.now(),
       status: "idle",
       remote: { revision: body.revision, updatedAt: body.updatedAt, device: state.device || defaultDevice() },
@@ -208,12 +232,12 @@ export async function pullWorkspace(ifUnchanged = workspaceFingerprint()): Promi
       set({ status: "conflict", remote: { revision, updatedAt: body.updatedAt, device: body.device } });
       return false;
     }
-    set({ revision, lastSyncedAt: Date.now(), adopt: true, status: "idle", error: "" });
+    set({ revision, pendingUpload: undefined, lastSyncedAt: Date.now(), adopt: true, status: "idle", error: "" });
     const { restoreWorkspace } = await import("@/lib/workspaceBackup");
     await restoreWorkspace(validated, () => active(target) && workspaceFingerprint() === ifUnchanged);
     return true;
   } catch (error) {
-    if (active(target) && target.store.getState().adopt) target.store.getState().set({ adopt: false, revision: state.revision, lastSyncedAt: state.lastSyncedAt });
+    if (active(target) && target.store.getState().adopt) target.store.getState().set({ adopt: false, revision: state.revision, pendingUpload: state.pendingUpload, lastSyncedAt: state.lastSyncedAt });
     fail(target, error instanceof Error ? error.message : String(error));
     return false;
   }

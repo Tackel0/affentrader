@@ -8,6 +8,7 @@ export const MAX_SYNC_BYTES = 8_000_000;
 export const MAX_SYNC_DOCUMENTS = 100;
 
 export interface SyncDocument {
+  uploadId?: string;
   revision: number;
   updatedAt: number;
   device: string;
@@ -97,13 +98,13 @@ export async function pushSync(
   return writeWorkspace(storeFor(key), input, true);
 }
 
-export function pushAccountSync(profile: string, input: { data: unknown; baseRevision: number; device: string }) {
+export function pushAccountSync(profile: string, input: { data: unknown; baseRevision: number; device: string; uploadId?: string }) {
   return writeWorkspace(accountStore(profile), input, false);
 }
 
 async function writeWorkspace(
   store: JsonStore<SyncDocument | null>,
-  input: { data: unknown; baseRevision: number; device: string },
+  input: { data: unknown; baseRevision: number; device: string; uploadId?: string },
   keyLimit: boolean,
 ) {
   if (typeof input.baseRevision !== "number" || !Number.isInteger(input.baseRevision) || input.baseRevision < 0) {
@@ -123,6 +124,7 @@ async function writeWorkspace(
     updatedAt: Date.now(),
     device: String(input.device ?? "device").slice(0, 60),
     data: input.data,
+    ...(!keyLimit && input.uploadId ? { uploadId: input.uploadId } : {}),
   };
   await store.update(latest => {
     if ((latest?.revision ?? 0) !== input.baseRevision) {

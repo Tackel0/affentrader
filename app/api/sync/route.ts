@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
     const doc = target.profile ? await pullAccountSync(target.profile) : await pullSync(target.key!);
     if (!doc) return NextResponse.json({ revision: 0, updatedAt: 0, device: "", data: null });
     if (request.nextUrl.searchParams.get("peek") === "1")
-      return NextResponse.json({ revision: doc.revision, updatedAt: doc.updatedAt, device: doc.device });
+      return NextResponse.json({ revision: doc.revision, updatedAt: doc.updatedAt, device: doc.device, uploadId: doc.uploadId });
     return NextResponse.json(doc);
   } catch (error) {
     return failure(error);
@@ -63,6 +63,7 @@ export async function PUT(request: NextRequest) {
       data?: unknown;
       baseRevision?: unknown;
       device?: unknown;
+      uploadId?: unknown;
     };
     const baseRevision = body.baseRevision === undefined ? 0 : body.baseRevision;
     if (typeof baseRevision !== "number" || !Number.isInteger(baseRevision) || baseRevision < 0) {
@@ -71,7 +72,12 @@ export async function PUT(request: NextRequest) {
     if (body.device !== undefined && typeof body.device !== "string") {
       throw new HttpError(400, "Invalid device.");
     }
+    const uploadId = target.profile ? body.uploadId : undefined;
+    if (uploadId !== undefined && (typeof uploadId !== "string" || !/^[a-f0-9]{32}$/.test(uploadId))) {
+      throw new HttpError(400, "Invalid account upload ID.");
+    }
     const input = {
+      uploadId,
       data: body.data,
       baseRevision,
       device: body.device ?? "device",

@@ -16,6 +16,8 @@ interface SyncState {
   revision: number;
   /** Fingerprint of the workspace at that moment, to tell local edits apart. */
   syncedFingerprint: string;
+  /** Account upload awaiting confirmation, including across a page reload. */
+  pendingUpload?: { id: string; baseRevision: number; fingerprint: string };
   device: string;
   auto: boolean;
   /** Set right after a pull: the next start adopts the restored workspace as the synced baseline. */
@@ -56,6 +58,7 @@ const makeSyncStore = (name: string) => create<SyncState>()(
         key: s.key,
         revision: s.revision,
         syncedFingerprint: s.syncedFingerprint,
+        pendingUpload: s.pendingUpload,
         device: s.device,
         auto: s.auto,
         adopt: s.adopt,

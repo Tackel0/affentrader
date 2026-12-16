@@ -212,3 +212,54 @@ it.each(["changed", "unchanged", "conflict", "disabled", "unmounted"] as const)(
     if (scenario === "conflict") expect(useAccountSyncStore.getState().status).toBe("conflict");
   },
 );
+
+it.each(["revert", "new edit", "other device"])("recovers after the account accepted a PUT but its response was lost (%s)", async scenario => {
+  const { pushWorkspace } = await import("@/lib/sync");
+  useWorkspaceStore.getState().setTheme("dark");
+  server.mockRejectedValueOnce(new Error("connection lost"));
+  expect(await pushWorkspace()).toBe(false);
+  const sent = JSON.parse(String(server.mock.calls[0][1]?.body));
+  if (scenario === "revert") useWorkspaceStore.getState().setTheme("light");
+  else useChartStore.setState({ timeframe: "1D" });
+  const remote = { revision: 3, device: "phone", updatedAt: 123,
+    uploadId: scenario === "other device" ? "b".repeat(32) : sent.uploadId };
+  server.mockResolvedValueOnce(Response.json(remote))
+    .mockResolvedValueOnce(Response.json(scenario === "other device"
+      ? { ...remote, data: sent.data.replace('"dark"', '"light"') }
+      : { revision: 4, updatedAt: 456 }));
+  renderHook(useSync);
+  await act(async () => { window.dispatchEvent(new Event("online")); });
+  const uploads = server.mock.calls.filter(([, init]) => init?.method === "PUT");
+  if (scenario === "other device") {
+    expect(uploads).toHaveLength(1);
+    expect(useAccountSyncStore.getState()).toMatchObject({ revision: 2, status: "conflict" });
+    return;
+  }
+  expect(uploads).toHaveLength(2);
+  const latest = JSON.parse(String(uploads[1][1]?.body));
+  expect(latest.baseRevision).toBe(3);
+  expect(latest.data).toBe(JSON.stringify(createWorkspaceBackup()));
+  expect(useAccountSyncStore.getState()).toMatchObject({ revision: 4, status: "idle", syncedFingerprint: workspaceFingerprint() });
+});
+
+it("keeps the confirmed revision until a truncated upload response can be checked after reload", async () => {
+  const { pushWorkspace, checkRemote } = await import("@/lib/sync");
+  useWorkspaceStore.getState().setTheme("dark");
+  server.mockResolvedValueOnce(new Response('{"revision":'));
+  expect(await pushWorkspace()).toBe(false);
+  const store = useAccountSyncStore;
+  expect(store.getState()).toMatchObject({ status: "error", revision: 2 });
+  const uploadId = JSON.parse(String(server.mock.calls[0][1]?.body)).uploadId;
+  expect(uploadId).toMatch(/^[a-f0-9]{32}$/);
+  const key = store.persist.getOptions().name;
+  if (!key) throw new Error("Missing account storage key");
+  const saved = localStorage.getItem(key)!;
+  store.setState(store.getInitialState(), true);
+  localStorage.setItem(key, saved);
+  await store.persist.rehydrate();
+  server.mockResolvedValueOnce(Response.json({ revision: 3, device: "phone", updatedAt: 123, uploadId }));
+  await checkRemote();
+  expect(store.getState()).toMatchObject({ status: "idle", revision: 3, syncedFingerprint: workspaceFingerprint() });
+  expect(store.getState().pendingUpload).toBeUndefined();
+  expect(server).toHaveBeenCalledTimes(2);
+});
