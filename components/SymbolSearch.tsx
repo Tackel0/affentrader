@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Search, Plus, Check, SlidersHorizontal, ArrowUp, ArrowDown, RotateCcw, X } from "lucide-react";
 import { useChartStore } from "@/stores/useChartStore";
 import { remainingWatchlistSlots, useWatchlistStore } from "@/stores/useWatchlistStore";
@@ -16,7 +16,7 @@ import {
   TYPE_FOR_TAB,
   type MarketTab,
 } from "@/lib/markets";
-import { bybitSymbol, displayTicker, isYahooTicker, registerSymbolInfo, symbolInfo, spotQuoteCurrency, tickerOf, yahooSymbol, iexSymbol, sipSymbol, IEX_TICKER } from "@/lib/symbolId";
+import { providerOf, bybitSymbol, displayTicker, isYahooTicker, registerSymbolInfo, symbolInfo, spotQuoteCurrency, tickerOf, yahooSymbol, iexSymbol, sipSymbol, IEX_TICKER } from "@/lib/symbolId";
 import { useAlpacaStore } from "@/stores/useAlpacaStore";
 import { hyperliquidCatalog } from "@/hooks/useHyperliquidCatalog";
 import type { HyperliquidAsset } from "@/lib/market/hyperliquid";
@@ -89,6 +89,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     [perpsError, setPerpsError] = useState(""),
     [perpsRetry, setPerpsRetry] = useState(0),
     [bybitRetry, setBybitRetry] = useState(0),
+    [pendingEnter, setPendingEnter] = useState(false),
     [activeSymbol, setActiveSymbol] = useState<string>(),
     [loading, setLoading] = useState(true),
     [perpsLoading, setPerpsLoading] = useState(true),
@@ -325,6 +326,27 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
       close();
     }
   };
+  // A fast Enter can otherwise open a perpetual just before spot turnover arrives.
+  // Don't wait on unrelated venues, explicit choices or custom exchange priorities.
+  const waitingForSpot = target === "chart" && !activeSymbol && term !== "" &&
+    needsSnapshots && sources.includes("binance") && (
+      (!selectedSymbol && loading) ||
+      (!venue && isDefaultPriority && selectedSymbol && providerOf(selectedSymbol) !== "binance" &&
+        (loading || (quotesLoading && !snapshots?.binance.size && results.some(row => providerOf(row.symbol) === "binance"))))
+    );
+  const finishEnter = useEffectEvent(() => {
+    setPendingEnter(false);
+    if (results[clampedIndex]) choose(results[clampedIndex]);
+  });
+  useEffect(() => {
+    if (!pendingEnter) return;
+    if (!waitingForSpot) {
+      finishEnter();
+      return;
+    }
+    const timer = setTimeout(finishEnter, 450);
+    return () => clearTimeout(timer);
+  }, [pendingEnter, waitingForSpot]);
   return (
     <Modal
       title={
@@ -347,17 +369,25 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
           aria-activedescendant={clampedIndex >= 0 ? `symbol-result-${clampedIndex}` : undefined}
           placeholder={market === "crypto" || market === "perps" ? "Search symbol or asset name" : "Search by name or ticker"}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onBlur={() => setPendingEnter(false)}
+          onChange={(e) => { setPendingEnter(false); setQuery(e.target.value); }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if ((e.key === "ArrowDown" || e.key === "ArrowUp") && selectable.length) {
               e.preventDefault();
+              setPendingEnter(false);
               const step = e.key === "ArrowDown" ? 1 : -1;
               const next = (cursor + step + selectable.length) % selectable.length;
               setActiveSymbol(results[selectable[next]].symbol);
-            } else if (e.key === "Enter" && results[clampedIndex]) {
+            } else if (e.key === "Enter" && (results[clampedIndex] || waitingForSpot)) {
               e.preventDefault();
               if (e.repeat) return;
+              if (waitingForSpot && !pendingEnter) {
+                setPendingEnter(true);
+                return;
+              }
+              setPendingEnter(false);
+              if (!results[clampedIndex]) return;
               if (target === "watchlist") {
                 const next = selectable[cursor + 1] ?? selectable[cursor - 1];
                 setActiveSymbol(results[next]?.symbol);
@@ -374,6 +404,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
             onMouseDown={event => event.preventDefault()}
             onClick={() => {
               inputRef.current?.focus();
+              setPendingEnter(false);
               setQuery("");
               setDebounced("");
             }}
@@ -381,7 +412,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
             <X size={14} />
           </button>
         ) : null}
-        <kbd>↵</kbd>
+        <kbd>{pendingEnter ? "…" : "↵"}</kbd>
       </div>
       <div className="filter-tabs market-tabs" role="tablist" aria-label="Market">
         {SEARCH_TABS.map((m) => (
@@ -556,7 +587,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
         <span>SYMBOL / NAME</span>
         <span>{market === "all" ? "PRICE" : market === "crypto" ? "SPOT" : market === "perps" ? "PERPETUAL" : noEquitySource ? "" : alpaca(market) ? `${equityVenue.toUpperCase()} · ALPACA KEY REQUIRED` : "YAHOO FINANCE · DELAYED"}</span>
       </div>
-      <div id="symbol-search-results" aria-busy={searching} className="search-results" ref={resultsRef}>
+      <div id="symbol-search-results" aria-busy={searching || pendingEnter} className="search-results" ref={resultsRef}>
         {results.map((s, idx) => (
           <button
             type="button"
@@ -565,7 +596,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
             id={`symbol-result-${idx}`}
             key={s.symbol}
             disabled={watchFull || watchMembers?.has(s.symbol)}
-            onMouseMove={() => setActiveSymbol(s.symbol)}
+            onMouseMove={() => { setPendingEnter(false); setActiveSymbol(s.symbol); }}
             onClick={() => choose(s)}
           >
             <AssetBadge symbol={s.symbol} queuedIcon />

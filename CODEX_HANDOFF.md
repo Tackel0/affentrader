@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Direktsuche · Enter bei verzögertem Binance-Umsatz
+
+- Alle vier GitHub-Jobs für `62d47e4` erfolgreich, Azure bestätigte `affenterminal--r20261216231328-62d47e47`.
+- Reproduktion mit isoliertem Konto und kontrollierter Kursantwort. Bei schneller Eingabe von GOOGL wählte Enter sofort Hyperliquid. Binance meldete kurz darauf in den Testdaten 28,5 Mio. USD gegenüber 1 Mio. USD bei Hyperliquid.
+- Die automatische Chartauswahl wartet bei ausstehenden passenden Binance-Daten maximal 450 ms. Eine zweite Eingabetaste bestätigt sofort. Tippen, Leeren, Fokusverlust oder manuelle Auswahl brechen das Warten ab. Eigene Prioritäten und Börsenfilter haben Vorrang. Auch Enter bei noch leerer Suche nach BINANCE:Alphabet wird kurz vorgemerkt.
+- Produktionsbuild, 678 Tests in 61 Dateien und 98 Chromium-Szenarien bestanden. Bei 360×800, 390×844, 768×1024, 1440×900 und 844×390 wählte Enter im Test GOOGLBUSDT. Drei bestehende Biome-Hinweise zu Hook-Abhängigkeiten. Keine Aussage über heutige Live-Umsätze.
+
 ## Kontosync · Pause, Tabwechsel und lokale Sicherung
 
 - Profiländerungen `3aef4f6` in allen vier GitHub-Jobs erfolgreich, Azure meldete `affenterminal--r20261216230538-3aef4f68`.

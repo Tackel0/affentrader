@@ -422,3 +422,48 @@ it("temporarily follows the equity provider prefix without overwriting the selec
   expect(container.querySelector(".symbol-result")).toBeNull();
   expect(container.querySelector(".empty-state")?.textContent).toContain("Yahoo Finance oder Alpaca");
 });
+
+it.each(["wait", "edit", "arrow", "blur", "clear", "timeout", "manual", "repeat", "priority"])("handles Enter before Binance turnover arrives (%s)", async action => {
+  let release!: (value: Awaited<ReturnType<typeof snapshot>>) => void;
+  snapshot.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+  loadCatalog.mockResolvedValueOnce([{ symbol: "GOOGLBUSDT", base: "GOOGLB", name: "GOOGLB", category: "All" }]);
+  loadHyperliquid.mockResolvedValueOnce([{ symbol: "HL:xyz:GOOGL", name: "GOOGL", dex: "xyz", dexName: "XYZ", volume: 1e6 }]);
+  useChartStore.setState({ searchOpen: true, searchTarget: "chart", symbol: "BTCUSDT" });
+  const { container, getByRole } = render(<SymbolSearch />);
+  const input = getByRole("textbox", { name: "Search symbols" });
+  fireEvent.change(input, { target: { value: "GOOGL" } });
+  await waitFor(() => expect(container.querySelector(".highlighted")?.textContent).toContain("Hyperliquid"));
+  if (action === "manual") fireEvent.mouseMove(container.querySelector(".highlighted")!);
+  if (action === "priority") {
+    fireEvent.click(container.querySelector(".search-venue-toggle")!);
+    fireEvent.click(getByRole("button", { name: "Hyperliquid nach oben" }));
+  }
+  fireEvent.keyDown(input, { key: "Enter" });
+  if (action === "manual" || action === "priority") {
+    expect(useChartStore.getState()).toMatchObject({ symbol: "HL:xyz:GOOGL", searchOpen: false });
+    return;
+  }
+  if (action === "repeat") fireEvent.keyDown(input, { key: "Enter", repeat: true });
+  expect(useChartStore.getState().symbol).toBe("BTCUSDT");
+  if (action === "edit") fireEvent.change(input, { target: { value: "Apple" } });
+  if (action === "arrow") fireEvent.keyDown(input, { key: "ArrowDown" });
+  if (action === "blur") fireEvent.blur(input);
+  if (action === "clear") fireEvent.click(getByRole("button", { name: "Clear search" }));
+  if (action === "timeout") await waitFor(() => expect(useChartStore.getState().symbol).toBe("HL:xyz:GOOGL"));
+  await act(async () => release({ binance: new Map([["GOOGLBUSDT", { price: 250, turnover: 20e6 }]]), kraken: new Map() }));
+  const expected = (action === "wait" || action === "repeat") ? "GOOGLBUSDT" : action === "timeout" ? "HL:xyz:GOOGL" : "BTCUSDT";
+  expect(useChartStore.getState().symbol).toBe(expected);
+});
+
+it("accepts Enter on an explicit Binance search before the catalog arrives", async () => {
+  let release!: (rows: unknown[]) => void;
+  loadCatalog.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+  useChartStore.setState({ searchOpen: true, searchTarget: "chart", symbol: "BTCUSDT" });
+  const { getByRole } = render(<SymbolSearch />);
+  const input = getByRole("textbox", { name: "Search symbols" });
+  fireEvent.change(input, { target: { value: "Binance:Alphabet" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(useChartStore.getState().symbol).toBe("BTCUSDT");
+  await act(async () => release([{ symbol: "GOOGLBUSDT", base: "GOOGLB", name: "GOOGLB", category: "All" }]));
+  expect(useChartStore.getState().symbol).toBe("GOOGLBUSDT");
+});
