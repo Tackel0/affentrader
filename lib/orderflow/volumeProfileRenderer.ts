@@ -1,4 +1,4 @@
-import { profileBand } from "./profileGeometry";
+import { placeProfileLabels, profileBand } from "./profileGeometry";
 import type { RendererLayerArgs } from "@luxalgo/vela";
 import type { VolumeProfileModel } from "./volumeProfileModel";
 import type { VolumeProfilePreferences } from "./volumeProfileSettings";
@@ -129,9 +129,7 @@ export function paintVolumeProfiles(ctx: CanvasRenderingContext2D, args: Rendere
       if (style.showDevelopingValueArea) { steps("vah", style.valueLineColor, .6); steps("val", style.valueLineColor, .6); }
       ctx.restore();
     }
-    labels.sort((a, b) => a.y - b.y);
-    for (let i = 0; i < labels.length; i++) labels[i].y = Math.max(bounds.top + 8, labels[i].y, i ? labels[i - 1].y + 14 : 0);
-    for (let i = labels.length - 1; i >= 0; i--) labels[i].y = Math.min(labels[i].y, i < labels.length - 1 ? labels[i + 1].y - 14 : bounds.top + bounds.height - 8);
+    placeProfileLabels(labels, bounds, 14);
     const halo = theme.background ?? "#131722";
     for (const label of labels) {
       ctx.textAlign = "left"; const x = Math.max(4, left + 3);

@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Volumenprofil · Knoten und Beschriftungen am Panelrand
+
+- Alle vier GitHub-Jobs für `db0d2be` waren erfolgreich. Azure meldete die zugehörige Revision `affenterminal--r20261215234927-db0d2be7` als gesund.
+- Die Knotenerkennung liefert die Unterkante der Preisstufe. Das sichtbare Volumenprofil und der separate HVN/LVN-Indikator projizieren in `visibleProfileRenderer.ts` und `signalLayers.ts` nun den zugehörigen Mittelpunkt aus dem Preisraster. Bei 40 px Stufenhöhe betrug der Versatz im Test zuvor 20,5 px. Volumen, Preise und gespeicherte Optionen bleiben unverändert.
+- `lib/orderflow/profileGeometry.ts` begrenzt die Zahl der Beschriftungen auf den verfügbaren Platz. Bei Platzmangel haben im Sitzungs- und rollierenden Profil POC und Value Area Vorrang vor weiteren Knoten. Im sichtbaren Profil bleiben die stärksten Knoten beschriftet, sofern der Text in die Profilbreite passt. Die Linien bleiben sichtbar.
+- Produktionsbuild, 98 Chromium-Szenarien (360 × 800 bis 1440 × 900), 284 Tests in 25 Dateien und Biome bestanden. Fünf Regressionstests prüfen die Mitte der Stufen sowie die Beschriftungen in flachen Panels. Eine separate Chromium-Messung mit Testkerzen ergab maximal 0,5 CSS-Pixel Versatz und keine gezeichneten Pixel außerhalb der vertikalen Grenzen in 72 Kombinationen aus 320/768/1440 px Breite, 40/400 px Höhe, 5/30 % Profilbreite, Pixeldichte 1/2/3 und beiden Achsenrichtungen.
+
 ## Direktsuche · Google und explizite Kurswährungen
 
 - Alle vier GitHub-Jobs für `6da5b24` waren erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261215224841-6da5b245`.

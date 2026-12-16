@@ -19,6 +19,7 @@ import { detectOhlcvProxySignals, estimateOhlcvDeltaBars } from "./ohlcvOrderflo
 import { footprints, priceStep } from "./math";
 import { FixedProfileCache } from "./fixedProfileModel";
 import type { ReplayStudyInput } from "./studyTradeSource";
+import { profileNodeCenter } from "./profileGeometry";
 import { findVolumeNodes } from "./volumeNodes";
 
 interface SignalLayerDeps {
@@ -235,15 +236,15 @@ export function registerOrderflowSignalPlugins({ studyTrades, subscribeTicks, re
         ctx.save();
         for (const node of nodes) {
           if (node.kind === "HVN" ? cfg.showHvn !== true : cfg.showLvn !== true) continue;
-          const y = args.coords.priceToY(node.price, args.scale, args.bounds);
+          const y = args.coords.priceToY(profileNodeCenter(res.profile, node.price), args.scale, args.bounds);
           if (!Number.isFinite(y) || y < args.bounds.top + 8 || y > args.bounds.top + args.bounds.height - 8) continue;
           const color = node.kind === "HVN" ? hvnColor : lvnColor;
           ctx.strokeStyle = color;
           ctx.lineWidth = 1;
           ctx.setLineDash(node.kind === "HVN" ? [6, 4] : [3, 3]);
           ctx.beginPath();
-          ctx.moveTo(0, Math.round(y) + 0.5);
-          ctx.lineTo(Math.max(40, width - 54), Math.round(y) + 0.5);
+          ctx.moveTo(0, Math.floor(y) + 0.5);
+          ctx.lineTo(Math.max(40, width - 54), Math.floor(y) + 0.5);
           ctx.stroke();
           ctx.setLineDash([]);
           pill(ctx, Math.max(24, width - 27), y, node.kind, "rgba(15,23,42,0.88)", color, color, placedNodes, minNodeY, maxNodeY);

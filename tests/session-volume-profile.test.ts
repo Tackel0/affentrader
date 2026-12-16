@@ -249,3 +249,19 @@ it("keeps fractional and inverted price bands within the pane", async () => {
   expect(profileBand(5, 6, bounds)).toBeUndefined();
   expect(profileBand(NaN, 20, bounds)).toBeUndefined();
 });
+
+it.each([false, true])("keeps the POC readable when only one label fits (inverted=%s)", inverted => {
+  const style = preferences(), model = buildSessionVolumeProfiles(samples, style, "BTCUSDT");
+  const view = args(inverted);
+  view.bounds.top = 60;
+  view.bounds.height = 28;
+  view.coords.priceToY = price => 74 + (inverted ? 1 : -1) * (price - 102);
+  const { ctx, calls } = canvas();
+  paintVolumeProfiles(ctx, view, { model, style }, () => true);
+  const labels = calls.filter(call => call.kind === "text");
+  expect(labels).toHaveLength(1);
+  expect(labels[0].values[0]).toMatch(/^POC /);
+  expect(Number(labels[0].values[2])).toBeGreaterThanOrEqual(68);
+  expect(Number(labels[0].values[2])).toBeLessThanOrEqual(80);
+  expect(calls.filter(call => call.kind === "line")).toHaveLength(3);
+});

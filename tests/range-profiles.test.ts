@@ -103,3 +103,29 @@ it("does not invent visible candles after panning beyond history or between cent
   expect(cache.select(source, .3, .7)).toEqual([]);
   expect(cache.select(source, 0, 1)).toEqual(source);
 });
+
+it.each([320, 768, 1440])("centers volume nodes on their bands and contains labels at %ipx", width => {
+  const bars = [bar(0, 0, 10), bar(60000, 2.5, 2.5, 100), bar(120000, 7.5, 7.5, 90)];
+  for (const inverted of [false, true]) for (const [height, widthPct] of [[400, 30], [40, 30], [400, 5]]) {
+    const top = 60;
+    const lines: number[] = [], labels: number[] = [];
+    const ctx = {
+      save() {}, restore() {}, setLineDash() {}, beginPath() {}, stroke() {}, lineTo() {}, fillRect() {}, strokeRect() {},
+      moveTo: (_x: number, y: number) => lines.push(y),
+      fillText: (_text: string, _x: number, y: number) => labels.push(y),
+      measureText: () => ({ width: 18 }),
+    } as unknown as CanvasRenderingContext2D;
+    const priceToY = (p: number) => top + (inverted ? p : 10 - p) * height / 10;
+    const view = { data: { rows: 10, widthPct }, bars, bounds: { top, height },
+      coords: { width, visibleLogicalRange: () => ({ from: 0, to: 2 }), priceToY },
+      scale: {}, theme: { textColor: "#fff" } } as unknown as RendererLayerArgs;
+    const snapshot = paintVisibleProfile(ctx, view, new VisibleProfileCache(), undefined, undefined, () => true);
+    expect(snapshot?.result?.profile.nodes).toHaveLength(3);
+    expect(lines).toHaveLength(3);
+    for (const price of [2.5, 4.5, 7.5]) {
+      expect(lines.some(y => Math.abs(y - priceToY(price)) <= .5)).toBe(true);
+    }
+    expect(labels).toHaveLength(width * widthPct / 100 < 24 ? 0 : height === 400 ? 3 : 2);
+    expect(labels.every(y => y >= top + 8 && y <= top + height - 8)).toBe(true);
+  }
+});

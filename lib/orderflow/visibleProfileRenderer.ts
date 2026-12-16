@@ -1,4 +1,4 @@
-import { profileBand } from "./profileGeometry";
+import { placeProfileLabels, profileBand, profileNodeCenter } from "./profileGeometry";
 import type { RendererLayerArgs } from "@luxalgo/vela";
 import { formatVolume } from "@/lib/symbols";
 import { VisibleProfileCache, visibleProfileSettings } from "./visibleProfile";
@@ -61,23 +61,22 @@ export function paintVisibleProfile(ctx: CanvasRenderingContext2D, args: Rendere
         ctx.setLineDash([4, 3]);
         const nodeLabels: Array<{ y: number; color: string; kind: string }> = [];
         for (const node of profile.nodes.slice(0, 6)) {
-          const y = project(node.price);
+          const y = project(profileNodeCenter(profile, node.price));
           if (!Number.isFinite(y) || y < bounds.top + 8 || y > bounds.top + bounds.height - 8) continue;
           const color = node.kind === "HVN" ? "#38bdf8" : "#f59e0b";
           ctx.globalAlpha = node.kind === "HVN" ? .55 : .65;
           ctx.strokeStyle = color;
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.moveTo(coords.width - width, Math.round(y) + .5);
-          ctx.lineTo(coords.width, Math.round(y) + .5);
+          ctx.moveTo(coords.width - width, Math.floor(y) + .5);
+          ctx.lineTo(coords.width, Math.floor(y) + .5);
           ctx.stroke();
           nodeLabels.push({ y: y - 6, color, kind: node.kind });
         }
-        nodeLabels.sort((a, b) => a.y - b.y);
-        for (let i = 0; i < nodeLabels.length; i++) nodeLabels[i].y = Math.max(bounds.top + 8, nodeLabels[i].y, i ? nodeLabels[i - 1].y + 13 : 0);
-        for (let i = nodeLabels.length - 1; i >= 0; i--) nodeLabels[i].y = Math.min(nodeLabels[i].y, i < nodeLabels.length - 1 ? nodeLabels[i + 1].y - 13 : bounds.top + bounds.height - 8);
+        placeProfileLabels(nodeLabels, bounds, 13);
         ctx.globalAlpha = .9;
         for (const nl of nodeLabels) {
+          if (ctx.measureText(nl.kind).width + 6 > width) continue;
           ctx.fillStyle = nl.color;
           ctx.fillText(nl.kind, coords.width - 3, nl.y);
         }
