@@ -46,15 +46,15 @@ export function useSync() {
         const state = store.getState();
         const fingerprint = workspaceFingerprint();
         const changed = state.syncedFingerprint !== fingerprint;
-        if (background) {
+        if (background || document.hidden) {
           // Never reload a hidden workspace. Only write against a verified revision.
-          if (state.auto && changed && state.status === "idle" && remote.revision === state.revision)
+          if (account && state.auto && changed && state.status === "idle" && remote.revision === state.revision)
             await pushWorkspace(true);
           return;
         }
         const untouched = !changed || (state.revision === 0 && !state.syncedFingerprint && initialFingerprint === fingerprint);
         if (account && remote.revision > state.revision && untouched && state.auto) {
-          await pullWorkspace(fingerprint);
+          await pullWorkspace(fingerprint, () => !disposed && !document.hidden && store.getState().auto);
           return;
         }
         if (remote.revision > state.revision && !changed && announced !== remote.revision) {
@@ -67,6 +67,9 @@ export function useSync() {
       }
     };
     const first = setTimeout(() => void tick(), account ? 150 : 3000);
+    const stopResume = account ? store.subscribe((next, previous) => {
+      if (next.auto && !previous.auto) void tick(document.hidden);
+    }) : undefined;
     const remoteTimer = setInterval(() => void tick(), CHECK_MS);
     const saveChanges = (background: boolean) => {
       const s = store.getState();
@@ -101,6 +104,7 @@ export function useSync() {
     window.addEventListener("online", onOnline);
     return () => {
       disposed = true;
+      stopResume?.();
       stopWaiting?.();
       clearTimeout(first);
       clearInterval(remoteTimer);

@@ -4,7 +4,8 @@ import { Cloud, Copy, RefreshCw } from "lucide-react";
 import { useChartStore } from "@/stores/useChartStore";
 import { defaultDevice, newSyncKey, useAccountSyncStore, useSyncStore } from "@/stores/useSyncStore";
 import { checkRemote, deleteRemoteCopy, pullWorkspace, pushWorkspace } from "@/lib/sync";
-import { hasLegacyWorkspace, importLegacyWorkspace, workspaceFingerprint } from "@/lib/workspaceBackup";
+import { downloadFile } from "@/lib/files";
+import { createWorkspaceBackup, hasLegacyWorkspace, importLegacyWorkspace, workspaceFingerprint } from "@/lib/workspaceBackup";
 import { workspaceProfile } from "@/lib/accountScope";
 import { Modal } from "./ui";
 
@@ -57,10 +58,16 @@ function SyncDialogBody() {
           <div className={`sync-status ${s.status}`} role="status">{s.status === "conflict" ? "Es gibt Änderungen auf diesem Gerät und im Konto." : s.status === "syncing" ? "Workspace wird synchronisiert…" :
             s.status === "offline" ? "Keine Verbindung zum Konto." :
             s.status === "error" ? "Synchronisierung fehlgeschlagen." :
-            behind ? "Im Konto liegt eine neuere Kopie." : dirty ? "Lokale Änderungen warten auf die Synchronisierung." : "Workspace im Konto gespeichert."}</div>
+            behind ? "Im Konto liegt eine neuere Kopie." :
+            dirty && !s.auto ? "Automatik pausiert. Lokale Änderungen sind noch nicht im Konto gespeichert." :
+            dirty ? "Lokale Änderungen warten auf die Synchronisierung." : "Workspace im Konto gespeichert."}</div>
           <label className="check-row"><input type="checkbox" checked={s.auto} onChange={event => s.set({ auto: event.target.checked })} /> Automatisch synchronisieren</label>
           {s.lastSyncedAt > 0 && <p className="form-help">Zuletzt synchronisiert {new Date(s.lastSyncedAt).toLocaleString("de-DE")}</p>}
+          {s.status === "conflict" && <p className="form-help">Die Kontokopie ersetzt deine lokalen Änderungen. Du kannst sie vorher als Datei sichern.</p>}
           <div className="sync-actions">
+            {s.status === "conflict" && <button type="button" className="button small" onClick={() =>
+              downloadFile("affentrader-workspace-lokal.json", JSON.stringify(createWorkspaceBackup(), null, 2))
+            }>Lokale Kopie sichern</button>}
             <button type="button" className="button small" disabled={s.status === "syncing"} onClick={() => void run(() => checkRemote().then(Boolean), "")}>Prüfen</button>
             <button type="button" className="button small" disabled={s.status === "syncing" || Boolean(behind)} onClick={() => void run(pushWorkspace, "")}>Jetzt speichern</button>
             <button type="button" className="button small" disabled={s.status === "syncing" || !s.remote?.revision} onClick={() => {

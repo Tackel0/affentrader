@@ -409,3 +409,124 @@ it("recovers a lost acknowledgement and a local revert when reconnecting in the 
   expect(parseWorkspace(body.data).premium?.state.theme).toBe("light");
   expect(useAccountSyncStore.getState().revision).toBe(4);
 });
+
+it("cancels an automatic restore paused during download and checks again when resumed", async () => {
+  const backup = await import("@/lib/workspaceBackup");
+  const restore = vi.spyOn(backup, "restoreWorkspace").mockResolvedValue();
+  const remote = createWorkspaceBackup();
+  remote.chart.state.symbol = "YF:AAPL";
+  const metadata = { revision: 3, device: "tablet", updatedAt: 300 };
+  const response = () => Response.json({ ...metadata, data: JSON.stringify(remote) });
+  server.mockResolvedValueOnce(Response.json(metadata)).mockImplementationOnce(async () => {
+    useAccountSyncStore.setState({ auto: false });
+    return response();
+  }).mockResolvedValueOnce(Response.json(metadata)).mockResolvedValueOnce(response());
+  renderHook(useSync);
+  await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+  expect(restore).not.toHaveBeenCalled();
+  expect(useAccountSyncStore.getState()).toMatchObject({ auto: false, revision: 2, status: "idle", adopt: false });
+  await act(async () => {
+    useAccountSyncStore.setState({ auto: true });
+    await vi.advanceTimersByTimeAsync(1);
+  });
+  expect(restore).toHaveBeenCalledOnce();
+  expect(restore.mock.calls[0][0].chart.state.symbol).toBe("YF:AAPL");
+});
+
+it("checks the account immediately when automatic sync is re-enabled after a local edit", async () => {
+  useAccountSyncStore.setState({ auto: false });
+  useWorkspaceStore.getState().setTheme("dark");
+  server.mockResolvedValueOnce(Response.json({ revision: 2, updatedAt: 200 }));
+  renderHook(useSync);
+  await act(async () => {
+    useAccountSyncStore.setState({ auto: true });
+    await vi.advanceTimersByTimeAsync(1);
+  });
+  expect(server.mock.calls.map(([url, init]) => init?.method ?? url)).toEqual(["/api/sync?peek=1", "PUT"]);
+  expect(useAccountSyncStore.getState().syncedFingerprint).toBe(workspaceFingerprint());
+});
+
+it("still allows an explicit download when automatic sync is disabled", async () => {
+  const backup = await import("@/lib/workspaceBackup");
+  const restore = vi.spyOn(backup, "restoreWorkspace").mockResolvedValue();
+  const { pullWorkspace } = await import("@/lib/sync");
+  useAccountSyncStore.setState({ auto: false });
+  server.mockResolvedValueOnce(Response.json({ revision: 3, updatedAt: 300, data: JSON.stringify(createWorkspaceBackup()) }));
+  expect(await pullWorkspace()).toBe(true);
+  expect(restore).toHaveBeenCalledOnce();
+});
+
+it("cancels an automatic restore paused while waiting for the workspace lock", async () => {
+  const backup = await import("@/lib/workspaceBackup");
+  const restore = vi.spyOn(backup, "restoreWorkspace").mockImplementation(async (_, canRestore) => {
+    useAccountSyncStore.setState({ auto: false });
+    if (!canRestore?.()) throw new Error("cancelled");
+  });
+  const metadata = { revision: 3, device: "tablet", updatedAt: 300 };
+  server.mockResolvedValueOnce(Response.json(metadata)).mockResolvedValueOnce(
+    Response.json({ ...metadata, data: JSON.stringify(createWorkspaceBackup()) }),
+  );
+  renderHook(useSync);
+  await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+  expect(restore).toHaveBeenCalledOnce();
+  expect(useAccountSyncStore.getState()).toMatchObject({ status: "idle", revision: 2, auto: false, adopt: false, error: "" });
+});
+
+it("lets users export the local side of a conflict without changing either revision", async () => {
+  const download = vi.spyOn(await import("@/lib/files"), "downloadFile").mockImplementation(() => {});
+  useChartStore.setState({ syncOpen: true });
+  useWorkspaceStore.getState().setTheme("dark");
+  useAccountSyncStore.setState({ status: "conflict", remote: { revision: 3, device: "phone", updatedAt: 300 } });
+  const dialog = render(createElement(SyncDialog));
+  act(() => dialog.getByRole("button", { name: "Lokale Kopie sichern" }).click());
+  expect(download).toHaveBeenCalledOnce();
+  expect(parseWorkspace(download.mock.calls[0][1]).premium?.state.theme).toBe("dark");
+  expect(useAccountSyncStore.getState()).toMatchObject({ status: "conflict", revision: 2, remote: { revision: 3 } });
+  expect(server).not.toHaveBeenCalled();
+});
+
+it("identifies unsaved changes when automatic sync is paused", () => {
+  useChartStore.setState({ syncOpen: true });
+  useWorkspaceStore.getState().setTheme("dark");
+  useAccountSyncStore.setState({ auto: false });
+  const dialog = render(createElement(SyncDialog));
+  expect(dialog.getByRole("status").textContent).toContain("pausiert");
+  expect(dialog.queryByRole("button", { name: "Lokale Kopie sichern" })).toBeNull();
+});
+
+it.each(["peek", "download"])("defers a foreground restore hidden during the %s until the tab returns", async phase => {
+  const backup = await import("@/lib/workspaceBackup");
+  const restore = vi.spyOn(backup, "restoreWorkspace").mockResolvedValue();
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  const metadata = { revision: 3, updatedAt: 300, device: "phone" };
+  const data = JSON.stringify(createWorkspaceBackup());
+  let first = true;
+  server.mockImplementation(async url => {
+    const peek = String(url).includes("peek");
+    if (first && (phase === "peek") === peek) {
+      first = false;
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+    return Response.json(peek ? metadata : { ...metadata, data });
+  });
+  renderHook(useSync);
+  await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+  expect(restore).not.toHaveBeenCalled();
+  expect(useAccountSyncStore.getState()).toMatchObject({ revision: 2, status: "idle", adopt: false });
+  expect(server).toHaveBeenCalledTimes(phase === "peek" ? 1 : 2);
+  hidden.mockReturnValue(false);
+  await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+  expect(restore).toHaveBeenCalledOnce();
+});
+
+it.each([undefined, -1, 1, 2, 2.5])("rejects account downloads behind a verified revision (%s)", async revision => {
+  const backup = await import("@/lib/workspaceBackup");
+  const restore = vi.spyOn(backup, "restoreWorkspace").mockResolvedValue();
+  const { pullWorkspace } = await import("@/lib/sync");
+  useAccountSyncStore.setState({ remote: { revision: 3, updatedAt: 300, device: "phone" } });
+  server.mockResolvedValueOnce(Response.json({ revision, updatedAt: 300, data: JSON.stringify(createWorkspaceBackup()) }));
+  expect(await pullWorkspace()).toBe(false);
+  expect(restore).not.toHaveBeenCalled();
+  expect(useAccountSyncStore.getState()).toMatchObject({ revision: 2, status: "error", adopt: false });
+});

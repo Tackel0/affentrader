@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Kontosync · Pause, Tabwechsel und lokale Sicherung
+
+- Profiländerungen `3aef4f6` in allen vier GitHub-Jobs erfolgreich, Azure meldete `affenterminal--r20261216230538-3aef4f68`.
+- Im isolierten Konto wechselte MSFT (Revision 1) trotz pausierter Automatik oder verborgenem Tab zu AAPL (Revision 2). Automatische Downloads prüfen vor der Übernahme auch innerhalb der Workspace-Sperre Sichtbarkeit und Automatik. Beim Fortsetzen wird sofort geprüft. Manuelles Laden bleibt in der Pause möglich. Kontodownloads mit fehlender, ungültiger oder gegenüber der geprüften Version veralteter Revision werden abgelehnt.
+- Bei beidseitigen Änderungen exportiert „Lokale Kopie sichern“ auf Wunsch die lokale Seite als reguläre Workspace-Datei. Die Aktion schreibt keine Kontodaten. Der Dialog benennt ausstehende lokale Änderungen bei pausierter Automatik.
+- Produktionsbuild, 668 Tests in 61 Dateien und 98 Browser-Szenarien bestanden. Biome meldet eine bestehende Warnung zu Hook-Abhängigkeiten. Isolierte Gerätewechsel, erneute Anmeldung, Hintergrundwechsel, Wiederverbindung und konkurrierende Speicherungen (identisch sowie unterschiedlich) in Chromium geprüft. Bei 360×800 bis 1440×900 einschließlich 844×390 enthielt die Sicherung das lokale dunkle Design, die Kontokopie blieb hell. Kein physischer Gerätetest.
+
 ## Volumenprofil · sichtbare Balken und TPO-Preisbereiche
 
 - Alle vier Jobs für `30cc617` erfolgreich, Azure meldete `affenterminal--r20261216225851-30cc6173`.
