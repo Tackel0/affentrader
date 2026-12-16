@@ -226,7 +226,8 @@ export function parseWorkspace(content: string): WorkspaceBackup {
   }
   if (!listIds.has(String(watch.activeId)))
     throw new Error("Active watchlist was not found.");
-  if (watch.columns !== undefined && (!Array.isArray(watch.columns) || !watch.columns.length ||
+  // Symbol is always visible. The picker can hide every optional quote column.
+  if (watch.columns !== undefined && (!Array.isArray(watch.columns) ||
     new Set(watch.columns).size !== watch.columns.length || watch.columns.some(column => typeof column !== "string" || !Object.hasOwn(COLUMN_LABELS, column)))) {
     throw new Error("Invalid watchlist columns.");
   }

@@ -23,6 +23,14 @@ const workspace = () => ({
   alerts: { state: { alerts: [], logs: [] } },
 });
 describe("workspace import validation", () => {
+  it("rejects malformed, unknown and duplicate optional watchlist columns", () => {
+    for (const columns of [null, "last", [1], ["last", "last"], ["unknown"], ["__proto__"]]) {
+      const data = workspace();
+      Object.assign(data.watchlists.state, { columns });
+      expect(() => parseWorkspace(JSON.stringify(data))).toThrow("Invalid watchlist columns.");
+    }
+  });
+
   it("round trips strategy source and rejects injected strategy state", () => {
     const data = {
       ...workspace(),

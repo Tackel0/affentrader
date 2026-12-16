@@ -2607,7 +2607,7 @@ async function run() {
       if (!/^[a-f0-9]{32}$/.test(profile ?? "")) throw new Error("Account registration did not set a workspace scope");
       const data = JSON.stringify({
         version: 1, chart: { state: { symbol: "YF:MSFT", timeframe: "1D", chartType: "candles", feedMode: "auto", indicators: [] } },
-        watchlists: { state: { lists: [{ id: "account-list", name: "Synced account list", symbols: ["YF:MSFT"] }], activeId: "account-list" } },
+        watchlists: { state: { lists: [{ id: "account-list", name: "Synced account list", symbols: ["YF:MSFT"] }], activeId: "account-list", columns: [] } },
         alerts: { state: { alerts: [], logs: [] } },
       });
       const seeded = await fetch(`${baseUrl}/api/sync`, { method: "PUT", headers: {
@@ -2655,6 +2655,8 @@ async function run() {
       } });
       if (!saved.ok) throw new Error("The separate registration session could not read the saved workspace");
       const received = JSON.parse((await saved.json()).data);
+      if (received.watchlists.state.columns?.length !== 0)
+        throw new Error("The account lost the symbol-only watchlist layout");
       if (received.premium?.state.theme !== "dark" || received.chart.state.symbol !== "YF:MSFT" || received.chart.state.timeframe !== "1D")
         throw new Error("Logout did not preserve the restored chart and changed theme");
       await setViewport(VIEWPORTS[0]);
@@ -2665,8 +2667,9 @@ async function run() {
         "a fresh mobile login downloads the newer revision");
       await waitForPagePredicate(cdp, `location.pathname === "/" && document.documentElement.dataset.theme === "dark"
         && JSON.parse(localStorage.getItem(${JSON.stringify(prefix + "affentrader-chart-v1")}))?.state?.symbol === "YF:MSFT"
+        && JSON.parse(localStorage.getItem(${JSON.stringify(prefix + "affentrader-watchlists-v1")}))?.state?.columns?.length === 0
         && localStorage.getItem(${JSON.stringify(prefix + "affentrader-watchlists-v1")})?.includes("Synced account list")`,
-        "a fresh mobile login restores both theme and personal watchlist");
+        "a fresh mobile login restores theme and symbol-only watchlist");
       await waitForPagePredicate(cdp, '!!document.querySelector(".chart-section") && !document.body.innerText.includes("Chart Grid encountered an error")',
         "the restored equity chart renders with incomplete market metadata");
       if (consoleErrors.some(error => error.includes("[personal workspace synchronization]")))

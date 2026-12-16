@@ -275,3 +275,19 @@ it("hands the mobile detail view over to a single price alert for the displayed 
   expect(screen.queryByRole("dialog", { name: "Symbol-Details" })).toBeNull();
   expect(screen.getByRole("button", { name: "Symbol-Details" })).toBeTruthy();
 });
+
+it("round-trips a symbol-only watchlist after hiding all optional columns", async () => {
+  const { createWorkspaceBackup } = await import("@/lib/workspaceBackup");
+  const { parseWorkspace } = await import("@/lib/workspace");
+  const { container } = render(<Watchlist />);
+  fireEvent.click(screen.getByRole("button", { name: "Choose columns" }));
+  const checked = container.querySelectorAll<HTMLInputElement>(".watchlist-more-menu input:checked");
+  expect(checked.length).toBeGreaterThan(0);
+  for (const checkbox of checked) fireEvent.click(checkbox);
+  expect(container.querySelectorAll(".watchlist-columns > button")).toHaveLength(1);
+  expect(useWatchlistStore.getState().columns).toEqual([]);
+  const saved = parseWorkspace(JSON.stringify(createWorkspaceBackup()));
+  expect(saved.watchlists.state.columns).toEqual([]);
+  fireEvent.click(checked[0]);
+  expect(container.querySelectorAll(".watchlist-columns > button")).toHaveLength(2);
+});

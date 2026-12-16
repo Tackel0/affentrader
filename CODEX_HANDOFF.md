@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Watchlist · Symbolansicht beim Gerätewechsel
+
+- Für `32ab32d` waren alle vier GitHub-Jobs erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261216145610-32ab32da`.
+- Über „Choose columns“ lassen sich alle optionalen Spalten ausblenden. Symbol bleibt sichtbar. Der Import lehnte den gesamten Workspace mit „Invalid watchlist columns“ ab, wenn `columns` ein leeres Array war. Der neue UI-Test reproduzierte den Fehler. `lib/workspace.ts` akzeptiert diese Ansicht auch für bestehende Sicherungen. Unbekannte, doppelte und ungültige Spalten bleiben ausgeschlossen.
+- Der Browser-Test prüft die Symbolansicht in einer zweiten Sitzung und nach neuer mobiler Anmeldung. In einem separaten Chromium-Lauf blieb die MSFT-Zeile bei 360 × 800, 390 × 844, 768 × 1024 und 1440 × 900 px ohne horizontalen Überlauf sichtbar. Tests mit isolierten Konten für Hintergrundwechsel und gleichzeitiges Speichern identischer und unterschiedlicher Daten bestanden ebenfalls.
+- Produktionsbuild, Biome für die geänderten TypeScript-Dateien, 351 Tests in 27 Dateien und 98 Chromium-Szenarien bestanden.
+
 ## Konto · Erneutes Speichern vor der automatischen Verbindungsprüfung
 
 - Alle vier GitHub-Jobs für `99e65dc` waren erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261216135816-99e65dca`.
