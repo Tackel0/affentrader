@@ -4,16 +4,27 @@ import { useChartStore } from "@/stores/useChartStore";
 export function typeToSearch(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return false;
   const store = useChartStore.getState();
-  const buffering = store.searchOpen && store.searchTarget === "chart" && Boolean(store.searchSeed);
-  if (!/^[a-z]$/i.test(event.key) && !(buffering && /^[0-9.:-]$/.test(event.key))) return false;
-  if (store.drawing !== "cursor" || (store.searchOpen && !buffering) || store.commandPaletteOpen) return false;
+  // An empty seed is still active after the slash shortcut or deleting the last letter.
+  const pending = store.searchOpen && store.searchTarget === "chart" ? store.searchSeed : undefined;
+  const buffering = pending !== undefined;
+  const shortcut = !store.searchOpen && event.key === "/";
+  if (store.commandPaletteOpen || (store.searchOpen && !buffering)) return false;
+  if (buffering) {
+    if (event.key.length !== 1 && event.key !== "Backspace" && event.key !== "Escape") return false;
+  } else if (!shortcut && (store.drawing !== "cursor" || !/^[a-z]$/i.test(event.key))) return false;
+
   const target = event.target;
-  if (!(target instanceof Element) || (target !== document.body && !target.closest(".chart-grid"))) return false;
-  if (target.closest('input,textarea,select,button,a,[contenteditable],[role="textbox"]')) return false;
+  if (!(target instanceof Element) || target.closest('input,textarea,select,[contenteditable],[role="textbox"]')) return false;
+  if (!shortcut && !buffering && (target.closest("button,a") || (target !== document.body && !target.closest(".chart-grid")))) return false;
   if (document.querySelector('[role="dialog"],[role="menu"],.tv-popover,.modal-backdrop')) return false;
+
   event.preventDefault();
-  useChartStore.getState().set({
-    searchOpen: true, searchTarget: "chart", searchSeed: (buffering ? store.searchSeed : "") + event.key,
-  });
+  if (event.key === "Escape") {
+    store.set({ searchOpen: false, searchSeed: undefined });
+    return true;
+  }
+  const previous = pending ?? "";
+  const searchSeed = shortcut ? "" : event.key === "Backspace" ? previous.slice(0, -1) : previous + event.key;
+  store.set({ searchOpen: true, searchTarget: "chart", searchSeed });
   return true;
 }

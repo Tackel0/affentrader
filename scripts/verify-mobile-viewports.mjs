@@ -1714,6 +1714,19 @@ async function run() {
           `${vp.name} / symbol card plots the most recent 24h of prices`,
         );
         await cdp.send("Runtime.evaluate", { expression: "document.activeElement?.blur()" });
+        // Send a whole burst before the lazy dialog can mount, including a correction.
+        await cdp.send("Runtime.evaluate", { expression: `(() => {
+          for (const key of ["/", ..."BTC/USDX", "Backspace", "T"]) {
+            document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+          }
+        })()` });
+        await waitForPagePredicate(cdp, `document.activeElement?.matches(".search-modal input")
+          && document.activeElement.value === "BTC/USDT"
+          && document.querySelector(".search-modal .highlighted")?.textContent.includes("BTCUSDT")`,
+          "slash shortcut preserves a corrected trading pair during initial load");
+        await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape" });
+        await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape" });
+        await waitForPagePredicate(cdp, '!document.querySelector(".search-modal")', "Escape closes the corrected search");
         for (const key of "googl") {
           await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key, text: key });
           await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key });

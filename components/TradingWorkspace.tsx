@@ -260,10 +260,6 @@ function Workspace({ deployment, initialSidebar }: WorkspaceProps) {
       )
         return;
       if (typeToSearch(e)) return;
-      if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        store.set({ searchOpen: true, searchTarget: "chart" });
-      }
       if (e.key === "Escape") store.set({ drawing: "cursor" });
       const keyLower = e.key.toLowerCase();
       if (e.altKey && !e.ctrlKey && !e.metaKey) {

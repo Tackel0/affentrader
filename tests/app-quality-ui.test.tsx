@@ -169,6 +169,13 @@ describe("App quality & UI regression tests", () => {
     expect(seenSignal!.aborted).toBe(true);
   });
 
+  it("keeps slash from opening chart search inside an unrelated dialog", () => {
+    useChartStore.setState({ searchOpen: false, drawing: "cursor" });
+    const { getByText } = render(<><TradingWorkspace /><div role="dialog"><button type="button">Keep editing</button></div></>);
+    fireEvent.keyDown(getByText("Keep editing"), { key: "/" });
+    expect(useChartStore.getState().searchOpen).toBe(false);
+  });
+
   it("ignores modified Ctrl+/ and Meta+/ combinations in TradingWorkspace keyboard listener", async () => {
     useChartStore.setState({ searchOpen: false, symbol: "HL:BTC", timeframe: "1m" });
     const { container } = render(<TradingWorkspace />);

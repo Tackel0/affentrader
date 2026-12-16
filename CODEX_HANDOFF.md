@@ -1,5 +1,11 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Chart · Tastatureingabe beim Öffnen der Direktsuche
+
+- Alle vier GitHub-Jobs für `499dc74` waren erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261216015323-499dc747`.
+- Sechs Regressionstests reproduzierten verlorene Eingaben und Korrekturen sowie unbeabsichtigtes Öffnen in einem anderen Dialog. `lib/chart/typeToSearch.ts` verarbeitet jetzt auch das Kürzel `/`. Ein leerer Suchtext bleibt während des Ladens aktiv, damit direkt nach dem Kürzel oder dem Löschen des letzten Buchstabens auch Ziffern ankommen. Weitere Schrägstriche, Leerzeichen und Gleichheitszeichen bleiben erhalten. Rücktaste korrigiert, Escape verwirft die Eingabe. Die getrennte Behandlung von `/` in `components/TradingWorkspace.tsx` entfällt.
+- Produktionsbuild, 98 Chromium-Szenarien (360 × 800 bis 1440 × 900) und 258 Tests in 21 Dateien bestanden. Biome meldete zwei bestehende Hinweise zu den Effektabhängigkeiten `sidebarOpen` und `createAlert` in TradingWorkspace. Der Chromium-Test sendet eine schnelle Tastensequenz mit Korrektur von `BTC/USDX` zu `BTC/USDT`, schließt die Suche und prüft anschließend die Eingabe von `GOOGL`.
+
 ## Watchlist · Namen und Kopien auf kleinen Bildschirmen
 
 - Alle vier GitHub-Jobs für `76f7fd0` waren erfolgreich. Azure meldete die Revision `affenterminal--r20261216004937-76f7fd0e` als gesund.

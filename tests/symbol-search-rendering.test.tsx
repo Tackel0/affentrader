@@ -293,3 +293,29 @@ it("accepts Bybit watchlist identifiers without switching between spot and perpe
   fireEvent.keyDown(input, { key: "Enter" });
   expect(useChartStore.getState().symbol).toBe("BYBIT:SPOT:BTCUSDT");
 });
+
+it.each([
+  [["/", ..."1000PEPE/USDT"], "1000PEPE/USDT"],
+  [[..."BINANCE:GOOX", "Backspace", ..."GL/USDT"], "BINANCE:GOOGL/USDT"],
+  [["X", "Backspace", ..."3M Company"], "3M Company"],
+  [[..."YF:EURUSD=X"], "YF:EURUSD=X"],
+] as const)("keeps edits and separators while the chart search loads: %j", (keys, expected) => {
+  useChartStore.setState({ searchOpen: false, drawing: "cursor" });
+  window.addEventListener("keydown", typeToSearch);
+  try {
+    for (const key of keys) fireEvent.keyDown(document.body, { key });
+    expect(useChartStore.getState()).toMatchObject({ searchOpen: true, searchTarget: "chart", searchSeed: expected });
+  } finally { window.removeEventListener("keydown", typeToSearch); }
+});
+
+it("cancels a pending keyboard search without leaking the seed into the next search", () => {
+  useChartStore.setState({ searchOpen: false, drawing: "cursor" });
+  window.addEventListener("keydown", typeToSearch);
+  try {
+    fireEvent.keyDown(document.body, { key: "G" });
+    expect(fireEvent.keyDown(document.body, { key: "Escape" })).toBe(false);
+    expect(useChartStore.getState()).toMatchObject({ searchOpen: false, searchSeed: undefined });
+    fireEvent.keyDown(document.body, { key: "B" });
+    expect(useChartStore.getState().searchSeed).toBe("B");
+  } finally { window.removeEventListener("keydown", typeToSearch); }
+});
