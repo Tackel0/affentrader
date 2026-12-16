@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Volumenprofil · sichtbare Balken und TPO-Preisbereiche
+
+- Alle vier Jobs für `30cc617` erfolgreich, Azure meldete `affenterminal--r20261216225851-30cc6173`.
+- Lag das stärkste Preisniveau außerhalb der vertikal gezoomten Ansicht, erreichte der längste sichtbare Balken im Test nur 0,06 statt 300 px. Session- und rollende Profile skalieren Gesamtvolumen, Kauf/Verkauf und Delta jetzt anhand der sichtbaren Niveaus. POC und Value Area bleiben aus dem gesamten Profil berechnet.
+- Gemeinsame Projektion der Preisbereiche mit VRVP und TPO. Die TPO-Leiter beschneidet die Randbereiche und vermeidet überlappende Pixel bei gebrochenen Bandhöhen.
+- Produktionsbuild, Biome für sechs Dateien, 655 Tests in 61 Dateien und alle 98 Browser-Szenarien bestanden. 1.080 Canvas-Messungen in Chromium bei 360, 390, 768 und 1440 px, Pixeldichte 1–3, normaler und invertierter Achse, maximale Abweichung unter einem CSS-Pixel. Isoliertes Testkonto nach Anmeldung mit 35 % Breite, 80 Zeilen und 0 % Value Area geprüft. Vorgefundene Worker-Änderung weiterhin ausgenommen.
+
 ## Konto und Watchlist · Wiederverbindung, Listenauswahl und Touch-Menüs
 
 - Vorab alle vier GitHub-Jobs für `05981ff` erfolgreich. Azure bestätigte `affenterminal--r20261216214726-05981ff9`.

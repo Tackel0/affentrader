@@ -98,3 +98,23 @@ describe("TPO candle-volume ladder", () => {
     } finally { clearTpoSurface("ladder-test", token); }
   });
 });
+
+it.each(["Left", "Right"] as const)("fits the %s volume ladder to visible price bands without overlapping small rows", ladderPosition => {
+  const bars = [bar(0, 4), { ...bar(m, 99998), low: 100, high: 100, open: 100, close: 100 }];
+  const ladder = new TpoVolumeLadderCache().read(bars, sessions, style).get(0)!;
+  expect(ladder.profile?.profile.maxTotal).toBe(100000);
+  const prefs = { ...style, ladderPosition, ladderWidthPercent: 40, ladderPocVisible: false, ladderVaVisible: false };
+  for (const inverted of [true, false]) for (const zoom of [0.25, 100]) {
+    const boxes: number[][] = [];
+    const ctx = { save() {}, restore() {}, fillRect: (...box: number[]) => boxes.push(box), fillText() {} } as unknown as CanvasRenderingContext2D;
+    const args = { bounds: { top: 10, height: 100 }, scale: {}, theme: { textColor: "#fff" },
+      coords: { width: 320, priceToY: (price: number) => inverted ? 10 + (price - 101) * zoom : 110 - (price - 101) * zoom } } as unknown as RendererLayerArgs;
+    paintTpoVolumeLadder(ctx, args, ladder, prefs, 100, 200);
+    expect(boxes).toHaveLength(1);
+    const visible = boxes[0];
+    expect(visible[2]).toBeCloseTo(40);
+    expect(visible[0]).toBe(ladderPosition === "Left" ? 56 : 204);
+    expect(visible[3]).toBeLessThanOrEqual(zoom);
+    expect(boxes.every(([, y,, height]) => y >= 10 && y + height <= 110)).toBe(true);
+  }
+});

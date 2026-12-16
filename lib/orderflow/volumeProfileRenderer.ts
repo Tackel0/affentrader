@@ -48,18 +48,26 @@ export function paintVolumeProfiles(ctx: CanvasRenderingContext2D, args: Rendere
     const direction = style.placement === "Session start" ? 1 : -1;
     const anchor = direction === 1 ? visibleLeft : visibleRight;
     const width = Math.min(payload.maximumWidth ?? Infinity, visibleSpan * style.widthPercent / 100);
-    const maximum = Math.max(...session.rows.map(row => style.volumeMode === "Delta" ? Math.abs(row.buy - row.sell) : row.total));
+    // Only visible price bands determine the histogram width. POC and value area
+    // still use the full session, including prices beyond the pane.
+    let maximum = 0;
+    const bands = width > 0 && style.showHistogram ? session.rows.map((row, index) => {
+      if (!row.total) return;
+      const a = coords.priceToY(row.price, scale, bounds);
+      const b = coords.priceToY(session.rowGrid?.[index]?.upper ?? row.price + session.step, scale, bounds);
+      const band = profileBand(a, b, bounds);
+      if (band) maximum = Math.max(maximum, style.volumeMode === "Delta" ? Math.abs(row.buy - row.sell) : row.total);
+      return band;
+    }) : [];
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("svp-frame-audit")) {
       const report = { placement: style.placement, histogram: style.showHistogram, left, right, observedRight, anchor, width, maximum,
         rows: session.rows.length, first: session.rows.find(row => row.total > 0), lastTrade: session.lastTrade, sourceLast: model.lastTrade };
       const signature = JSON.stringify([style.placement, style.showHistogram, Math.round(left), Math.round(right), Math.round(anchor), Math.round(width)]);
       if (audits.get(ctx) !== signature) { audits.set(ctx, signature); console.debug("[svp-frame-audit]", JSON.stringify(report)); }
     }
-    session.rows.forEach((row, index) => {
-      if (!(width > 0) || !row.total || !style.showHistogram || maximum === 0) return;
-      const a = coords.priceToY(row.price, scale, bounds), b = coords.priceToY(session.rowGrid?.[index]?.upper ?? row.price + session.step, scale, bounds);
-      const band = profileBand(a, b, bounds);
-      if (!band) return;
+    bands.forEach((band, index) => {
+      if (!band || maximum === 0) return;
+      const row = session.rows[index];
       const { top, height } = band;
       const inArea = index >= session.valueArea.low && index <= session.valueArea.high;
       const buy = inArea && style.showValueArea ? style.buyColor : style.outsideBuyColor;

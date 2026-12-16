@@ -1,3 +1,4 @@
+import { projectProfileBands } from "./profileGeometry";
 import type { OHLCV, RendererLayerArgs } from "@luxalgo/vela";
 import type { TpoSession } from "./tpoModel";
 import type { TpoPreferences } from "./tpoSettings";
@@ -37,13 +38,13 @@ export function paintTpoVolumeLadder(ctx: CanvasRenderingContext2D, args: Render
   const profile = ladder.profile.profile, { x, width } = tpoLadderPlacement(left, contentRight, style), { coords, bounds, scale } = args;
   if (x + width < 0 || x > coords.width || !(width > 0)) return;
   ctx.save(); try {
+    const { bands, visibleMax, edges } = projectProfileBands(profile, price => coords.priceToY(price, scale, bounds), bounds);
     for (let i = 0; i < profile.rows.length; i++) {
-      const total = profile.rows[i].up + profile.rows[i].down; if (!(total > 0)) continue;
-      const a = coords.priceToY(profile.edges[i], scale, bounds), b = coords.priceToY(profile.edges[i + 1], scale, bounds), top = Math.min(a, b);
-      if (top > bounds.top + bounds.height || Math.max(a, b) < bounds.top) continue;
-      const w = width * total / profile.maxTotal;
+      const band = bands[i], total = profile.rows[i].up + profile.rows[i].down;
+      if (!band || !(total > 0)) continue;
+      const w = width * total / visibleMax;
       ctx.fillStyle = i >= profile.vaFrom && i <= profile.vaTo ? style.ladderColor ?? "#2962ff" : style.ladderOutsideColor ?? "#787b86";
-      ctx.globalAlpha = .65; ctx.fillRect(style.ladderPosition === "Left" ? x + width - w : x, top, w, Math.max(1, Math.abs(a - b) - .5));
+      ctx.globalAlpha = .65; ctx.fillRect(style.ladderPosition === "Left" ? x + width - w : x, band.top, w, band.height);
     }
     ctx.globalAlpha = 1; ctx.font = "9px ui-monospace, monospace"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
     const labels: { text: string; y: number }[] = [];
@@ -58,7 +59,7 @@ export function paintTpoVolumeLadder(ctx: CanvasRenderingContext2D, args: Render
     ctx.fillStyle = args.theme.textColor;
     for (const label of layoutTpoPriceLabels(labels, bounds.top, bounds.height))
       ctx.fillText(label.text, Math.max(2, x), label.textY, Math.min(Math.max(width, 110), coords.width - Math.max(2, x) - 2));
-    const top = Math.min(...profile.edges.map(price => coords.priceToY(price, scale, bounds)));
+    const top = Math.min(...edges);
     if (top >= bounds.top + 12 && top < bounds.top + bounds.height) { ctx.fillStyle = args.theme.textColor; ctx.fillText("VP · OHLCV estimate", x, top - 9, Math.max(width, 110)); }
   } finally { ctx.restore(); }
 }

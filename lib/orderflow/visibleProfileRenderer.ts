@@ -1,4 +1,4 @@
-import { placeProfileLabels, profileBand, profileNodeCenter } from "./profileGeometry";
+import { placeProfileLabels, profileNodeCenter, projectProfileBands } from "./profileGeometry";
 import type { RendererLayerArgs } from "@luxalgo/vela";
 import { formatVolume } from "@/lib/symbols";
 import { VisibleProfileCache, visibleProfileSettings } from "./visibleProfile";
@@ -32,14 +32,7 @@ export function paintVisibleProfile(ctx: CanvasRenderingContext2D, args: Rendere
     else {
       const { profile } = result, width = Math.max(1, coords.width * style.widthPct / 100);
       const project = (price: number) => coords.priceToY(price, scale, bounds);
-      // Vertical zoom changes the drawing scale only. Keep POC and value area for the full time range.
-      const edges = profile.edges.map(project);
-      let visibleMax = 0;
-      const bands = profile.rows.map((row, index) => {
-        const band = profileBand(edges[index], edges[index + 1], bounds);
-        if (band) visibleMax = Math.max(visibleMax, row.up + row.down);
-        return band;
-      });
+      const { bands, visibleMax } = projectProfileBands(profile, project, bounds);
       profile.rows.forEach((row, index) => {
         const band = bands[index], total = row.up + row.down;
         if (!band || !(total > 0)) return;

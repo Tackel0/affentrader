@@ -287,3 +287,23 @@ it.each(["Session start", "Session end"] as const)("keeps the %s anchor and widt
     expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(0.11);
   }
 });
+
+it.each(["Total", "Buy/Sell", "Delta"] as const)("scales %s by visible price bands for session and rolling profiles", volumeMode => {
+  const style = { ...preferences(), volumeMode, widthPercent: 50, showLabels: false, showNodes: false };
+  const model = buildSessionVolumeProfiles([
+    tick("offscreen", 0, 100, 100000),
+    tick("b1", minute, 101, 15), tick("s1", 2 * minute, 101, 5, "sell"),
+    tick("b2", 3 * minute, 102, 2.5), tick("s2", day - 1, 102, 7.5, "sell"),
+  ], style, "BTCUSDT");
+  const original = JSON.stringify(model);
+  for (const kind of [undefined, "rolling"] as const) for (const inverted of [true, false]) {
+    const view = args(inverted);
+    view.coords.priceToY = price => (inverted ? price - 101 : 103 - price) * 150;
+    const { ctx, calls } = canvas();
+    paintVolumeProfiles(ctx, view, { model, style, kind, maximumWidth: 300 }, () => true);
+    const rects = calls.filter(c => c.kind === "rect").map(c => c.values as number[]);
+    const widths = rects.map(r => r[2]);
+    expect(widths).toEqual(volumeMode === "Buy/Sell" ? [225, 75, 37.5, 112.5] : [300, 150]);
+    expect(JSON.stringify(model)).toBe(original);
+  }
+});
