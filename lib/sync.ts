@@ -1,6 +1,7 @@
 "use client";
 import { defaultDevice, useAccountSyncStore, useSyncStore, type RemoteInfo } from "@/stores/useSyncStore";
-import { ACCOUNT_SCOPE_HEADER, readWorkspaceProfile, workspaceProfile } from "@/lib/accountScope";
+import { isPopout } from "@/lib/windowScope";
+import { ACCOUNT_SCOPE_HEADER, hadLocalAccountWorkspace, readWorkspaceProfile, workspaceProfile } from "@/lib/accountScope";
 import {
   createWorkspaceBackup,
   workspaceFingerprint,
@@ -57,6 +58,19 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
     }
     const remote = { revision: body.revision, updatedAt: body.updatedAt, device: body.device };
     const conflicting = remote.revision > current.revision && current.syncedFingerprint !== workspaceFingerprint();
+    // A keepalive PUT may finish after the page closes. Only acknowledge identical bytes.
+    if (conflicting && target.store === useAccountSyncStore && current.auto && (current.revision || hadLocalAccountWorkspace()) &&
+        current.revision + 1 === remote.revision && current.remote?.revision !== remote.revision) {
+      const copy = await call(target);
+      const latest = target.store.getState();
+      if (!active(target) || latest.revision !== state.revision || latest.status === "syncing" || latest.adopt) return null;
+      if (copy.status === 200 && copy.body.revision === remote.revision && copy.body.data &&
+          copy.body.data === JSON.stringify(createWorkspaceBackup())) {
+        latest.set({ remote, revision: remote.revision, syncedFingerprint: workspaceFingerprint(copy.body.data),
+          lastSyncedAt: remote.updatedAt, status: "idle", error: "" });
+        return remote;
+      }
+    }
     target.store.getState().set({
       remote,
       error: "",
@@ -72,7 +86,7 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
 }
 
 /** Upload this workspace. Returns false when another device was ahead. */
-export async function pushWorkspace(): Promise<boolean> {
+export async function pushWorkspace(background = false): Promise<boolean> {
   const target = connection();
   if (!target) return false;
   const state = target.store.getState();
@@ -82,13 +96,12 @@ export async function pushWorkspace(): Promise<boolean> {
     // The baseline must describe the bytes sent, not edits made while awaiting HTTP.
     const data = JSON.stringify(createWorkspaceBackup());
     const fingerprint = workspaceFingerprint(data);
+    const payload = JSON.stringify({ data, baseRevision: state.revision, device: state.device || defaultDevice() });
     const { status, body } = await call(target, {
       method: "PUT",
-      body: JSON.stringify({
-        data,
-        baseRevision: state.revision,
-        device: state.device || defaultDevice(),
-      }),
+      body: payload,
+      // Fetch rejects keepalive bodies over 64 KiB, including JSON escaping.
+      keepalive: background && new TextEncoder().encode(payload).byteLength <= 65536,
     });
     if (!active(target)) return false;
     if (status === 409) {
@@ -111,6 +124,39 @@ export async function pushWorkspace(): Promise<boolean> {
     if (!active(target)) return false;
     fail(target, "The sync server is unreachable.", "offline");
     return false;
+  }
+}
+
+/** Give pending account edits time to reach the server before logout revokes the session. */
+export async function saveBeforeLogout(): Promise<void> {
+  const target = connection();
+  if (target?.store !== useAccountSyncStore || isPopout()) return;
+  const store = target.store;
+  if (!store.getState().auto || store.getState().adopt) return;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let unsubscribe: (() => void) | undefined;
+  let expired = false;
+  const save = async () => {
+    if (store.getState().status === "syncing") {
+      await new Promise<void>(resolve => {
+        unsubscribe = store.subscribe(s => { if (s.status !== "syncing") resolve(); });
+      });
+    } else if (!store.getState().remote) {
+      await checkRemote();
+    }
+    const s = store.getState();
+    if (!expired && active(target) && s.auto && !s.adopt && s.status === "idle" &&
+        s.remote?.revision === s.revision && s.syncedFingerprint !== workspaceFingerprint()) {
+      await pushWorkspace(true);
+    }
+  };
+  try {
+    await Promise.race([save(), new Promise<void>(resolve => {
+      timeout = setTimeout(() => { expired = true; resolve(); }, 3000);
+    })]);
+  } finally {
+    clearTimeout(timeout);
+    unsubscribe?.();
   }
 }
 

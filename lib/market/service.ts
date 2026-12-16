@@ -1812,7 +1812,7 @@ export class MarketService {
           bars = loaded.bars;
           if (epoch === this.generation && loaded.meta?.sessions)
             registerMarketSessions(symbol, loaded.meta.sessions, settings.session === "extended" ? "extended" : "regular");
-          if (loaded.meta)
+          if (loaded.meta?.type)
             registerSymbolInfo({
               symbol,
               name: loaded.meta.name,

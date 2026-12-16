@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Konto · Einstellungen beim Gerätewechsel und Abmelden
+
+- Alle vier Jobs für `918ecee` waren erfolgreich. Azure meldete `affenterminal--r20261216095526-918ecee5` als gesund. Die aktive Automatik priorisiert Kontoeinstellungen. Der Dienst erlaubt maximal einen geplanten Lauf pro Stunde.
+- Reproduziert mit einem isolierten Chromium-Testkonto und getrennten Sitzungen. Nach erfolgreicher Wiederherstellung schrieben späte Aktualisierungen der alten Seite beim Neuladen die bisherigen Werte zurück. Im Trace ersetzte BTCUSDT 15m den gespeicherten MSFT-Tageschart und nach 50 ms überschrieben helle Standardeinstellungen das dunkle Design. `restoreWorkspace` beendet nun nach erfolgreichen Schreibvorgängen die verzögerten Schreibzugriffe des alten Dokuments. Die neue Seite speichert regulär weiter.
+- Automatischer Kontosync prüft lokale Änderungen alle zwei Sekunden, beim Ausblenden und beim Verlassen der Seite. Bei erneuter Verbindung wird der Serverstand geprüft. Vor der Abmeldung im Hauptmenü bleiben maximal drei Sekunden zum Speichern. Ohne Netz oder bei großen Datenmengen ist die Übertragung beim Schließen nicht garantiert. Fetch-Keepalive greift bis 64 KiB einschließlich JSON-Hülle. Nach verlorener Bestätigung wird eine neuere Revision nur bei exakt identischem Inhalt als eigener Upload anerkannt. Konflikte bleiben geschützt.
+- Optionslinien und KI-Analyseebenen sind jetzt im validierten Backup enthalten. Standardwerte bleiben für kompatible Fingerabdrücke ausgelassen. Bei unvollständigen Yahoo-Metadaten wird kein Eintrag ohne Instrumententyp registriert, der beim Wiederherstellen des Aktiencharts das Chartmodul zum Absturz brachte.
+- Produktionsbuild, Biome und 167 Tests in 14 Dateien bestanden. Drei separate Chromium-Durchläufe und der erweiterte Bildschirmtest prüften sofortiges Abmelden nach Designwechsel, Kontrolle über eine zweite Sitzung und Anmeldung mit frischem lokalem Kontospeicher. Alle 98 Szenarien bei 360 × 800 bis 1440 × 900 px im Wiederholungslauf bestanden. Im ersten Lauf blieb der mobile Orderbuchtest hängen. Diagnose „Simulation supplies no real order book.“ bei 0 Zeilen, separat weiter untersuchen. Keine persönlichen Kontodaten verwendet.
+
 ## Volumenprofil · Stabiler Rand beim Verschieben
 
 - Alle vier GitHub-Jobs für `95e9329` bestanden. Azure meldete `affenterminal--r20261216084926-95e9329d` als gesund.

@@ -2610,19 +2610,62 @@ async function run() {
         cookie: cookies.filter(line => line.startsWith("affentrader-account-session=")).join("; "),
       }, body: JSON.stringify({ data, baseRevision: 0, device: "First device" }) });
       if (!seeded.ok) throw new Error(`Seeding the account workspace returned HTTP ${seeded.status}`);
-      await cdp.send("Page.navigate", { url: `${baseUrl}/login?mode=account` });
-      await waitForPagePredicate(cdp, '!!document.querySelector(\'form[action="/api/account/login"] input[name="email"]\')', "personal account login form");
-      await cdp.send("Runtime.evaluate", { expression: `(() => {
-        const form = document.querySelector('form[action="/api/account/login"]');
-        form.elements.email.value = ${JSON.stringify(accountEmail)};
-        form.elements.password.value = ${JSON.stringify(accountPassword)};
-        form.requestSubmit();
-      })()` });
+      const prefix = `affentrader-profile-${profile}:`;
+      const signInTestAccount = async (fresh = false) => {
+        await cdp.send("Page.navigate", { url: `${baseUrl}/login?mode=account` });
+        await waitForPagePredicate(cdp, '!!document.querySelector(\'form[action="/api/account/login"] input[name="email"]\')', "personal account login form");
+        // Clear only the disposable account after the previous workspace has unloaded.
+        if (fresh) await cdp.send("Runtime.evaluate", { expression: `Object.keys(localStorage)
+          .filter(key => key.startsWith(${JSON.stringify(prefix)})).forEach(key => localStorage.removeItem(key))` });
+        await cdp.send("Runtime.evaluate", { expression: `(() => {
+          const form = document.querySelector('form[action="/api/account/login"]');
+          form.elements.email.value = ${JSON.stringify(accountEmail)};
+          form.elements.password.value = ${JSON.stringify(accountPassword)};
+          form.requestSubmit();
+        })()` });
+      };
+      await signInTestAccount();
       await waitForPagePredicate(cdp, `(() => {
         const saved = localStorage.getItem(${JSON.stringify(`affentrader-profile-${profile}:affentrader-watchlists-v1`)});
         const legacy = localStorage.getItem("affentrader-watchlists-v1") ?? "";
         return location.pathname === "/" && !!document.querySelector(".trading-app") && saved?.includes("Synced account list") && !legacy.includes("Synced account list");
       })()`, "a new browser profile automatically restores the personal watchlist");
+      await setViewport(VIEWPORTS[3]);
+      await waitForPagePredicate(cdp, `(() => {
+        const sync = JSON.parse(localStorage.getItem(${JSON.stringify(prefix + "affentrader-account-sync-v1")}))?.state;
+        return sync?.revision >= 1 && !sync.adopt && document.querySelector('[aria-label="Main menu"]');
+      })()`, "account has adopted the first device's workspace");
+      await cdp.send("Runtime.evaluate", { expression: `document.querySelector('[aria-label="Main menu"]').click()` });
+      await waitForPagePredicate(cdp, `!!document.querySelector('.main-menu form[action="/logout"]')`, "account logout in main menu");
+      await cdp.send("Runtime.evaluate", { expression: `(() => {
+        const dark = [...document.querySelectorAll('.main-menu button')].find(button => button.textContent.trim() === 'Dark');
+        dark.click();
+        document.querySelector('.main-menu form[action="/logout"]').requestSubmit();
+      })()` });
+      await waitForPagePredicate(cdp, '!document.cookie.includes("affentrader-workspace-profile=") && !!document.querySelector(".trading-app")',
+        "immediate logout after changing theme");
+      const saved = await fetch(`${baseUrl}/api/sync`, { headers: {
+        "x-affentrader-workspace-profile": profile,
+        cookie: cookies.filter(line => line.startsWith("affentrader-account-session=")).join("; "),
+      } });
+      if (!saved.ok) throw new Error("The separate registration session could not read the saved workspace");
+      const received = JSON.parse((await saved.json()).data);
+      if (received.premium?.state.theme !== "dark" || received.chart.state.symbol !== "YF:MSFT" || received.chart.state.timeframe !== "1D")
+        throw new Error("Logout did not preserve the restored chart and changed theme");
+      await setViewport(VIEWPORTS[0]);
+      await signInTestAccount(true);
+      await waitForPagePredicate(cdp, `location.pathname === "/" && document.cookie.includes("affentrader-workspace-profile=")`,
+        "a fresh mobile login reaches the workspace");
+      await waitForPagePredicate(cdp, `JSON.parse(localStorage.getItem(${JSON.stringify(prefix + "affentrader-account-sync-v1")}))?.state?.revision >= 2`,
+        "a fresh mobile login downloads the newer revision");
+      await waitForPagePredicate(cdp, `location.pathname === "/" && document.documentElement.dataset.theme === "dark"
+        && JSON.parse(localStorage.getItem(${JSON.stringify(prefix + "affentrader-chart-v1")}))?.state?.symbol === "YF:MSFT"
+        && localStorage.getItem(${JSON.stringify(prefix + "affentrader-watchlists-v1")})?.includes("Synced account list")`,
+        "a fresh mobile login restores both theme and personal watchlist");
+      await waitForPagePredicate(cdp, '!!document.querySelector(".chart-section") && !document.body.innerText.includes("Chart Grid encountered an error")',
+        "the restored equity chart renders with incomplete market metadata");
+      if (consoleErrors.some(error => error.includes("[personal workspace synchronization]")))
+        throw new Error("Browser error during personal workspace synchronization: " + consoleErrors.at(-1));
       personalWorkspaceChecked = true;
       activeLabel = "account password change";
       await cdp.send("Page.navigate", { url: `${baseUrl}/konto` });

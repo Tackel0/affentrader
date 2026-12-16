@@ -35,6 +35,7 @@ import { marketService } from "@/lib/market/service";
 import { usePwa } from "@/hooks/usePwa";
 import { LINK_GROUPS, useLinkStore } from "@/stores/useLinkStore";
 import { isPopout, openAffenTerminalWindow, openPopout } from "@/lib/windowScope";
+import { saveBeforeLogout } from "@/lib/sync";
 import { workspaceProfile } from "@/lib/accountScope";
 import { Modal, IconButton } from "./ui";
 import { useAlpacaStore } from "@/stores/useAlpacaStore";
@@ -121,6 +122,7 @@ function MainMenuContent({
   const setLinkGroup = useLinkStore((s) => s.setGroup);
   const popout = isPopout();
   const hasPersonalAccount = Boolean(workspaceProfile());
+  const [loggingOut, setLoggingOut] = useState(false);
   return (
     <>
       <div className="menu-product">
@@ -172,7 +174,21 @@ function MainMenuContent({
       <button onClick={() => { useAlpacaStore.setState({ open: true }); close(); }}><Cloud size={16}/>Market data connections…</button>
       <button onClick={() => { useTradeArchiveStore.setState({ open: true }); close(); }}><Download size={16}/>Local orderflow archive…</button>
       {hasPersonalAccount ? (
-        <form action="/logout" method="post"><button type="submit"><LockKeyhole size={16}/>Abmelden</button></form>
+        <form action="/logout" method="post" onSubmit={event => {
+          event.preventDefault();
+          if (loggingOut) return;
+          setLoggingOut(true);
+          void saveBeforeLogout().catch(() => undefined).finally(() => {
+            // The menu can unmount while saving. Always finish the requested sign-out.
+            const form = document.createElement("form");
+            form.method = "post";
+            form.action = "/logout";
+            document.body.append(form);
+            form.submit();
+          });
+        }}>
+          <button type="submit" disabled={loggingOut}><LockKeyhole size={16}/>{loggingOut ? "Abmelden…" : "Abmelden"}</button>
+        </form>
       ) : null}
       <button
         onClick={() => {

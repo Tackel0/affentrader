@@ -77,3 +77,23 @@ describe("debounced storage", () => {
     expect(createDebouncedStorage(10, () => undefined).getItem("x")).toBeNull();
   });
 });
+
+it("blocks late market and pagehide writes from the old document after restoring a workspace", () => {
+  const { storage, data } = backing();
+  const oldPage = createDebouncedStorage(400, () => storage);
+  oldPage.setItem("chart", "BTC");
+  oldPage.flush();
+  storage.setItem("chart", "MSFT");
+  storage.setItem("theme", "dark");
+  oldPage.retire();
+  oldPage.setItem("theme", "light");
+  oldPage.setItem("chart", "BTC");
+  oldPage.flush();
+  vi.advanceTimersByTime(500);
+  expect(data.get("chart")).toBe("MSFT");
+  expect(data.get("theme")).toBe("dark");
+  const nextPage = createDebouncedStorage(400, () => storage);
+  nextPage.setItem("chart", "GOOGL");
+  nextPage.flush();
+  expect(data.get("chart")).toBe("GOOGL");
+});

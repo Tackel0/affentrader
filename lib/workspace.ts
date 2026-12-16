@@ -89,6 +89,9 @@ export function parseWorkspace(content: string): WorkspaceBackup {
         "compares",
         "patternOptions",
         "patternsOn",
+        "optionsWallsOn",
+        "optionsWallsConfig",
+        "aiAnalysisLayers",
         "favoriteIntervals",
         "session",
         "timezone",
@@ -123,6 +126,17 @@ export function parseWorkspace(content: string): WorkspaceBackup {
     throw new Error("Invalid chart market or display configuration.");
   if (!Array.isArray(chart.indicators) || chart.indicators.length > 100)
     throw new Error("Invalid indicator collection.");
+  if (chart.optionsWallsOn !== undefined && typeof chart.optionsWallsOn !== "boolean")
+    throw new Error("Invalid options overlay visibility.");
+  const walls = chart.optionsWallsConfig;
+  if (walls !== undefined && (!record(walls) || Object.keys(walls).length !== 5 ||
+    (walls.expiryMode !== "near" && walls.expiryMode !== "nearest") ||
+    !["showWalls", "showGammaFlip", "showMaxPain", "showExpectedMove"].every(key => typeof walls[key] === "boolean")))
+    throw new Error("Invalid options overlay preferences.");
+  const layers = chart.aiAnalysisLayers;
+  if (layers !== undefined && (!record(layers) || Object.keys(layers).length !== 5 ||
+    !["structure", "zones", "levels", "fib", "tradePlan"].every(key => typeof layers[key] === "boolean")))
+    throw new Error("Invalid analysis layer preferences.");
   if(chart.logarithmic!==undefined&&typeof chart.logarithmic!=="boolean")throw new Error("Invalid logarithmic chart scale.");
   if(chart.scaleMode!==undefined&&(!validScaleMode(chart.scaleMode)||chart.scaleMode!=="price"&&chart.logarithmic===true))throw new Error("Invalid price scale mode.");
   if(chart.legendCollapsed!==undefined&&typeof chart.legendCollapsed!=="boolean")throw new Error("Invalid indicator legend preference.");

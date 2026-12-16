@@ -33,6 +33,10 @@ function readBackupState() {
       compares: chart.compares,
       patternOptions: chart.patternOptions,
       patternsOn: chart.patternsOn,
+      // Keep older fingerprints stable when these newly synced controls are at defaults.
+      optionsWallsOn: chart.optionsWallsOn || undefined,
+      optionsWallsConfig: shallow(chart.optionsWallsConfig, useChartStore.getInitialState().optionsWallsConfig) ? undefined : chart.optionsWallsConfig,
+      aiAnalysisLayers: shallow(chart.aiAnalysisLayers, useChartStore.getInitialState().aiAnalysisLayers) ? undefined : chart.aiAnalysisLayers,
       favoriteIntervals: chart.favoriteIntervals,
       session: chart.session,
       timezone: chart.timezone,
@@ -130,7 +134,7 @@ export async function restoreWorkspace(data: WorkspaceBackup, canRestore = () =>
       throw error;
     }
     browserAlertOwner().stop();
-    hotStorage.discard();
+    hotStorage.retire();
     window.location.reload();
   };
   try {

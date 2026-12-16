@@ -59,19 +59,26 @@ export function useSync() {
     };
     const first = setTimeout(() => void tick(), account ? 150 : 3000);
     const remoteTimer = setInterval(() => void tick(), CHECK_MS);
-    const changeTimer = setInterval(() => {
+    const saveChanges = (background: boolean) => {
       const s = store.getState();
-      if (!s.auto || s.status !== "idle" || s.adopt || checking || document.hidden) return;
-      if (s.syncedFingerprint !== workspaceFingerprint() && s.remote && s.remote.revision === s.revision)
-        void pushWorkspace();
-    }, CHANGE_MS);
-    document.addEventListener("visibilitychange", tick);
+      if (!s.auto || s.status !== "idle" || s.adopt || (!background && (checking || document.hidden))) return;
+      if (s.remote?.revision === s.revision && s.syncedFingerprint !== workspaceFingerprint())
+        void pushWorkspace(background);
+    };
+    const changeTimer = setInterval(() => saveChanges(false), account ? 2000 : CHANGE_MS);
+    const onHide = () => { if (account) saveChanges(true); };
+    const onVisibility = () => { if (document.hidden) onHide(); else void tick(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onHide);
+    window.addEventListener("online", tick);
     return () => {
       disposed = true;
       clearTimeout(first);
       clearInterval(remoteTimer);
       clearInterval(changeTimer);
-      document.removeEventListener("visibilitychange", tick);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("online", tick);
     };
   }, [key]);
 }

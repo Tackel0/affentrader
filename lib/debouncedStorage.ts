@@ -9,6 +9,8 @@ import type { PersistStorage, StateStorage, StorageValue } from "zustand/middlew
 export interface DebouncedStorage extends StateStorage {
   flush: () => void;
   discard: () => void;
+  /** Stop this document from replacing a restored workspace while reload is pending. */
+  retire: () => void;
   /** Monotonic counter invalidated on discard(), removeItem(), or flush failure (e.g. QuotaExceededError). */
   writeToken?: (name: string) => number;
 }
@@ -18,6 +20,7 @@ export function createDebouncedStorage(waitMs = 400, backing: () => Storage | un
   const submitted = new Map<string, string>();
   const tokens = new Map<string, number>();
   let globalEpoch = 0;
+  let retired = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const bump = (key: string) => tokens.set(key, (tokens.get(key) ?? 0) + 1);
   const flush = () => {
@@ -60,6 +63,7 @@ export function createDebouncedStorage(waitMs = 400, backing: () => Storage | un
       return value;
     },
     setItem: (name, value) => {
+      if (retired) return;
       // Hot market fields are excluded by persist.partialize. Do not let their
       // unchanged snapshots overwrite a newer edit saved by another main tab.
       if (submitted.get(name) === value) return;
@@ -68,6 +72,7 @@ export function createDebouncedStorage(waitMs = 400, backing: () => Storage | un
       timer ??= setTimeout(flush, waitMs);
     },
     removeItem: (name) => {
+      if (retired) return;
       pending.delete(name);
       submitted.delete(name);
       bump(name);
@@ -75,6 +80,7 @@ export function createDebouncedStorage(waitMs = 400, backing: () => Storage | un
     },
     flush,
     discard,
+    retire: () => { retired = true; discard(); },
     writeToken: (name) => globalEpoch * 1_000_000 + (tokens.get(name) ?? 0),
   };
 }
