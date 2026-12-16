@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Mobile Watchlist · Symboldetails und Preisalarm
+
+- Alle vier GitHub-Jobs für `2cd4c89` waren erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261216025358-2cd4c890`.
+- Bei 390 × 420 px war der Schließen-Knopf nach dem Scrollen zum Preisalarm nicht mehr erreichbar. Der Alarmknopf war nur 36 px hoch. `components/Watchlist.tsx` zeigt die mobile Detailkarte im zentralen Dialogbereich. In `app/workspace-chrome.css` scrollt nur der Inhalt. Die Überschrift mit Schließen-Knopf bleibt sichtbar. Die bestehende 44-px-Regel für den Alarmknopf greift außerhalb der Seitenleiste.
+- Bisher blieben beim Öffnen eines Preisalarms zwei Dialoge gleichzeitig aktiv. Die Detailkarte schließt jetzt beim Wechsel zum Entwurf für das angezeigte Symbol. Abbrechen führt zurück zur Watchlist. Der Browser-Test öffnet und verwirft den Entwurf ohne Speichern. 24-Stunden-Kurve und ausgeblendete Technicals bleiben erhalten.
+- Produktionsbuild, 267 Tests in 22 Dateien und 98 Chromium-Szenarien bestanden. Bei 390 × 420 px prüft der Browser nach dem Scrollen die Erreichbarkeit beider Schaltflächen und ihre Mindesthöhe von 44 px. Biome meldet die bekannte Warnung zu `active.id` beim Zurücksetzen der Auswahl.
+
 ## Chart · Tastatureingabe beim Öffnen der Direktsuche
 
 - Alle vier GitHub-Jobs für `499dc74` waren erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261216015323-499dc747`.

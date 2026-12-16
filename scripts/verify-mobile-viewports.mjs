@@ -2129,8 +2129,31 @@ async function run() {
                 && !sheet.querySelector('.technicals');
             })()`, "phone symbol details show the 24h price chart");
             recordAudit(vp, "/ symbol details", await inspectViewportDom(cdp, true));
+            await setViewport({ ...vp, height: 420 });
+            await waitForPagePredicate(cdp, `(() => {
+              const body = document.querySelector(".symbol-detail-sheet .symbol-detail");
+              return innerHeight === 420 && body && body.scrollHeight > body.clientHeight;
+            })()`, "symbol details scroll inside the sheet on short screens");
+            await cdp.send("Runtime.evaluate", { expression: `document.querySelector(".symbol-detail-sheet .symbol-detail").scrollTop = 10000` });
+            await waitForPagePredicate(cdp, `['.modal-header button', '.detail-alert'].every(selector => {
+              const button = document.querySelector('.symbol-detail-sheet ' + selector);
+              const r = button?.getBoundingClientRect();
+              return r && r.height >= 44 && r.top >= 0 && r.bottom <= innerHeight
+                && button.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+            })`, "close and price alert remain reachable after scrolling");
             await tapWorkspaceTarget(cdp, '.symbol-detail-sheet [aria-label="Close dialog"]', 44);
             await waitForPagePredicate(cdp, '!document.querySelector(".symbol-detail-sheet")', "phone symbol details close");
+            await setViewport(vp);
+            await waitForPagePredicate(cdp, `innerHeight === ${vp.height}`, "restore phone height after symbol details");
+            await tapWorkspaceTarget(cdp, ".phone-watchlist-actions button:nth-child(2)", 44);
+            await waitForPagePredicate(cdp, '!!document.querySelector(".symbol-detail-sheet .detail-alert")', "reopen symbol details");
+            await tapWorkspaceTarget(cdp, ".symbol-detail-sheet .detail-alert", 44);
+            await waitForPagePredicate(cdp, `document.querySelectorAll('[role="dialog"]').length === 1
+              && !!document.querySelector('.small-modal .alert-symbol-badge')
+              && !document.querySelector('.symbol-detail-sheet')`, "price alert replaces the details sheet");
+            await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape" });
+            await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape" });
+            await waitForPagePredicate(cdp, `!document.querySelector('[role="dialog"]') && !!document.querySelector(".phone-watchlist-actions")`, "cancel alert back to watchlist");
             liquidMarketsWatchlistChecked = true;
           }
           await verifyTouchResize(cdp, ".sidebar-sheet-resizer", label, consoleErrors);

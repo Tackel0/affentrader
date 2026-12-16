@@ -1264,7 +1264,14 @@ html[data-theme="light"] body:has(.trading-app.phone-workspace) {
   color: var(--text);
   overflow-wrap: anywhere;
 }
-.phone-action-sheet .symbol-detail { border-top: 0; }
+.modal.symbol-detail-sheet { overflow: hidden; }
+.symbol-detail-sheet .modal-header { flex: none; }
+.symbol-detail-sheet .symbol-detail {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 0;
+}
 .detail-title { display: flex; align-items: center; gap: 9px; }
 .detail-title > .asset-badge { width: 32px; height: 32px; font-size: 19px; }
 .detail-title h2 { margin: 0 0 2px; font-size: 14px; font-weight: 650; line-height: 1.25; }

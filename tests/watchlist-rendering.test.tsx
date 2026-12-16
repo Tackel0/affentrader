@@ -262,3 +262,16 @@ it("disables creation and copying at the list limit while retaining rename", () 
     expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(name !== "Rename watchlist");
   }
 });
+
+it("hands the mobile detail view over to a single price alert for the displayed symbol", () => {
+  useChartStore.setState({ symbol: "BTCUSDT", timeframe: "15m", alertDraft: null, quotes: {
+    BTCUSDT: quote("BTCUSDT", 92000), ETHUSDT: quote("ETHUSDT", 2500),
+  } });
+  render(<Watchlist phone />);
+  fireEvent.click(screen.getByRole("button", { name: "Symbol-Details" }));
+  expect(screen.getByRole("dialog", { name: "Symbol-Details" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Create price alert" }));
+  expect(useChartStore.getState().alertDraft).toMatchObject({ symbol: "BTCUSDT", price: 92000, timeframe: "15m" });
+  expect(screen.queryByRole("dialog", { name: "Symbol-Details" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Symbol-Details" })).toBeTruthy();
+});

@@ -529,7 +529,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-const SymbolDetail = memo(function SymbolDetail({ symbol }: { symbol: string }) {
+const SymbolDetail = memo(function SymbolDetail({ symbol, onOpenAlert }: { symbol: string; onOpenAlert?: () => void }) {
   const quote = useChartStore((s) => s.quotes[symbol]);
   const usClose = useUsCloseReference([symbol], true);
   const usClosePrice = usClose.prices[symbol];
@@ -594,9 +594,10 @@ const SymbolDetail = memo(function SymbolDetail({ symbol }: { symbol: string }) 
       </dl>
       <button
         className="detail-alert"
-        onClick={() =>
-          useChartStore.getState().set({ alertDraft: currentPriceAlertDraft() })
-        }
+        onClick={() => {
+          onOpenAlert?.();
+          useChartStore.getState().set({ alertDraft: currentPriceAlertDraft(undefined, symbol) });
+        }}
       >
         Create price alert
         <Plus size={14} aria-hidden="true" />
@@ -1164,9 +1165,12 @@ export function Watchlist({
         </div>
       ) : null}
       {!phone && <SymbolDetail symbol={symbol} />}
-      {phone && details && <Modal title="Symbol-Details" className="phone-action-sheet symbol-detail-sheet" onClose={() => setDetails(false)}>
-        <SymbolDetail symbol={symbol} />
-      </Modal>}
+      {phone && details && createPortal(
+        <Modal title="Symbol-Details" className="phone-action-sheet symbol-detail-sheet" onClose={() => setDetails(false)}>
+          <SymbolDetail symbol={symbol} onOpenAlert={() => setDetails(false)} />
+        </Modal>,
+        document.getElementById("native-chart-dialog-host") ?? document.body,
+      )}
       {form === "import" ? createPortal(
         <ImportDialog onClose={() => setForm(null)} />,
         document.getElementById("native-chart-dialog-host") ?? document.body,
