@@ -2080,6 +2080,28 @@ async function run() {
             })()`, "invalid import shows readable feedback on phone");
             await tapWorkspaceTarget(cdp, ".watchlist-import .modal-actions button:first-child", 44);
             await waitForPagePredicate(cdp, '!document.querySelector(".small-modal")', "watchlist import closes");
+            for (const action of ["Create watchlist", "Rename watchlist"]) {
+              await tapWorkspaceTarget(cdp, '.phone-watchlist [aria-label="Watchlist options"]', 36);
+              await waitForPagePredicate(cdp, '!!document.querySelector(".watchlist-more-menu")', "watchlist options reopen");
+              await cdp.send("Runtime.evaluate", { expression: `[...document.querySelectorAll('.watchlist-more-menu button')]
+                .find(button => button.textContent.trim() === ${JSON.stringify(action)})?.click()` });
+              await waitForPagePredicate(cdp, 'document.activeElement?.matches(".watchlist-name-dialog input")', action + " focuses the name");
+              await cdp.send("Input.insertText", { text: "Test markets" });
+              await waitForPagePredicate(cdp, 'document.querySelector(".watchlist-name-dialog input")?.value === "Test markets"', action + " replaces the selection");
+              // Simulate a reduced viewport while the on-screen keyboard is open.
+              await setViewport({ ...vp, height: 300 });
+              await waitForPagePredicate(cdp, `innerHeight === 300 && [".watchlist-name-dialog input", ".watchlist-name-dialog .primary",
+                ".watchlist-name-dialog .modal-actions button:first-child"].every(selector => {
+                  const el = document.querySelector(selector);
+                  const r = el?.getBoundingClientRect();
+                  return r && r.height >= 44 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth
+                    && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === el;
+                })`, action + " fits above the keyboard");
+              await tapWorkspaceTarget(cdp, ".watchlist-name-dialog .modal-actions button:first-child", 44);
+              await waitForPagePredicate(cdp, '!document.querySelector(".watchlist-name-dialog")', action + " cancels");
+              await setViewport(vp);
+              await waitForPagePredicate(cdp, `innerHeight === ${vp.height} && !!document.querySelector(".phone-watchlist-actions")`, "watchlist height restored");
+            }
             await tapWorkspaceTarget(cdp, ".phone-watchlist-actions button:first-child", 44);
             await waitForPagePredicate(cdp, '!!document.querySelector(".phone-watchlist .row-remove")', "phone watchlist edit actions are accessible");
             await tapWorkspaceTarget(cdp, ".phone-watchlist-actions button:first-child", 44);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { MAX_LIST_SYMBOLS } from "@/lib/watchlist";
+import { MAX_LISTS, MAX_LIST_SYMBOLS } from "@/lib/watchlist";
 import { Watchlist } from "@/components/Watchlist";
 import { useQuoteRanges } from "@/hooks/useQuoteRanges";
 import { useOptionsFlow } from "@/hooks/useOptionsFlow";
@@ -232,4 +232,33 @@ it("imports the selected CSV file using the symbol and flag columns", async () =
   expect(useWatchlistStore.getState().lists[0]).toMatchObject({
     symbols: ["BTCUSDT", "SIP:GOOGL"], flags: { "SIP:GOOGL": "purple" },
   });
+});
+
+it.each(["Create watchlist", "Rename watchlist"])("focuses the name and blocks empty submissions for %s", action => {
+  useWatchlistStore.setState({ activeId: "a", lists: [{ id: "a", name: "Original", symbols: ["BTCUSDT"] }] });
+  render(<Watchlist />);
+  fireEvent.click(screen.getByRole("button", { name: "Watchlist options" }));
+  fireEvent.click(screen.getByText(action));
+  const input = screen.getByLabelText("Watchlist name") as HTMLInputElement;
+  expect(document.activeElement).toBe(input);
+  if (action === "Rename watchlist") expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe("Original");
+  const submit = screen.getByRole("button", { name: action === "Create watchlist" ? action : "Save name" }) as HTMLButtonElement;
+  fireEvent.change(input, { target: { value: "  " } });
+  expect(submit.disabled).toBe(true);
+  fireEvent.change(input, { target: { value: "  Markets  " } });
+  fireEvent.click(submit);
+  const { lists, activeId } = useWatchlistStore.getState();
+  expect(lists.find(list => list.id === activeId)?.name).toBe("Markets");
+  expect(lists).toHaveLength(action === "Create watchlist" ? 2 : 1);
+  expect(lists[0].symbols).toEqual(["BTCUSDT"]);
+});
+
+it("disables creation and copying at the list limit while retaining rename", () => {
+  const lists = Array.from({ length: MAX_LISTS }, (_, i) => ({ id: String(i), name: String(i), symbols: [] }));
+  useWatchlistStore.setState({ activeId: "0", lists });
+  render(<Watchlist />);
+  fireEvent.click(screen.getByRole("button", { name: "Watchlist options" }));
+  for (const name of ["Create watchlist", "Make a copy", "Rename watchlist"]) {
+    expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(name !== "Rename watchlist");
+  }
 });

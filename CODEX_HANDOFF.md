@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Watchlist · Namen und Kopien auf kleinen Bildschirmen
+
+- Alle vier GitHub-Jobs für `76f7fd0` waren erfolgreich. Azure meldete die Revision `affenterminal--r20261216004937-76f7fd0e` als gesund.
+- Bei 390 × 300 px lag die Unterkante von „Save name“ bei 310,5 px. Der Fokus landete auf dem Schließen-Knopf. `components/Watchlist.tsx` nutzt für Erstellen und Umbenennen jetzt denselben zentralen Dialogbereich wie der Import. Das Namensfeld hat den Fokus, der bisherige Name wird ausgewählt. Leere Eingaben und reine Leerzeichen lassen sich nicht speichern. Auf Touchgeräten und schmalen Bildschirmen haben Eingabefeld und Formularschaltflächen mindestens 44 px Höhe.
+- Bei 100 Listen sind Erstellen und Kopieren im Menü deaktiviert. Umbenennen bleibt möglich. `stores/useWatchlistStore.ts` reserviert bei Kopien Platz für den Zusatz „copy“ und nummeriert weitere Kopien bei Namenskonflikten. Bestehende Namen bleiben erhalten.
+- Produktionsbuild, 247 Tests in 20 Dateien und 98 Chromium-Szenarien bestanden. Bei 390 × 300 px prüft der Browser beide Dialoge auf Fokus, Texteingabe und erreichbare Bedienelemente. Die verkleinerte Ansicht simuliert die Bildschirmtastatur. Ein physisches Gerät wurde nicht verwendet. Biome meldet die bekannte Warnung zu `active.id` im Effekt für den Listenwechsel. Die Abhängigkeit bleibt erhalten, damit ein Wechsel die Auswahl zurücksetzt.
+
 ## Volumenprofil · Knoten und Beschriftungen am Panelrand
 
 - Alle vier GitHub-Jobs für `db0d2be` waren erfolgreich. Azure meldete die zugehörige Revision `affenterminal--r20261215234927-db0d2be7` als gesund.

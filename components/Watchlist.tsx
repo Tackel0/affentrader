@@ -304,6 +304,8 @@ function ListMenuBody({
   const store = useWatchlistStore();
   const [confirmAction, setConfirmAction] = useState<"delete" | "clear" | null>(null);
   const active = store.lists.find((l) => l.id === store.activeId) ?? store.lists[0];
+  const full = store.lists.length >= MAX_LISTS;
+  const limitHint = full ? `Watchlist limit reached (${MAX_LISTS})` : undefined;
   const slug = active.name.replace(/[^a-z0-9-]+/gi, "-").toLowerCase();
   const close = (fn: () => void) => () => {
     fn();
@@ -311,7 +313,7 @@ function ListMenuBody({
   };
   return (
     <div className="dropdown watchlist-more-menu" role="menu">
-      <button type="button" onClick={close(onCreate)}>
+      <button type="button" disabled={full} title={limitHint} onClick={close(onCreate)}>
         <ListPlus size={14} />
         Create watchlist
       </button>
@@ -319,7 +321,7 @@ function ListMenuBody({
         <Pencil size={14} />
         Rename watchlist
       </button>
-      <button type="button" onClick={close(() => store.duplicate(active.id))}>
+      <button type="button" disabled={full} title={limitHint} onClick={close(() => store.duplicate(active.id))}>
         <Copy size={14} />
         Make a copy
       </button>
@@ -823,6 +825,7 @@ export function Watchlist({
     openSymbol(entry);
     onOpenChart?.();
   }, [onOpenChart]);
+  const canSaveName = Boolean(name.trim()) && (form !== "create" || store.lists.length < MAX_LISTS);
   const others = store.lists.filter((l) => l.id !== active.id);
   const clampedFlagX = flagMenu
     ? Math.max(8, Math.min(flagMenu.x - 8, typeof window !== "undefined" ? Math.max(8, window.innerWidth - 180) : flagMenu.x - 8))
@@ -1168,15 +1171,17 @@ export function Watchlist({
         <ImportDialog onClose={() => setForm(null)} />,
         document.getElementById("native-chart-dialog-host") ?? document.body,
       ) : null}
-      {form === "create" || form === "rename" ? (
+      {form === "create" || form === "rename" ? createPortal(
         <Modal
           title={form === "create" ? "Create watchlist" : "Rename watchlist"}
           onClose={() => setForm(null)}
-          className="small-modal"
+          className="small-modal watchlist-name-dialog"
+          initialFocusSelector="input"
         >
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (!canSaveName) return;
               if (form === "create") store.create(name);
               else store.rename(active.id, name);
               setForm(null);
@@ -1190,6 +1195,7 @@ export function Watchlist({
                   value={name}
                   maxLength={40}
                   required
+                  onFocus={e => e.currentTarget.select()}
                   onChange={(e) => setName(e.target.value)}
                 />
               </label>
@@ -1198,12 +1204,13 @@ export function Watchlist({
               <button type="button" className="button" onClick={() => setForm(null)}>
                 Cancel
               </button>
-              <button className="button primary">
+              <button className="button primary" disabled={!canSaveName}>
                 {form === "create" ? "Create watchlist" : "Save name"}
               </button>
             </div>
           </form>
-        </Modal>
+        </Modal>,
+        document.getElementById("native-chart-dialog-host") ?? document.body,
       ) : null}
     </>
   );

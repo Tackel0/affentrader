@@ -352,3 +352,13 @@ describe("watchlist store", () => {
     expect(() => parseWorkspace(JSON.stringify(data))).toThrow(/Invalid watchlist/);
   });
 });
+
+it("keeps copies of long watchlist names distinguishable within the workspace limit", () => {
+  const name = "A".repeat(40);
+  useWatchlistStore.setState({ lists: [{ id: "a", name, symbols: ["BTCUSDT"] }], activeId: "a" });
+  const store = useWatchlistStore.getState();
+  store.duplicate("a");
+  store.duplicate("a");
+  const names = useWatchlistStore.getState().lists.map(list => list.name);
+  expect(names).toEqual([name, "A".repeat(35) + " copy", "A".repeat(33) + " copy 2"]);
+});

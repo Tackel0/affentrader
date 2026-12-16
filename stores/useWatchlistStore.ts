@@ -146,10 +146,17 @@ export const useWatchlistStore = create<WatchlistState>()(
         set((s) => {
           const source = s.lists.find((l) => l.id === id);
           if (!source || s.lists.length >= MAX_LISTS) return s;
+          const names = new Set(s.lists.map(list => list.name));
+          let name = source.name;
+          for (let n = 1; names.has(name); n++) {
+            const suffix = n === 1 ? " copy" : ` copy ${n}`;
+            const stem = source.name.slice(0, 40 - suffix.length).replace(/[\uD800-\uDBFF]$/, "").trimEnd();
+            name = stem + suffix;
+          }
           const copy = {
             ...structuredClone(source),
             id: crypto.randomUUID(),
-            name: `${source.name} copy`.slice(0, 40),
+            name,
           };
           return { lists: [...s.lists, copy], activeId: copy.id };
         }),

@@ -560,7 +560,7 @@
   gap: 8px;
 }
 @media (pointer: coarse), (max-width: 680px) {
-  .watchlist-import form :is(.button, select, input:not([type="file"])) {
+  :is(.watchlist-import, .watchlist-name-dialog) form :is(.button, select, input:not([type="file"])) {
     min-height: 44px;
   }
 }
