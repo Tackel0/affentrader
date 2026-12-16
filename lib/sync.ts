@@ -105,6 +105,18 @@ export async function pushWorkspace(background = false): Promise<boolean> {
     });
     if (!active(target)) return false;
     if (status === 409) {
+      // Another session may have saved exactly this snapshot before our PUT arrived.
+      // Compare the submitted bytes so intervening local changes remain unsynced.
+      if (target.store === useAccountSyncStore && body.current && body.current.revision > state.revision) {
+        const copy = await call(target).catch(() => null);
+        const current = target.store.getState();
+        if (!active(target) || current.revision !== state.revision || current.status !== "syncing") return false;
+        if (copy?.status === 200 && copy.body.revision === body.current.revision && copy.body.data === data) {
+          current.set({ status: "idle", revision: body.current.revision, remote: body.current,
+            syncedFingerprint: fingerprint, lastSyncedAt: body.current.updatedAt, error: "" });
+          return true;
+        }
+      }
       target.store.getState().set({ status: "conflict", remote: body.current ?? null });
       return false;
     }

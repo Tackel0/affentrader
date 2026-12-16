@@ -1352,12 +1352,17 @@ async function run() {
               if (binanceSockets.delete(this)) queueMicrotask(() => this.onclose?.(new Event('close')));
             }
           }
+          // Replayed IDs are dropped by the real feed. Each refresh represents new trades.
+          let nextTradeId = 3000;
           window.__publishMarketFixture = () => {
             const socket = [...binanceSockets].find(value => value.readyState === 1 && value.url.includes('btcusdt@depth10'));
             if (!socket?.onmessage) return false;
             const time = Date.now();
             const emit = (stream, data) => socket.onmessage({data: JSON.stringify({stream, data})});
-            for (let i = 0; i < 10; i++) emit('btcusdt@aggTrade', {e:'aggTrade',s:'BTCUSDT',a:3000+i,T:time+i-10,p:'91850.00',q:'0.12',m:i%2===0,f:3000+i,l:3000+i});
+            for (let i = 0; i < 10; i++) {
+              const id = nextTradeId++;
+              emit('btcusdt@aggTrade', {e:'aggTrade',s:'BTCUSDT',a:id,T:time+i-10,p:'91850.00',q:'0.12',m:i%2===0,f:id,l:id});
+            }
             emit('btcusdt@depth10', {bids: [['91849.99','2'],['91849.98','4'],['91849.97','1']], asks: [['91850.01','2'],['91850.02','3'],['91850.03','1']]});
             return true;
           };

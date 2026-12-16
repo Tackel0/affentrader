@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { SyncDialog } from "@/components/SyncDialog";
 import { useSync } from "@/hooks/useSync";
 import { createWorkspaceBackup, workspaceFingerprint } from "@/lib/workspaceBackup";
 import { parseWorkspace } from "@/lib/workspace";
@@ -127,4 +129,51 @@ it("limits logout waiting time when a previous upload stalls", async () => {
   await logout;
   expect(done).toHaveBeenCalledOnce();
   expect(server).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("compares the winning account copy after simultaneous saves (identical=%s)", async identical => {
+  const { pushWorkspace } = await import("@/lib/sync");
+  useWorkspaceStore.getState().setTheme("dark");
+  const sent = JSON.stringify(createWorkspaceBackup());
+  const meta = { revision: 3, device: "tablet", updatedAt: 456 };
+  server.mockResolvedValueOnce(Response.json({ current: meta }, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ ...meta, data: identical ? sent : sent.replace('"dark"', '"light"') }));
+  expect(await pushWorkspace()).toBe(identical);
+  expect(useAccountSyncStore.getState()).toMatchObject(identical
+    ? { status: "idle", revision: 3, remote: meta, syncedFingerprint: workspaceFingerprint(sent) }
+    : { status: "conflict", revision: 2, remote: meta });
+  expect(server.mock.calls.map(([, init]) => init?.method ?? "GET")).toEqual(["PUT", "GET"]);
+  expect(useWorkspaceStore.getState().theme).toBe("dark");
+});
+
+it.each(["offline", "error"] as const)("does not claim that the account is saved after a failed check (%s)", status => {
+  useChartStore.setState({ syncOpen: true });
+  useAccountSyncStore.setState({ status, error: "Check failed" });
+  const dialog = render(createElement(SyncDialog));
+  expect(dialog.getByRole("status").textContent).not.toContain("im Konto gespeichert");
+  expect(dialog.getByText("Check failed")).toBeTruthy();
+});
+
+it("keeps later edits dirty while confirming a concurrent account save", async () => {
+  const { pushWorkspace } = await import("@/lib/sync");
+  useWorkspaceStore.getState().setTheme("dark");
+  const sent = JSON.stringify(createWorkspaceBackup());
+  const meta = { revision: 3, device: "tablet", updatedAt: 456 };
+  server.mockResolvedValueOnce(Response.json({ current: meta }, { status: 409 }))
+    .mockImplementationOnce(async () => {
+      useWorkspaceStore.getState().setTheme("light");
+      return Response.json({ ...meta, data: sent });
+    });
+  expect(await pushWorkspace()).toBe(true);
+  expect(useAccountSyncStore.getState().syncedFingerprint).toBe(workspaceFingerprint(sent));
+  expect(workspaceFingerprint()).not.toBe(workspaceFingerprint(sent));
+});
+
+it("retains the conflict when the winning revision cannot be verified", async () => {
+  const { pushWorkspace } = await import("@/lib/sync");
+  const meta = { revision: 3, device: "tablet", updatedAt: 456 };
+  server.mockResolvedValueOnce(Response.json({ current: meta }, { status: 409 }))
+    .mockRejectedValueOnce(new Error("offline"));
+  expect(await pushWorkspace()).toBe(false);
+  expect(useAccountSyncStore.getState()).toMatchObject({ status: "conflict", revision: 2, remote: meta });
 });

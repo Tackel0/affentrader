@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Konto · Gleichzeitiges Speichern auf zwei Geräten
+
+- Alle vier GitHub-Jobs für `526fee0` bestanden. Azure meldete `affenterminal--r20261216104531-526fee0d` als gesund.
+- Wenn eine zweite Sitzung denselben Stand zuerst gespeichert hatte, blieb die erste nach HTTP 409 dauerhaft im Konfliktmodus. Bei Konten prüft `pushWorkspace` jetzt einmal die neuere Kopie. Nur wenn Revision und gesendeter Inhalt exakt passen, wird der Stand bestätigt. Spätere lokale Änderungen bleiben ungespeichert erkennbar. Bei Unterschieden oder fehlgeschlagener Prüfung bleibt der Konflikt erhalten. Kein automatisches Überschreiben. Der Dialog zeigt bei Netz- und Serverfehlern keine Erfolgsmeldung mehr.
+- Zwei separate Chromium-Versuche mit isoliertem Testkonto und zweiter Sitzung erzwangen zeitgleiche Speicherungen. Identische Daten ergaben Revision 2 und Status idle. Bei unterschiedlichen Designs blieb lokal das dunkle und im Konto das helle Design erhalten. Beide Versuche hatten genau einen Upload aus dem Browser. Der Status passte bei 360 × 800, 390 × 844, 768 × 1024 und 1440 × 900 px.
+- Der mobile Orderbuchtest lief erneut in den Timeout mit Simulationshinweis. Die simulierte Börse lieferte bei jedem Abruf dieselben Handels-IDs. Mit dem Binance-Parser wurden über drei Abrufe nur 10 eindeutige Trades statt 30 gemessen. Der Browser-Test verwendet jetzt fortlaufende IDs und behält alle Prüfungen bei. Keine Änderung am produktiven Feed.
+- Produktionsbuild, 334 Tests in 27 Dateien und 98 Chromium-Szenarien inklusive Gerätewechsel und erneuter Anmeldung bestanden. Biome meldet weiterhin die bereits vorher bestehende Warnung zu den Effektabhängigkeiten in `SyncDialog.tsx`.
+
 ## Konto · Einstellungen beim Gerätewechsel und Abmelden
 
 - Alle vier Jobs für `918ecee` waren erfolgreich. Azure meldete `affenterminal--r20261216095526-918ecee5` als gesund. Die aktive Automatik priorisiert Kontoeinstellungen. Der Dienst erlaubt maximal einen geplanten Lauf pro Stunde.
