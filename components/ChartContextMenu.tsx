@@ -88,12 +88,15 @@ export function ChartContextMenu({ host, chart, symbol, timeframe, active = fals
     };
     const close = () => setPosition(null);
     document.addEventListener("pointerdown", outside);
+    const plot = host.current;
+    plot?.addEventListener("wheel", close, { capture: true, passive: true });
     window.addEventListener("resize", close);
     return () => {
       document.removeEventListener("pointerdown", outside);
+      plot?.removeEventListener("wheel", close, true);
       window.removeEventListener("resize", close);
     };
-  }, [position]);
+  }, [host, position]);
 
   if (!chart || !position) return null;
   const { price, time, trigger } = position;

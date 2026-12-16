@@ -1512,7 +1512,7 @@ async function run() {
       );
     };
 
-    const verifyChartMenu = async vp => {
+    const openChartMenu = async vp => {
       await waitForPagePredicate(cdp, `(() => {
         if (document.querySelector('.chart-context-menu')) return true;
         const host = document.querySelector('.chart-grid-cell.active-cell .vela-container') ?? document.querySelector('.vela-container');
@@ -1522,6 +1522,9 @@ async function run() {
         }));
         return false;
       })()`, vp.name + " opens chart actions at the viewport edge");
+    };
+    const verifyChartMenu = async vp => {
+      await openChartMenu(vp);
       await waitForPagePredicate(cdp, `(() => {
         const menu = document.querySelector('.chart-context-menu');
         const rect = menu?.getBoundingClientRect();
@@ -1532,6 +1535,19 @@ async function run() {
       await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
       await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
       await waitForPagePredicate(cdp, '!document.querySelector(".chart-context-menu")', vp.name + " Escape closes chart actions");
+      if (!vp.mobile) {
+        await openChartMenu(vp);
+        await cdp.send("Runtime.evaluate", { expression: `(() => {
+          const host = document.querySelector('.chart-grid-cell.active-cell .vela-container') ?? document.querySelector('.vela-container');
+          const canvas = host.querySelector('canvas');
+          const rect = canvas.getBoundingClientRect();
+          canvas.dispatchEvent(new WheelEvent('wheel', {
+            bubbles: true, cancelable: true, deltaY: -80,
+            clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2
+          }));
+        })()` });
+        await waitForPagePredicate(cdp, '!document.querySelector(".chart-context-menu")', vp.name + " wheel closes chart actions");
+      }
     };
 
     // Step 1: Audit /login (account sign-in) across all 4 viewports

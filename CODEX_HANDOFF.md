@@ -1,5 +1,11 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Chart · Kontextmenü beim Zoomen schließen
+
+- Für `a066fb4` waren alle vier GitHub-Jobs erfolgreich. Azure meldete `affenterminal--r20261216064939-a066fb41` als gesund.
+- Nach einem Rechtsklick blieb beim Mausrad-Zoom über dem Chart der alte Kurs für Alarme, Linien und Kopieren auswählbar. `ChartContextMenu` schließt jetzt bei einem Wheel-Ereignis über dem zugehörigen Chart. Der passive Listener lässt Vela das Ereignis verarbeiten. Scrollen im Menü bleibt möglich.
+- Der neue Regressionstest schlug vor der Korrektur fehl. Danach bestanden 275 Tests in 22 Dateien, Biome für Komponente und Test, Produktionsbuild und 98 Chromium-Szenarien. Der Desktop-Test sendet ein Wheel-Ereignis ans Chart-Canvas. Menügrenzen, Fokus, Tastatur und Touch-Zielgrößen wurden auch bei 360 × 800, 390 × 844, 768 × 1024 und 844 × 390 px geprüft.
+
 ## Watchlist · 24-Stunden-Kurve nach längerer Abwesenheit
 
 - Alle vier GitHub-Jobs für `b687809` waren erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261216055324-b6878097`.

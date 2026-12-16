@@ -96,3 +96,17 @@ it("copies tiny prices in decimal form without rounding them to zero", async () 
     toast.mockRestore();
   }
 });
+
+it("dismisses the old price on chart zoom without blocking menu scrolling or zoom", () => {
+  const plot = renderPlot(42);
+  fireEvent.contextMenu(plot);
+  const copy = screen.getByRole("menuitem", { name: /Copy price/ });
+  fireEvent.wheel(copy, { deltaY: 50 });
+  expect(screen.getByRole("menu").contains(copy)).toBe(true);
+
+  const zoom = vi.fn((event: Event) => event.stopPropagation());
+  plot.addEventListener("wheel", zoom);
+  expect(fireEvent.wheel(plot, { deltaY: -80, cancelable: true })).toBe(true);
+  expect(zoom).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("menu")).toBeNull();
+});
