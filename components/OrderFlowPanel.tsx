@@ -1,6 +1,6 @@
 "use client";
 import { accountScopedName } from "@/lib/accountScope";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, CircleHelp, SlidersHorizontal } from "lucide-react";
 import { Modal } from "./ui";
@@ -390,7 +390,9 @@ const ObservedOrderBook = memo(function ObservedOrderBook({
   active, symbol, timeframe, mode, source, replay, simulated, replayReady, through, depthKey, trades, currentContext, drawPriceLevel,
 }: ObservedOrderBookProps) {
   const [depthLevels, setDepthLevels] = useState(6);
-  const [liveNow, setNow] = useState(Date.now);
+  // Timers request a repaint during quiet periods. A hidden pane can miss many
+  // ticks, so validate each frame with its own timestamp, including the first.
+  const [, refreshClock] = useReducer((revision: number) => revision + 1, 0);
   const depthPreferences = useWorkspaceStore(s => s.domPreferences.book);
   const [frozenDepth, setFrozenDepth] = useState<{
     key: string;
@@ -406,11 +408,10 @@ const ObservedOrderBook = memo(function ObservedOrderBook({
   const liveClock = active && !replay && !pausedDepth && !simulated;
   useEffect(() => {
     if (!liveClock) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 500);
+    const timer = setInterval(refreshClock, 500);
     return () => clearInterval(timer);
   }, [liveClock]);
-  const now = replay ? Date.now() : liveNow;
+  const now = Date.now();
   const matchedBase = /^(?:KRK:)?(BTC|ETH)\/?USDT$/.exec(symbol)?.[1];
   const combinedBase = matchedBase === "BTC" || matchedBase === "ETH" ? matchedBase : "";
   const combineBooks = !!combinedBase && (depthPreferences?.combinedMarkets?.includes(combinedBase) ?? false);
@@ -433,7 +434,7 @@ const ObservedOrderBook = memo(function ObservedOrderBook({
     const now = Date.now();
     const refreshAt = recordedDepth ? recordedDepth.observedAt + REPLAY_DEPTH_RETENTION_MS + 1 : through;
     if (refreshAt <= now) return;
-    const timer = setTimeout(() => setNow(Date.now()), refreshAt - now);
+    const timer = setTimeout(refreshClock, refreshAt - now);
     return () => clearTimeout(timer);
   }, [active, replayReady, recordedDepth, through]);
   const displayedDepth = !active ? null : replay ? recordedDepth : pausedDepth?.book ?? book;

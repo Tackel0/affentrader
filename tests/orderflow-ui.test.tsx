@@ -230,6 +230,26 @@ describe("OrderFlowPanel & FootprintInspector UI regression", () => {
     expect(within(tape).getAllByRole("row")).toHaveLength(6);
   });
 
+  it.each([true, false])("validates the first mobile order book frame against current time (fresh=%s)", fresh => {
+    vi.useFakeTimers();
+    vi.setSystemTime(70_000);
+    useChartStore.setState({ orderBook: depth(70_000) });
+    const bounds = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("flow-switch") ? new DOMRect(0, 0, 230, 36) : bounds.call(this);
+    });
+    const frames: string[] = [];
+    render(<Profiler id="book" onRender={() => {
+      const panel = document.querySelector('.orderflow-panel[data-pane="book"] .orderbook');
+      if (panel) frames.push(panel.textContent ?? "");
+    }}><OrderFlowPanel /></Profiler>);
+    act(() => vi.advanceTimersByTime(6500));
+    if (fresh) act(() => useChartStore.setState({ orderBook: depth(Date.now(), 110) }));
+    fireEvent.click(screen.getByRole("button", { name: "Order book" }));
+    expect(frames.length).toBeGreaterThan(0);
+    for (const frame of frames) expect(frame).toContain(fresh ? "Observed bid 110" : "Order book is stale");
+  });
+
   it("suspends hidden phone views and resumes with fresh data or a paused snapshot", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(70_000);

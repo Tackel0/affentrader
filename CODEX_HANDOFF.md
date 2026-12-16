@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Mobiles Orderbuch · Datenalter beim Wechsel aus Time & Sales
+
+- Alle vier GitHub-Jobs für `f13211f` waren erfolgreich. Azure meldete die Revision `affenterminal--r20261216045231-f13211f3` als gesund.
+- In Chromium bei 390 × 844 px erschien beim Einblenden zunächst eine Warnung über veraltete Daten und kurz danach das gefüllte Buch. Zwei Tests mit React Profiler in `tests/orderflow-ui.test.tsx` belegen beide Fehlrichtungen nach 6,5 Sekunden in Time & Sales. Beim ersten Rendern galten frische Daten als ungültig und abgelaufene Daten noch als aktuell.
+- `components/OrderFlowPanel.tsx` prüft die Zeitstempel beim Rendern gegen die aktuelle Uhrzeit. Das Intervall aktualisiert die Anzeige auch ohne neue Marktdaten und bleibt im verborgenen Live-Buch aus. Die Altersgrenzen, der pausierte Schnappschuss und die Replay-Regeln bleiben erhalten.
+- Der kurze Anzeigefehler erklärt den sporadischen 20-Sekunden-Timeout noch nicht sicher. `scripts/verify-mobile-viewports.mjs` protokolliert bei diesem Timeout zusätzlich aktive Ansicht, sichtbare Umsatzliste, Zahl der Buchzeilen, Status und Seitensichtbarkeit. Die Prüfung und ihr Zeitlimit bleiben bestehen.
+- Produktionsbuild, 361 Tests in 36 Dateien und 98 Chromium-Szenarien bestanden. In der separaten Chromium-Messung bei 390 × 844 px waren nach der Korrektur bereits bei der ersten Abfrage alle sechs Testzeilen sichtbar. Biome meldete zwei bestehende Hinweise zu den Effektabhängigkeiten `key` und `depthKey`.
+
 ## Watchlist · Letzter freier Platz in der Symbolsuche
 
 - Alle vier GitHub-Jobs für `a6cb70e` waren erfolgreich. Azure meldete die Revision `affenterminal--r20261216035252-a6cb70e2` als gesund.

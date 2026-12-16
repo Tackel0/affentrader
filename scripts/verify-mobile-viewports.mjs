@@ -1640,7 +1640,18 @@ async function run() {
         await waitForPagePredicate(cdp, '!document.querySelector(".flow-settings-dialog")', "tape filters close");
         await tapWorkspaceTarget(cdp, '.flow-switch button:nth-child(2)', 36);
         await waitForPagePredicate(cdp, `!!document.querySelector('.orderflow-panel[data-pane="book"] .orderbook')`, "order book mounts before depth update");
-        await waitForPagePredicate(cdp, `window.__publishMarketFixture() && !document.querySelector('.trade-tape') && !!document.querySelector('.orderbook .book-view-row')`, "the order book gets the full phone width");
+        try {
+          await waitForPagePredicate(cdp, `window.__publishMarketFixture() && !document.querySelector('.trade-tape') && !!document.querySelector('.orderbook .book-view-row')`, "the order book gets the full phone width");
+        } catch (error) {
+          const state = await cdp.send("Runtime.evaluate", { returnByValue: true, expression: `({
+            pane: document.querySelector('.orderflow-panel')?.dataset.pane,
+            tapeMounted: !!document.querySelector('.trade-tape'),
+            bookRows: document.querySelectorAll('.orderbook .book-view-row').length,
+            status: document.querySelector('.orderbook [role="status"]')?.textContent,
+            visibility: document.visibilityState,
+          })` });
+          throw new Error(`${error.message} (${JSON.stringify(state.result?.value)})`, { cause: error });
+        }
         recordAudit(vp, "/ order book view", await inspectViewportDom(cdp, true));
         await tapWorkspaceTarget(cdp, '.flow-switch button:first-child', 36);
       }
