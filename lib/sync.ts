@@ -182,20 +182,31 @@ export async function saveBeforeLogout(): Promise<void> {
   let unsubscribe: (() => void) | undefined;
   let expired = false;
   const save = async () => {
-    if (store.getState().status === "syncing") {
-      await new Promise<void>(resolve => {
-        unsubscribe = store.subscribe(s => { if (s.status !== "syncing") resolve(); });
-      });
-    }
-    const before = store.getState();
-    if (!expired && active(target) && before.auto && !before.adopt &&
-        (!before.remote || (before.pendingUpload && before.status !== "idle"))) {
-      await checkRemote();
-    }
-    const s = store.getState();
-    if (!expired && active(target) && s.auto && !s.adopt && s.status === "idle" &&
-        s.remote?.revision === s.revision && s.syncedFingerprint !== workspaceFingerprint()) {
-      await pushWorkspace(true);
+    while (!expired && active(target)) {
+      const s = store.getState();
+      if (!s.auto || s.adopt || s.status === "conflict") return;
+      if (s.status === "syncing") {
+        await new Promise<void>(resolve => {
+          unsubscribe = store.subscribe(next => {
+            if (next.status === "syncing") return;
+            unsubscribe?.();
+            unsubscribe = undefined;
+            resolve();
+          });
+        });
+        continue;
+      }
+      // A lost acknowledgement can matter even when the user reverted the edit.
+      const changed = s.syncedFingerprint !== workspaceFingerprint();
+      if (!changed && !s.pendingUpload) return;
+      // A failed peek leaves cached remote metadata behind. Verify it before saving.
+      if (!s.remote || s.status === "offline" || s.status === "error") {
+        if (!await checkRemote()) return;
+        continue;
+      }
+      if (!changed || s.status !== "idle" || s.remote.revision !== s.revision) return;
+      // The menu remains interactive during upload. Only follow up on confirmed writes.
+      if (!await pushWorkspace(true)) return;
     }
   };
   try {

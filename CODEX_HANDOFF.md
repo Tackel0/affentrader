@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Konto · Letzte Änderung während der Abmeldung
+
+- Vorab alle vier GitHub-Jobs für `34b21cd` erfolgreich. Azure bestätigte `affenterminal--r20261216205840-34b21cd5` als gesund.
+- Im isolierten Chromium-Konto wurde beim Abmelden mit verzögertem Upload eine Änderung von dunkel zurück auf hell übergangen. Eine zweite Sitzung las vor der Korrektur Revision 2 mit dunklem Design. Jetzt prüft `saveBeforeLogout` nach bestätigtem Upload erneut auf Änderungen. Die zweite Sitzung las Revision 3 mit hellem Design.
+- Eine fehlgeschlagene Revisionsabfrage konnte trotz wiederhergestellter Verbindung das Speichern beim Abmelden verhindern. Bei ausstehenden Änderungen prüft die App den Stand erneut. Im separaten Browserlauf mit einmaligem HTTP 503 folgten auf die fehlgeschlagene Abfrage eine erfolgreiche Prüfung und genau ein Upload. Bei Konflikten kein Überschreiben. Die Abmeldung wartet insgesamt maximal drei Sekunden. Bei längeren Ausfällen können lokale Änderungen weiterhin unbestätigt bleiben.
+- Drei neue Tests reproduzierten die Fehler vorab, zwei weitere prüfen Konflikte und Zeitlimit. Biome, Produktionsbuild, 407 Tests in 35 Dateien und 98 Chromium-Szenarien bei 360×800, 390×844, 768×1024 und 1440×900 bestanden. Gerätewechsel, mobile Neuanmeldung, Hintergrundwechsel und konkurrierende Speicherungen mit identischen und unterschiedlichen Daten geprüft. Kein physischer Gerätetest. Vorbestehende Änderung an `public/workers/session-profile.js` unverändert ausgeklammert.
+
 ## Konto · Speichern nach der Direktsuche und Börsenfilter
 
 - Vorab alle vier GitHub-Jobs für `166d191` erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261216194726-166d191f`.

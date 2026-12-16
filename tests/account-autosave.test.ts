@@ -302,3 +302,60 @@ it.each(["manual", "logout", "unchanged", "offline", "conflict", "rejected"] as 
     expect(state.pendingUpload).toBeUndefined();
   },
 );
+
+it("saves edits made while the logout upload is waiting for confirmation", async () => {
+  const { saveBeforeLogout } = await import("@/lib/sync");
+  useWorkspaceStore.getState().setTheme("dark");
+  server.mockImplementationOnce(async () => {
+    useWorkspaceStore.getState().setTheme("light");
+    return Response.json({ revision: 3, updatedAt: 300 });
+  }).mockResolvedValueOnce(Response.json({ revision: 4, updatedAt: 400 }));
+  await saveBeforeLogout();
+  expect(server.mock.calls.map(([, init]) => {
+    const payload = JSON.parse(String(init?.body));
+    return [payload.baseRevision, parseWorkspace(payload.data).premium?.state.theme];
+  })).toEqual([[2, "dark"], [3, "light"]]);
+  expect(useAccountSyncStore.getState().syncedFingerprint).toBe(workspaceFingerprint());
+});
+
+it.each(["offline", "error"] as const)("rechecks a failed revision lookup at logout (%s)", async status => {
+  const { checkRemote, saveBeforeLogout } = await import("@/lib/sync");
+  if (status === "offline") server.mockRejectedValueOnce(new Error("connection interrupted"));
+  else server.mockResolvedValueOnce(Response.json({}, { status: 503 }));
+  await checkRemote();
+  expect(useAccountSyncStore.getState()).toMatchObject({ status, remote: { revision: 2 } });
+  useWorkspaceStore.getState().setTheme("dark");
+  server.mockResolvedValueOnce(Response.json({ revision: 2, updatedAt: 100 }));
+  await saveBeforeLogout();
+  expect(server.mock.calls.map(([url, init]) => init?.method ?? url)).toEqual([
+    "/api/sync?peek=1", "/api/sync?peek=1", "PUT",
+  ]);
+  expect(useAccountSyncStore.getState()).toMatchObject({ revision: 3, syncedFingerprint: workspaceFingerprint() });
+});
+
+it("keeps a single logout deadline and never starts another write after timeout", async () => {
+  const { saveBeforeLogout } = await import("@/lib/sync");
+  useWorkspaceStore.getState().setTheme("dark");
+  server.mockImplementationOnce(async () => {
+    await new Promise(resolve => setTimeout(resolve, 3100));
+    return Response.json({ revision: 3, updatedAt: 300 });
+  });
+  const done = vi.fn();
+  const logout = saveBeforeLogout().then(done);
+  useWorkspaceStore.getState().setTheme("light");
+  await vi.advanceTimersByTimeAsync(3000);
+  await logout;
+  expect(done).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(server).toHaveBeenCalledOnce();
+  expect(useAccountSyncStore.getState().syncedFingerprint).not.toBe(workspaceFingerprint());
+});
+
+it("does not overwrite a different account revision found during logout recovery", async () => {
+  const { saveBeforeLogout } = await import("@/lib/sync");
+  useAccountSyncStore.setState({ status: "offline" });
+  useWorkspaceStore.getState().setTheme("dark");
+  await saveBeforeLogout();
+  expect(useAccountSyncStore.getState().status).toBe("conflict");
+  expect(server.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+});
