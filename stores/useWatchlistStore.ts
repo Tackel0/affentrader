@@ -54,6 +54,10 @@ interface WatchlistState {
 const MAX_LIST_ROWS = 1100;
 const countSymbols = (entries: readonly string[]) =>
   entries.filter((e) => !isSection(e)).length;
+export function remainingWatchlistSlots(entries: readonly string[]) {
+  return Math.max(0, Math.min(MAX_LIST_ROWS - entries.length, MAX_LIST_SYMBOLS - countSymbols(entries)));
+}
+
 export const useWatchlistStore = create<WatchlistState>()(
   persist(
     (set, get) => ({
@@ -170,20 +174,16 @@ export const useWatchlistStore = create<WatchlistState>()(
         get().addSymbols([symbol]);
       },
       addSymbols: (symbols, listId) => {
-        let added = 0;
-        set((s) => ({
-          lists: s.lists.map((l) => {
-            if (l.id !== (listId ?? s.activeId)) return l;
-            const have = new Set(l.symbols);
-            const room = Math.min(MAX_LIST_ROWS - l.symbols.length, MAX_LIST_SYMBOLS - countSymbols(l.symbols));
-            const fresh = [...new Set(symbols)]
-              .filter((x) => !have.has(x))
-              .slice(0, Math.max(0, room));
-            added = fresh.length;
-            return fresh.length ? { ...l, symbols: [...l.symbols, ...fresh] } : l;
-          }),
-        }));
-        return added;
+        const { lists, activeId } = get();
+        const target = lists.find(list => list.id === (listId ?? activeId));
+        if (!target) return 0;
+        const room = remainingWatchlistSlots(target.symbols);
+        if (!room) return 0;
+        const have = new Set(target.symbols);
+        const fresh = [...new Set(symbols)].filter(symbol => !have.has(symbol)).slice(0, room);
+        if (!fresh.length) return 0;
+        set({ lists: lists.map(list => list === target ? { ...list, symbols: [...list.symbols, ...fresh] } : list) });
+        return fresh.length;
       },
       addSection: (name) =>
         set((s) => ({
@@ -214,8 +214,7 @@ export const useWatchlistStore = create<WatchlistState>()(
         const existing = new Set(target.symbols);
         const incoming = [...moving].filter(id => !existing.has(id));
         // Check the entire batch before removing anything from the source.
-        if (countSymbols(target.symbols) + incoming.length > MAX_LIST_SYMBOLS ||
-            target.symbols.length + incoming.length > MAX_LIST_ROWS) return "full";
+        if (incoming.length > remainingWatchlistSlots(target.symbols)) return "full";
 
         const sourceFlags = { ...source.flags };
         const targetFlags = { ...target.flags };

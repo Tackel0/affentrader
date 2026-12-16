@@ -27,6 +27,7 @@ import type { YahooChart } from "@/lib/market/yahoo";
 import { parseTerminalCommand } from "@/lib/terminal/commands";
 import { NoiseMeterPanel, NumericPctInput } from "@/components/NoiseMeterPanel";
 import { ResearchTerminal } from "@/components/ResearchTerminal";
+import { useWatchlistStore } from "@/stores/useWatchlistStore";
 import { useChartStore } from "@/stores/useChartStore";
 
 function makeWeekdayDates(count: number, startIso = "2024-01-02"): string[] {
@@ -1027,6 +1028,23 @@ describe("NoiseMeterPanel & ResearchTerminal UI", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+  });
+
+  it("reports a full watchlist instead of confirming a failed addition", async () => {
+    const original = useWatchlistStore.getState();
+    const toasts = useChartStore.getState().toasts;
+    try {
+      const symbols = Array.from({ length: 1000 }, (_, i) => `TEST${i}USDT`);
+      useWatchlistStore.setState({ activeId: "a", lists: [{ id: "a", name: "A", symbols }] });
+      const { findByTitle } = render(<NoiseMeterPanel initialTicker="SPY" />);
+      fireEvent.click(await findByTitle("SPY zur aktiven Watchlist hinzufügen"));
+      expect(useChartStore.getState().toasts.at(-1)?.tone).toBe("error");
+      expect(useWatchlistStore.getState().lists[0].symbols).toBe(symbols);
+    } finally {
+      cleanup();
+      useWatchlistStore.setState(original);
+      useChartStore.setState({ toasts });
+    }
   });
 
   it("renders executive overview, expected next-day volatility, Close default basis, and multi-day Muster-Scanner with zero refetches", async () => {

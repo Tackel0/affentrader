@@ -319,3 +319,32 @@ it("cancels a pending keyboard search without leaking the seed into the next sea
     expect(useChartStore.getState().searchSeed).toBe("B");
   } finally { window.removeEventListener("keydown", typeToSearch); }
 });
+
+it.each(["symbols", "rows"])("stops offering additions at the watchlist limit for %s and recovers when space opens", async limit => {
+  loadCatalog.mockResolvedValueOnce(SYMBOLS);
+  const entries = Array.from({ length: limit === "symbols" ? 999 : 1099 }, (_, i) =>
+    limit === "symbols" ? `TEST${i}USDT` : `###Section ${i}`);
+  useWatchlistStore.setState({ activeId: "a", lists: [{ id: "a", name: "A", symbols: entries }] });
+  useChartStore.setState({ searchOpen: true, searchTarget: "watchlist" });
+  const { container, getByRole } = render(<SymbolSearch />);
+  await act(async () => {});
+  const input = getByRole("textbox", { name: "Search symbols" });
+  fireEvent.change(input, { target: { value: "BINANCE:BTCUSDT" } });
+  const row = container.querySelector<HTMLButtonElement>(".symbol-result.highlighted")!;
+  fireEvent.click(row);
+  expect(row.querySelector(".lucide-check")).not.toBeNull();
+  expect(container.querySelector(".modal-footnote")?.textContent).toContain("Watchlist voll");
+  fireEvent.change(input, { target: { value: "BINANCE:ETHUSDT" } });
+  const next = container.querySelector<HTMLButtonElement>(".symbol-result.highlighted")!;
+  expect(next.disabled).toBe(true);
+  expect(next.querySelector(".lucide-plus")).toBeNull();
+  const before = useWatchlistStore.getState().lists;
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(useWatchlistStore.getState().lists).toBe(before);
+  act(() => useWatchlistStore.getState().removeSymbol("BTCUSDT"));
+  expect(next.disabled).toBe(false);
+  expect(next.querySelector(".lucide-plus")).not.toBeNull();
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(useWatchlistStore.getState().lists[0].symbols.at(-1)).toBe("ETHUSDT");
+  expect(useChartStore.getState().searchOpen).toBe(true);
+});

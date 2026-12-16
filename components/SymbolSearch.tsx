@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, Plus, Check, SlidersHorizontal, ArrowUp, ArrowDown, RotateCcw, X } from "lucide-react";
 import { useChartStore } from "@/stores/useChartStore";
-import { useWatchlistStore } from "@/stores/useWatchlistStore";
+import { remainingWatchlistSlots, useWatchlistStore } from "@/stores/useWatchlistStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import { SYMBOLS, formatPrice } from "@/lib/symbols";
 import { binanceEquity } from "@/lib/market/binanceEquities";
@@ -76,6 +76,8 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   const watchSymbols = useWatchlistStore((state) => target === "watchlist"
     ? state.lists.find((list) => list.id === state.activeId)?.symbols
     : undefined);
+  const watchMembers = useMemo(() => watchSymbols && new Set(watchSymbols), [watchSymbols]);
+  const watchFull = useMemo(() => watchSymbols !== undefined && remainingWatchlistSlots(watchSymbols) === 0, [watchSymbols]);
   const [query, setQuery] = useState(() => useChartStore.getState().searchSeed ?? ""),
     [debounced, setDebounced] = useState(""),
     [category, setCategory] = useState<AssetCategory>("All"),
@@ -284,6 +286,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     || (needsSnapshots && sources.includes("binance") && loading)
     || (needsSnapshots && sources.includes("kraken") && quotesLoading && !results.length);
   const choose = (row: Row) => {
+    if (watchFull || watchMembers?.has(row.symbol)) return;
     if ((row.symbol.startsWith("IEX:") || row.symbol.startsWith("SIP:")) && row.name !== direct?.name) registerSymbolInfo({ symbol: row.symbol, name: row.name, exchange: row.venue, currency: "USD", type: row.type ?? "stock", delayed: row.symbol.startsWith("SIP:"), timezone: "America/New_York" });
     if (row.symbol.startsWith("YF:") && !symbolInfo(row.symbol)) {
       const wanted = row.type ?? "stock";
@@ -541,6 +544,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
             data-active={idx === clampedIndex ? "true" : undefined}
             id={`symbol-result-${idx}`}
             key={s.symbol}
+            disabled={watchFull || watchMembers?.has(s.symbol)}
             onMouseMove={() => setActiveSymbol(s.symbol)}
             onClick={() => choose(s)}
           >
@@ -555,9 +559,9 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
             </span>
             <SearchQuote symbol={s.symbol} snapshot={s.price} />
             {target === "watchlist" ? (
-              watchSymbols?.includes(s.symbol) ? (
+              watchMembers?.has(s.symbol) ? (
                 <Check size={16} className="positive" />
-              ) : (
+              ) : watchFull ? null : (
                 <Plus size={16} />
               )
             ) : null}
@@ -593,7 +597,9 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
         ) : null}
       </div>
       <div className="modal-footnote">
-        {searching
+        {watchFull ? (
+          <span role="status" className="watchlist-full">Watchlist voll. Einträge entfernen oder Liste wechseln.</span>
+        ) : searching
           ? "Searching…"
           : market === "all"
             ? isDefaultPriority ? "Exakte Treffer zuerst · Sortiert nach 24h-Umsatz" : "Exakte Treffer zuerst · Eigene Börsenreihenfolge"

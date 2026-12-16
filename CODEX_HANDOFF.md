@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Watchlist · Letzter freier Platz in der Symbolsuche
+
+- Alle vier GitHub-Jobs für `a6cb70e` waren erfolgreich. Azure meldete die Revision `affenterminal--r20261216035252-a6cb70e2` als gesund.
+- Drei Regressionstests reproduzierten aktive Plus-Schaltflächen trotz voller Liste und eine falsche Erfolgsmeldung im Noise Meter. In `stores/useWatchlistStore.ts` berechnet `remainingWatchlistSlots` den Platz bis 1.000 Symbole oder 1.100 Zeilen inklusive Abschnittstiteln. Das Hinzufügen von Duplikaten oder zu einer vollen Liste löst keinen Schreibzugriff mehr aus.
+- `components/SymbolSearch.tsx` zeigt bei Erreichen eines Limits im bestehenden Fußbereich „Watchlist voll“ an. Die Pluszeichen entfallen, Häkchen bleiben erhalten. Klick und Eingabetaste respektieren die Sperre. Wird ein Platz frei, ist das Hinzufügen wieder möglich. Die normale Chartsuche bleibt unabhängig vom Listenlimit. `components/NoiseMeterPanel.tsx` bestätigt nur tatsächlich hinzugefügte Symbole.
+- Produktionsbuild und 272 Tests in 21 Dateien bestanden. Im ersten Chromium-Lauf trat beim mobilen Orderbuch ein Timeout auf. Der unveränderte zweite Lauf bestand alle 98 Szenarien. Ursache des sporadischen Timeouts offen. Ein separater Test mit 1.099 Abschnittszeilen und einem freien Platz bestätigte bei 360 × 800, 390 × 844 und 1440 × 900 px den sichtbaren Hinweis, das Häkchen und die gesperrten Ergebnisse. Biome meldet sechs bereits vorhandene Hinweise zu Effektabhängigkeiten und einer unnötigen Unterdrückung.
+
 ## Mobile Watchlist · Symboldetails und Preisalarm
 
 - Alle vier GitHub-Jobs für `2cd4c89` waren erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261216025358-2cd4c890`.

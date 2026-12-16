@@ -975,7 +975,11 @@ function NoiseMeterQuickActions({
         title={inWatchlist ? `${ticker} ist in der aktiven Watchlist` : `${ticker} zur aktiven Watchlist hinzufügen`}
         onClick={() => {
           if (inWatchlist) return;
-          useWatchlistStore.getState().addSymbol(symbolId);
+          const added = useWatchlistStore.getState().addSymbols([symbolId]);
+          if (!added) {
+            useChartStore.getState().toast("Watchlist voll", "Einträge entfernen oder Liste wechseln.", "error");
+            return;
+          }
           useChartStore.getState().toast("Watchlist", `${ticker} zur aktiven Watchlist hinzugefügt.`, "success");
         }}
       >

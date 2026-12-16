@@ -6049,6 +6049,15 @@ body {
   gap: 10px;
   border-bottom-color: color-mix(in srgb, var(--border) 60%, transparent);
 }
+.search-modal .symbol-result:disabled {
+  opacity: 0.8;
+  cursor: default;
+}
+.search-modal .watchlist-full {
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+}
 .search-modal .symbol-result.highlighted {
   background: color-mix(in srgb, var(--accent) 9%, transparent);
   box-shadow: inset 3px 0 var(--accent);
