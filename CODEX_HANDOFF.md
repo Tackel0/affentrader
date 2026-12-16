@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Volumenprofil · Stabiler Rand beim Verschieben
+
+- Alle vier GitHub-Jobs für `95e9329` bestanden. Azure meldete `affenterminal--r20261216084926-95e9329d` als gesund.
+- Beim Verschieben um 0,2 CSS-Pixel über den linken oder rechten Rand sprang der Histogrammanker um 3,9 Pixel. Der gemeinsame Renderer für Sitzungs- und rollierende Profile reserviert jetzt an beiden Seiten durchgehend 4 Pixel vor der Breitenberechnung. Im rollierenden Test beginnt der nutzbare Bereich dadurch bei 4 statt 3 Pixeln. Die Prozenteinstellung und die Volumendaten bleiben unverändert.
+- Beide neuen Regressionstests schlugen vorab fehl. Anschließend bestanden Biome, Produktionsbuild und 278 Tests in 22 Dateien. Eine separate Chromium-Canvas-Messung mit einer Testzeile ergab 0 Pixel Ankersprung in 144 Kombinationen aus 360/390/768/1440 Pixel Breite, Pixeldichte 1/2/3, Profilbreite 5/30/100 %, beiden Profiltypen und beiden Ankerseiten.
+- Im ersten Browserlauf kam es beim Schließen des mobilen Preisalarms per Escape zu einem Timeout (`cancel alert back to watchlist`). Im unveränderten zweiten Lauf bestanden alle 98 Szenarien. Ursache offen, bei Wiederholung Fokus und Dialogstatus prüfen.
+
 ## Watchlist · Tastaturauswahl in der Symbolsuche
 
 - Alle vier Jobs für `600cb57` waren erfolgreich. Azure meldete `affenterminal--r20261216074757-600cb570` als gesund.

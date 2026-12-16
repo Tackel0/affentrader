@@ -41,8 +41,9 @@ export function paintVolumeProfiles(ctx: CanvasRenderingContext2D, args: Rendere
     if (right < 0 || left > coords.width || right <= left) continue;
     const observedRight = payload.kind === "rolling" ? right : session.end > (model.lastTrade ?? -Infinity) ? coords.timeToX(session.lastTrade) + 3 : right;
     const profileRight = Math.min(right, observedRight);
-    const visibleLeft = left < 0 ? 4 : left;
-    const visibleRight = profileRight > coords.width ? coords.width - 4 : profileRight;
+    // Clamp before computing the span so panning across either edge cannot snap the anchor.
+    const visibleLeft = Math.max(4, left);
+    const visibleRight = Math.min(coords.width - 4, profileRight);
     const visibleSpan = Math.max(0, visibleRight - visibleLeft);
     const direction = style.placement === "Session start" ? 1 : -1;
     const anchor = direction === 1 ? visibleLeft : visibleRight;

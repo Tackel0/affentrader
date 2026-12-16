@@ -98,5 +98,5 @@ it("uses the requested rolling width at the last bar instead of capping it at 22
   const rectangles: number[][] = [], ctx = { save() {}, restore() {}, fillRect: (...v: number[]) => rectangles.push(v), beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fillText() {}, measureText: () => ({ width: 10 }) } as unknown as CanvasRenderingContext2D;
   const args = { coords: { width: 1100, timeToX: (t: number) => (t - base) / minute * 100, priceToY: (p: number) => 300 - p }, bounds: { top: 0, height: 400 }, scale: {}, theme: { background: "white", textColor: "black" } } as unknown as RendererLayerArgs;
   paintVolumeProfiles(ctx, args, h.channel().current!, () => true);
-  expect(Math.max(...rectangles.map(v => v[2]))).toBeCloseTo(298.2); expect(rectangles.some(v => Math.abs(v[0] + v[2] - 997) < 1e-6)).toBe(true); h.native.stop();
+  expect(Math.max(...rectangles.map(v => v[2]))).toBeCloseTo((997 - 4) * 0.3); expect(rectangles.some(v => Math.abs(v[0] + v[2] - 997) < 1e-6)).toBe(true); h.native.stop();
 });

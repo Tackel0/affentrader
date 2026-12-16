@@ -265,3 +265,25 @@ it.each([false, true])("keeps the POC readable when only one label fits (inverte
   expect(Number(labels[0].values[2])).toBeLessThanOrEqual(80);
   expect(calls.filter(call => call.kind === "line")).toHaveLength(3);
 });
+
+it.each(["Session start", "Session end"] as const)("keeps the %s anchor and width stable when panning across the pane edge", placement => {
+  const style = { ...preferences(), placement, widthPercent: 50 };
+  const model = buildSessionVolumeProfiles([tick("a", 0, 100), tick("b", day - 1, 101, 2)], style, "BTCUSDT");
+  for (const width of [360, 390, 768, 1440]) {
+    const start = placement === "Session start";
+    const measure = (offset: number) => {
+      const view = args();
+      Object.assign(view.coords, { width });
+      view.coords.timeToX = time => (start ? -3 : width + 3 - 120) + offset + time / day * 120;
+      const { ctx, calls } = canvas();
+      paintVolumeProfiles(ctx, view, { model, style }, () => true);
+      const rects = calls.filter(call => call.kind === "rect").map(call => call.values as number[]);
+      const left = Math.min(...rects.map(rect => rect[0]));
+      const right = Math.max(...rects.map(rect => rect[0] + rect[2]));
+      return { anchor: start ? left : right, width: right - left };
+    };
+    const before = measure(-0.1), after = measure(0.1);
+    expect(Math.abs(after.anchor - before.anchor)).toBeLessThanOrEqual(0.21);
+    expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(0.11);
+  }
+});
