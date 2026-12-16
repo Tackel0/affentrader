@@ -385,3 +385,40 @@ it("skips existing watchlist members with both arrows and clears selection when 
   expect(selected()).toBeNull();
   expect(input.hasAttribute("aria-activedescendant")).toBe(false);
 });
+
+it.each([
+  ["Stocks", "AAPL", "chart"],
+  ["ETFs", "SPY", "watchlist"],
+] as const)("uses the enabled equity source after reopening %s with Yahoo disabled", async (tab, ticker, target) => {
+  loadCatalog.mockResolvedValue(SYMBOLS);
+  useWorkspaceStore.getState().setSearchPreferences({ enabledExchanges: ["alpaca"] });
+  useChartStore.setState({ searchOpen: true, searchTarget: target, searchSeed: ticker });
+  const { container, getByRole } = render(<SymbolSearch />);
+  fireEvent.click(getByRole("tab", { name: tab }));
+  const feed = getByRole("combobox", { name: "Equity data source" }) as HTMLSelectElement;
+  expect(feed.value).toBe("iex");
+  expect(feed.options[0].disabled).toBe(true);
+  await waitFor(() => expect(container.querySelector(".result-exchange")?.textContent).toContain("IEX"));
+  act(() => useWorkspaceStore.getState().setSearchPreferences({ enabledExchanges: ["yahoo"] }));
+  expect(feed.value).toBe("yahoo");
+  expect(container.querySelector(".result-exchange")?.textContent).toContain("Yahoo Finance");
+});
+
+it("temporarily follows the equity provider prefix without overwriting the selected feed", async () => {
+  loadCatalog.mockResolvedValue(SYMBOLS);
+  useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
+  const { container, getByRole } = render(<SymbolSearch />);
+  fireEvent.click(getByRole("tab", { name: "Stocks" }));
+  const feed = getByRole("combobox", { name: "Equity data source" }) as HTMLSelectElement;
+  fireEvent.change(feed, { target: { value: "sip" } });
+  const input = getByRole("textbox", { name: "Search symbols" });
+  fireEvent.change(input, { target: { value: "yahoo:AAPL" } });
+  expect(feed.value).toBe("yahoo");
+  expect(container.querySelector(".result-exchange")?.textContent).toContain("Yahoo Finance");
+  fireEvent.change(input, { target: { value: "AAPL" } });
+  expect(feed.value).toBe("sip");
+  expect(container.querySelector(".result-exchange")?.textContent).toContain("SIP");
+  await act(async () => useWorkspaceStore.getState().setSearchPreferences({ enabledExchanges: ["binance"] }));
+  expect(container.querySelector(".symbol-result")).toBeNull();
+  expect(container.querySelector(".empty-state")?.textContent).toContain("Yahoo Finance oder Alpaca");
+});

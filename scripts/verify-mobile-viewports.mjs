@@ -2640,6 +2640,14 @@ async function run() {
         const sync = JSON.parse(localStorage.getItem(${JSON.stringify(prefix + "affentrader-account-sync-v1")}))?.state;
         return sync?.revision >= 1 && !sync.adopt && document.querySelector('[aria-label="Main menu"]');
       })()`, "account has adopted the first device's workspace");
+      await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".workspace-toolbar .symbol-selector").click()' });
+      await waitForPagePredicate(cdp, '!!document.querySelector(".search-venue-toggle")', "desktop exchange filter");
+      await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".search-venue-toggle").click()' });
+      await waitForPagePredicate(cdp, '!!document.querySelector(".search-exchange-chips")', "exchange choices");
+      await cdp.send("Runtime.evaluate", { expression: `[...document.querySelectorAll(".search-exchange-chip")].find(b => b.textContent.trim() === "Yahoo Finance").click()` });
+      await waitForPagePredicate(cdp, `[...document.querySelectorAll(".search-exchange-chip")].some(b => b.textContent.trim() === "Yahoo Finance" && b.getAttribute("aria-pressed") === "false")`, "Yahoo disabled");
+      await cdp.send("Runtime.evaluate", { expression: `document.querySelector('.search-modal [aria-label="Close dialog"]').click()` });
+      await waitForPagePredicate(cdp, '!document.querySelector(".search-modal")', "desktop search closed");
       await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".interval-picker .interval-button").click()' });
       await waitForPagePredicate(cdp, '!!document.querySelector(".interval-custom input")', "desktop custom interval field");
       await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".interval-custom input").focus()' });
@@ -2682,6 +2690,14 @@ async function run() {
         "a fresh mobile login restores theme and symbol-only watchlist");
       await waitForPagePredicate(cdp, '!!document.querySelector(".chart-section") && !document.body.innerText.includes("Chart Grid encountered an error")',
         "the restored equity chart renders with incomplete market metadata");
+      await tapWorkspaceTarget(cdp, ".phone-chart-actions .symbol-selector", 36);
+      await waitForPagePredicate(cdp, '!!document.querySelector(".search-modal .market-tabs")', "mobile market tabs");
+      await cdp.send("Runtime.evaluate", { expression: `[...document.querySelectorAll(".market-tabs button")].find(b => b.textContent === "Stocks").click()` });
+      await waitForPagePredicate(cdp, `document.querySelector(".exchange-select select")?.value === "iex"
+        && document.querySelector(".exchange-select select").getBoundingClientRect().height >= 44
+        && document.querySelector(".result-exchange")?.textContent.includes("IEX")`, "mobile stocks respect the synced exchange filter");
+      await tapWorkspaceTarget(cdp, '.search-modal [aria-label="Close dialog"]', 44);
+      await waitForPagePredicate(cdp, '!document.querySelector(".search-modal")', "mobile search closed");
       await waitForPagePredicate(cdp, '!!document.querySelector(".phone-chart-actions .interval-button")', "mobile interval picker");
       await tapWorkspaceTarget(cdp, ".phone-chart-actions .interval-button", 36);
       await waitForPagePredicate(cdp, `[...document.querySelectorAll(".interval-grid button")].some(button => button.textContent === "7m")`,

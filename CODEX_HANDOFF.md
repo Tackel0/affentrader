@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Konto · Speichern nach der Direktsuche und Börsenfilter
+
+- Vorab alle vier GitHub-Jobs für `166d191` erfolgreich. Azure bestätigte die gesunde Revision `affenterminal--r20261216194726-166d191f`.
+- Im isolierten Chromium-Test fehlten nach Öffnen der Suche, Abschalten von Yahoo und sofortigem Logout in vier Versuchen die neuen Einstellungen. 28 Bildanfragen belegten Verbindungen, der Sync-Upload wartete in einer Messung über sechs Sekunden. Die Abmeldung wartet weiterhin höchstens drei Sekunden. Suchtreffer laden jetzt nur sichtbare Icons mit bis zu drei parallelen Anfragen. Nicht mehr benötigte wartende Einträge entfallen. Bei langsamer oder fehlender Verbindung bleibt das Zeitlimit relevant.
+- Drei UI-Tests zeigten vorab eine falsche Datenquelle trotz gespeicherter Börsenfilter oder explizitem Präfix. Aktien und ETFs berücksichtigen diese nun bei der Quellenauswahl. Die manuelle Auswahl bleibt beim Entfernen eines Präfixes erhalten. Die Auswahl ist auf Touch-Geräten mindestens 44 statt 19 Pixel hoch. Keine Änderung an Zugangsdaten oder den Berechtigungen für Marktdaten.
+- Nach dem Fix bestanden drei Wiederholungen mit sofortiger Abmeldung, zweiter Sitzung und mobiler Neuanmeldung. Lokale PUT-Antworten nach 23 bis 106 ms. Filter, 7m-Favorit und Design blieben erhalten. Aktien und ETFs zeigten IEX bei deaktiviertem Yahoo auf 360×800, 390×844, 768×1024 und 1440×900. Der permanente Browserlauf prüft den Filter nach Neuanmeldung. Separate Tests für Hintergrundwechsel und Konflikte bestanden. Kein physischer Gerätetest.
+- Produktionsbuild, 402 Tests in 35 Dateien und 98 Chromium-Szenarien bestanden. Biome meldet dieselben drei Hook-Warnungen in `SymbolSearch.tsx` wie vor der Änderung. Vorbestehende lokale Änderung an `public/workers/session-profile.js` unverändert ausgeklammert.
+
 ## Sichtbares Volumenprofil · Balkenbreite beim vertikalen Zoom
 
 - Alle vier GitHub-Jobs für `e23259d` erfolgreich. Azure meldete `affenterminal--r20261216185334-e23259d6` als gesund.

@@ -2908,3 +2908,10 @@ button.dom-size:enabled:hover {
   color: var(--text);
   font-weight: 600;
 }
+
+@media (pointer: coarse), (max-width: 768px) {
+  .search-modal .exchange-select select,
+  .search-modal .exchange-select .button {
+    min-height: 44px;
+  }
+}

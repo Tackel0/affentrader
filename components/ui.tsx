@@ -10,6 +10,7 @@ import {
 } from "react";
 import { X } from "lucide-react";
 import { getSymbol } from "@/lib/symbols";
+import { requestSearchIcon } from "@/lib/market/searchIcons";
 import { assetIconUrl } from "@/lib/assetIcon";
 export function IconButton({
   label,
@@ -131,18 +132,34 @@ const failedAssetIcons = new Set<string>();
 export const AssetBadge = memo(function AssetBadge({
   symbol,
   size = "small",
+  searchResult = false,
 }: {
   symbol: string;
+  searchResult?: boolean;
   size?: "xs" | "small" | "large";
 }) {
   const asset = getSymbol(symbol);
   const src = assetIconUrl(symbol);
+  const badge = useRef<HTMLSpanElement>(null);
   const [state, setState] = useState<"idle" | "loaded" | "error">(() =>
     loadedAssetIcons.has(src) ? "loaded" : failedAssetIcons.has(src) ? "error" : "idle",
   );
   useEffect(() => {
     setState(loadedAssetIcons.has(src) ? "loaded" : failedAssetIcons.has(src) ? "error" : "idle");
-  }, [src]);
+    if (!searchResult || !badge.current || loadedAssetIcons.has(src) || failedAssetIcons.has(src)) return;
+    const request = () => requestSearchIcon(src, loaded => {
+      (loaded ? loadedAssetIcons : failedAssetIcons).add(src);
+      setState(loaded ? "loaded" : "error");
+    });
+    if (typeof IntersectionObserver === "undefined") return request();
+    let cancel: (() => void) | undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) cancel ??= request();
+      else { cancel?.(); cancel = undefined; }
+    });
+    observer.observe(badge.current);
+    return () => { observer.disconnect(); cancel?.(); };
+  }, [src, searchResult]);
   const fallback =
     asset.base === "BTC"
       ? "₿"
@@ -153,6 +170,7 @@ export const AssetBadge = memo(function AssetBadge({
           : asset.base.slice(0, 1);
   return (
     <span
+      ref={badge}
       className={`asset-badge ${size}${state === "loaded" ? " has-image" : ""}`}
       style={{
         background: `${asset.color}1b`,
@@ -161,7 +179,7 @@ export const AssetBadge = memo(function AssetBadge({
       }}
     >
       <span className="asset-badge-fallback" aria-hidden="true">{fallback}</span>
-      {state !== "error" ? (
+      {state !== "error" && (!searchResult || loadedAssetIcons.has(src)) ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           key={src}

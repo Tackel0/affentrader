@@ -69,10 +69,6 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     [searchPreferences.enabledExchanges],
   );
   const alpacaEnabled = useAlpacaStore(state => state.enabled);
-  const feed = equityFeed === "sip" && target === "watchlist" ? "yahoo" : equityFeed;
-  const alpaca = useCallback((m: SearchMarket) => feed !== "yahoo" && (m === "stock" || m === "etf"), [feed]);
-  const equitySymbol = feed === "sip" ? sipSymbol : iexSymbol;
-  const equityVenue = feed === "sip" ? "SIP · Alpaca" : "IEX · Alpaca";
   const watchSymbols = useWatchlistStore((state) => target === "watchlist"
     ? state.lists.find((list) => list.id === state.activeId)?.symbols
     : undefined);
@@ -84,7 +80,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     [market, setMarket] = useState<SearchMarket>("all"),
     [catalog, setCatalog] = useState<MarketSymbol[]>(SYMBOLS),
     [remote, setRemote] = useState<{ query: string; hits: YahooSearchHit[] }>({ query: "", hits: [] }),
-    [exchange, setExchange] = useState("all"),
+    [selectedExchange, setExchange] = useState("all"),
     [dex, setDex] = useState("all"),
     [perps, setPerps] = useState<HyperliquidAsset[]>([]),
     [snapshots, setSnapshots] = useState<SearchMarketSnapshots>(),
@@ -104,6 +100,17 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   const sources = useMemo(() => venue
     ? searchPreferences.enabledExchanges.filter(id => id === venue)
     : searchPreferences.enabledExchanges, [venue, searchPreferences.enabledExchanges]);
+  // Apply the saved filter and any query prefix without losing the user's current feed choice.
+  const yahooAvailable = sources.includes("yahoo");
+  const alpacaAvailable = sources.includes("alpaca");
+  const noEquitySource = (market === "stock" || market === "etf") && !yahooAvailable && !alpacaAvailable;
+  const preferred = equityFeed === "sip" && target === "watchlist" ? "yahoo" : equityFeed;
+  const feed = !alpacaAvailable ? "yahoo" : preferred === "yahoo" && !yahooAvailable ? "iex" : preferred;
+  const exchange = feed === "yahoo" ? selectedExchange : "all";
+  const alpaca = useCallback((m: SearchMarket) => feed !== "yahoo" && (m === "stock" || m === "etf"), [feed]);
+  const equitySymbol = feed === "sip" ? sipSymbol : iexSymbol;
+  const equityVenue = feed === "sip" ? "SIP · Alpaca" : "IEX · Alpaca";
+
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const close = useCallback(
@@ -498,9 +505,16 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
           ))}
         </div>
       ) : null}
-      {market === "stock" || market === "etf" ? (
+      {(market === "stock" || market === "etf") && !noEquitySource ? (
         <div className="exchange-select">
-          <label>Data source<select aria-label="Equity data source" value={feed} onChange={event => { setEquityFeed(event.target.value as typeof equityFeed); setExchange("all"); }}><option value="yahoo">Yahoo Finance · delayed</option><option value="iex">Alpaca · IEX only</option>{target === "chart" && <option value="sip">Alpaca · delayed SIP history</option>}</select></label>
+          <label>Data source
+            <select aria-label="Equity data source" value={feed}
+              onChange={event => { setEquityFeed(event.target.value as typeof equityFeed); setExchange("all"); }}>
+              <option value="yahoo" disabled={!yahooAvailable}>Yahoo Finance · delayed</option>
+              <option value="iex" disabled={!alpacaAvailable}>Alpaca · IEX only</option>
+              {target === "chart" && <option value="sip" disabled={!alpacaAvailable}>Alpaca · delayed SIP history</option>}
+            </select>
+          </label>
           {alpaca(market) ? <button type="button" className="button" onClick={() => { close(); useAlpacaStore.setState({ open: true }); }}>Alpaca connection…</button> :
           <label>
             Exchange
@@ -540,7 +554,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
       ) : null}
       <div className="search-caption">
         <span>SYMBOL / NAME</span>
-        <span>{market === "all" ? "PRICE" : market === "crypto" ? "SPOT" : market === "perps" ? "PERPETUAL" : alpaca(market) ? `${equityVenue.toUpperCase()} · ALPACA KEY REQUIRED` : "YAHOO FINANCE · DELAYED"}</span>
+        <span>{market === "all" ? "PRICE" : market === "crypto" ? "SPOT" : market === "perps" ? "PERPETUAL" : noEquitySource ? "" : alpaca(market) ? `${equityVenue.toUpperCase()} · ALPACA KEY REQUIRED` : "YAHOO FINANCE · DELAYED"}</span>
       </div>
       <div id="symbol-search-results" aria-busy={searching} className="search-results" ref={resultsRef}>
         {results.map((s, idx) => (
@@ -554,7 +568,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
             onMouseMove={() => setActiveSymbol(s.symbol)}
             onClick={() => choose(s)}
           >
-            <AssetBadge symbol={s.symbol} />
+            <AssetBadge symbol={s.symbol} searchResult />
             <span className="asset-copy">
               <strong>
                 {s.base}
@@ -598,6 +612,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
                 </button>
               </>
             ) : venue && !enabledExchanges.has(venue) ? `${searchExchangeLabel(venue)} ist im Börsenfilter deaktiviert.`
+            : noEquitySource ? venue ? "Dieses Börsenpräfix passt nicht zu Aktien oder ETFs." : "Yahoo Finance oder Alpaca im Börsenfilter aktivieren."
             : searching ? "Searching…" : `No symbols match “${query.trim()}”.`}
           </div>
         ) : null}
@@ -613,7 +628,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
             ? "Spot markets from Binance, Kraken and Bybit."
             : market === "perps"
               ? "Perpetual markets from Hyperliquid and Bybit. Equity perpetuals are separate from listed shares."
-              : alpaca(market) ? feed === "sip" ? "Consolidated US stock history with a 16-minute cutoff. Alpaca credentials are required." : "Real-time IEX trades and minute bars. Account key required in Market data connections. 30-symbol stream limit." : "Stocks, ETFs, indices and forex come from Yahoo Finance and are typically delayed 15 minutes for US exchanges."}
+              : noEquitySource ? null : alpaca(market) ? feed === "sip" ? "Consolidated US stock history with a 16-minute cutoff. Alpaca credentials are required." : "Real-time IEX trades and minute bars. Account key required in Market data connections. 30-symbol stream limit." : "Stocks, ETFs, indices and forex come from Yahoo Finance and are typically delayed 15 minutes for US exchanges."}
         {needsBybit && bybitUnavailable ? (
           <span role="status">
             {" "}Bybit data is temporarily unavailable.{" "}
