@@ -106,6 +106,7 @@ interface ChartState {
   command: ChartCommand | null;
   searchOpen: boolean;
   searchSeed?: string;
+  searchSubmitAt?: number;
   searchTarget: "chart" | "watchlist";
   indicatorsOpen: boolean;
   indicatorsSmartTab: "options" | "ai" | "patterns" | null;

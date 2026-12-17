@@ -10,7 +10,9 @@ export function typeToSearch(event: KeyboardEvent) {
   const shortcut = !store.searchOpen && event.key === "/";
   if (store.commandPaletteOpen || (store.searchOpen && !buffering)) return false;
   if (buffering) {
-    if (event.key.length !== 1 && event.key !== "Backspace" && event.key !== "Escape") return false;
+    if (event.key === "Enter") {
+      if (event.repeat || !pending.trim() || /^[a-z]+\s*:\s*$/i.test(pending.trim())) return false;
+    } else if (event.key.length !== 1 && event.key !== "Backspace" && event.key !== "Escape") return false;
   } else if (!shortcut && (store.drawing !== "cursor" || !/^[a-z]$/i.test(event.key))) return false;
 
   const target = event.target;
@@ -19,12 +21,16 @@ export function typeToSearch(event: KeyboardEvent) {
   if (document.querySelector('[role="dialog"],[role="menu"],.tv-popover,.modal-backdrop')) return false;
 
   event.preventDefault();
+  if (event.key === "Enter") {
+    store.set({ searchSubmitAt: Date.now() });
+    return true;
+  }
   if (event.key === "Escape") {
-    store.set({ searchOpen: false, searchSeed: undefined });
+    store.set({ searchOpen: false, searchSeed: undefined, searchSubmitAt: undefined });
     return true;
   }
   const previous = pending ?? "";
   const searchSeed = shortcut ? "" : event.key === "Backspace" ? previous.slice(0, -1) : previous + event.key;
-  store.set({ searchOpen: true, searchTarget: "chart", searchSeed });
+  store.set({ searchOpen: true, searchTarget: "chart", searchSeed, searchSubmitAt: undefined });
   return true;
 }

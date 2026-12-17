@@ -89,7 +89,11 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     [perpsError, setPerpsError] = useState(""),
     [perpsRetry, setPerpsRetry] = useState(0),
     [bybitRetry, setBybitRetry] = useState(0),
-    [pendingEnter, setPendingEnter] = useState(false),
+    [pendingEnter, setPendingEnter] = useState(() => {
+      // Only replay a recent Enter from the same chart search, never a late chunk load.
+      const { searchSubmitAt, searchSeed } = useChartStore.getState();
+      return target === "chart" && !!searchSeed?.trim() && searchSubmitAt !== undefined && Date.now() - searchSubmitAt < 2000;
+    }),
     [activeSymbol, setActiveSymbol] = useState<string>(),
     [loading, setLoading] = useState(true),
     [perpsLoading, setPerpsLoading] = useState(true),
@@ -115,7 +119,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const close = useCallback(
-    () => useChartStore.getState().set({ searchOpen: false, searchSeed: undefined }),
+    () => useChartStore.getState().set({ searchOpen: false, searchSeed: undefined, searchSubmitAt: undefined }),
     [],
   );
   useEffect(() => {
@@ -334,19 +338,20 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
       (!venue && isDefaultPriority && selectedSymbol && providerOf(selectedSymbol) !== "binance" &&
         (loading || (quotesLoading && !snapshots?.binance.size && results.some(row => providerOf(row.symbol) === "binance"))))
     );
+  const waitingForResult = waitingForSpot || (!selectedSymbol && searching);
   const finishEnter = useEffectEvent(() => {
     setPendingEnter(false);
     if (results[clampedIndex]) choose(results[clampedIndex]);
   });
   useEffect(() => {
     if (!pendingEnter) return;
-    if (!waitingForSpot) {
+    if (!waitingForResult) {
       finishEnter();
       return;
     }
     const timer = setTimeout(finishEnter, 450);
     return () => clearTimeout(timer);
-  }, [pendingEnter, waitingForSpot]);
+  }, [pendingEnter, waitingForResult]);
   return (
     <Modal
       title={

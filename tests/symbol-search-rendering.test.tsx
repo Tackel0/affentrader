@@ -467,3 +467,34 @@ it("accepts Enter on an explicit Binance search before the catalog arrives", asy
   await act(async () => release([{ symbol: "GOOGLBUSDT", base: "GOOGLB", name: "GOOGLB", category: "All" }]));
   expect(useChartStore.getState().symbol).toBe("GOOGLBUSDT");
 });
+
+it.each(["submit", "repeat", "edit", "cancel", "empty", "prefix", "expired"] as const)(
+  "handles Enter pressed before the chart search mounts (%s)", async scenario => {
+    const now = vi.spyOn(Date, "now");
+    loadCatalog.mockResolvedValueOnce([{ symbol: "GOOGLBUSDT", base: "GOOGLB", name: "GOOGLB", category: "All" }]);
+    useChartStore.setState({ searchOpen: false, drawing: "cursor", symbol: "BTCUSDT" });
+    window.addEventListener("keydown", typeToSearch);
+    try {
+      const input = scenario === "empty" ? "/" : scenario === "prefix" ? "BINANCE:" : "BINANCE:GOOGL";
+      for (const key of input) fireEvent.keyDown(document.body, { key });
+      fireEvent.keyDown(document.body, { key: "Enter", repeat: scenario === "repeat" });
+      if (scenario === "edit") fireEvent.keyDown(document.body, { key: "Backspace" });
+      if (scenario === "cancel") {
+        fireEvent.keyDown(document.body, { key: "Escape" });
+        fireEvent.keyDown(document.body, { key: "B" });
+      }
+      if (scenario === "expired") now.mockReturnValue(Date.now() + 10_000);
+      render(<SymbolSearch />);
+      await act(async () => {});
+      if (scenario === "submit") {
+        expect(useChartStore.getState()).toMatchObject({ symbol: "GOOGLBUSDT", searchOpen: false });
+        expect(useChartStore.getState().searchSeed).toBeUndefined();
+      } else {
+        expect(useChartStore.getState()).toMatchObject({ symbol: "BTCUSDT", searchOpen: true });
+      }
+    } finally {
+      now.mockRestore();
+      window.removeEventListener("keydown", typeToSearch);
+    }
+  },
+);

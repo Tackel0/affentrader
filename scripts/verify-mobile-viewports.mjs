@@ -1751,7 +1751,19 @@ async function run() {
         await waitForPagePredicate(cdp, `document.querySelector(".detail-chart .trend-cursor")?.getAttribute("aria-valuenow") === "0"
           && !!document.querySelector(".detail-chart .trend-readout")`, "keyboard inspects the oldest visible watchlist close");
         await cdp.send("Runtime.evaluate", { expression: "document.activeElement?.blur()" });
-        // Send a whole burst before the lazy dialog can mount, including a correction.
+        // Type and submit before the lazily loaded search has mounted its input.
+        for (const [query, ticker] of [["BINANCE:GOOGL", "GOOGLB"], ["BINANCE:BTCUSDT", "Bitcoin"]]) {
+          await cdp.send("Runtime.evaluate", { expression: `(() => {
+            document.activeElement?.blur();
+            for (const key of [...${JSON.stringify(query)}, "Enter"]) {
+              document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+            }
+          })()` });
+          await waitForPagePredicate(cdp, `!document.querySelector(".search-modal") &&
+            document.querySelector(".symbol-detail .detail-title")?.textContent.includes(${JSON.stringify(ticker)})`,
+            query + " opens with a single early Enter");
+        }
+        // Send a whole burst before the dialog can mount, including a correction.
         await cdp.send("Runtime.evaluate", { expression: `(() => {
           for (const key of ["/", ..."BTC/USDX", "Backspace", "T"]) {
             document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));

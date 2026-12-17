@@ -1,5 +1,11 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Direktsuche · schnelles Enter beim ersten Öffnen
+
+- Vorab alle vier Jobs für `efac840` bestanden, Azure bestätigte `affenterminal--r20261217051646-efac8400`.
+- Reproduziert mit `BINANCE:GOOGL` plus Enter in einer Eingabefolge. Der Treffer erschien, der Chart blieb auf BTC. Die Suche merkt sich Enter beim Laden jetzt für höchstens zwei Sekunden und wartet anschließend wie bei geöffneter Suche maximal 450 ms auf Treffer. Bearbeiten oder Abbrechen verwirft die Eingabe. Leere und reine Börsenpräfixe lösen keine automatische Auswahl aus.
+- Produktionsbuild, 3.172 Tests in 308 Dateien und 98 Chromium-Szenarien bestanden. Der Browser prüft die schnelle Eingabe dauerhaft. Separat bei 360×800, 390×844, 768×1024 und 1440×900 mit simulierten Umsätzen getestet, am Desktop auch Alphabet, Google und GOOGL. Ziel war jeweils GOOGLBUSDT. Nächster Punkt ist das Speichern des exakten Chartinstruments über das Chartmenü.
+
 ## Watchlist · Kurse in der 24-Stunden-Kurve ablesen
 
 - Vorab alle vier Jobs für `72f9b4d` bestanden, Azure bestätigte `affenterminal--r20261217050658-72f9b4d6`.
