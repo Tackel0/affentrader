@@ -122,3 +122,20 @@ it.each(["left", "right"])("keeps the fixed profile visible when zooming past th
   expect(shape.compute(view)?.total).toBeCloseTo(50, 10);
   expect(shape.hitTest(anchor === "left" ? 50 : 950, shape.layout(view).pocY, view, 3)).toBe(true);
 });
+
+it.each([false, true])("scales the fixed histogram to the price pane without changing POC or cached volume (inverted=%s)", inverted => {
+  const shape = drawing({ rows: 8, widthPct: 40 });
+  const source = [bar(0, 0, 8, 80), bar(100, 0, 1, 99990)];
+  const view = {
+    ...project(source),
+    yOf: (price: number) => inverted ? 20 + price * 10 : 120 - price * 10,
+    paneRect: () => ({ top: 50, height: 40 }),
+  };
+  const full = shape.compute(view)!.profile;
+  expect(full).toMatchObject({ maxTotal: 100000, poc: 0 });
+  expect(shape.layout(view)).toMatchObject({
+    maxW: 40, profile: { maxTotal: 10, poc: 0, vaFrom: full.vaFrom, vaTo: full.vaTo },
+  });
+  expect(shape.layout({ ...view, paneRect: () => ({ top: 0, height: 150 }) })).toMatchObject({ profile: { maxTotal: 100000 } });
+  expect(shape.compute(view)!.profile.maxTotal).toBe(100000);
+});

@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Festes Volumenprofil und Touch-Farbauswahl
+
+- Alle vier Jobs zu `9a2b0fc` erfolgreich, Azure bestätigte `affenterminal--r20261217104908-9a2b0fc9`.
+- Ein verdeckter Volumengipfel reduzierte beim vertikalen Zoom den breitesten sichtbaren Balken auf 0,004 statt 40 Pixel. Zwei Tests reproduzierten den Fehler mit normaler und umgekehrter Achse. Die Breite des festen Profils verwendet nun die sichtbaren Zeilen des Vela-Renderers. POC, Value Area und zwischengespeicherte Daten bleiben unverändert. Bei 144 simulierten Chromium-Canvas-Fällen mit Vela-Zeichencode, 360/390/768/1440 px, Pixeldichten 1/2/3, beiden Ankern und Achsenrichtungen und 5/35/90 % Breite betrug die größte Abweichung 0,8 CSS-Pixel.
+- Der offene Tablet-Test benötigte den Bearbeitungsmodus. Bei 320×568 lag die Unterkante der Farbwahl durch den Hintergrundfilter der mobilen Watchlist bei 716 px. Die Auswahl öffnet jetzt außerhalb des Panels, misst die tatsächliche Größe und schließt beim Scrollen der Liste oder Größenwechsel. Unterkante jetzt 465 px.
+- Isolierte Chromium-Konten bei 320×568, 390×844, 844×390 und 1180×820. Alle sieben Schaltflächen im Treffertest erreichbar. Orange per Touch gesetzt und entfernt, zweiter Tablet-Tab übernahm beide Revisionen und speicherte das Design ohne Konflikt. Der reguläre Browserlauf prüft die Farbauswahl jetzt ebenfalls. Kein physischer Xiaomi-Test.
+- 3.183 Tests in 308 Dateien für die Profiländerung, danach 66 Watchlist- und Mobiltests, Produktionsbuild und alle 98 Browser-Szenarien bestanden. Bestehende Biome-Warnung für active.id und Worker-Diff unverändert. Als Nächstes sehr dünne Preiszeilen bei stark herausgezoomten festen Profilen prüfen.
+
 ## Watchlist · Chartmenü und mehrere Änderungen bei inaktivem Tab
 
 - Alle vier Jobs für `dd9a4d0` erfolgreich, Azure bestätigte `affenterminal--r20261217052330-dd9a4d03`.

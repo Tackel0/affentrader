@@ -100,14 +100,27 @@ export function registerFixedProfileConstruction(): void {
     drawing.layout = projector => {
       const result = layout(projector); if (!result) return null;
       const { profile } = result, project = (price: number) => projector.yOf(price, drawing.paneId);
-      const edges = profile.edges.map(project); if (edges.some(edge => edge == null)) return null;
+      const edges = profile.edges.map(project);
+      if (!edges.every((edge): edge is number => edge !== null && Number.isFinite(edge))) return null;
+      const pane = projector.paneRect?.(drawing.paneId) ?? { top: 0, height: projector.height };
+      // Match Vela's painted row height, including its one-pixel gap. Only the
+      // layout gets a new denominator. The cached POC and value area stay global.
+      let visibleMax = 0;
+      for (let i = 0; i < profile.rows.length; i++) {
+        const top = Math.min(edges[i], edges[i + 1]);
+        const height = Math.max(1, Math.abs(edges[i + 1] - edges[i]) - 1);
+        if (top >= pane.top + pane.height || top + height <= pane.top) continue;
+        const row = profile.rows[i];
+        visibleMax = Math.max(visibleMax, row.up + row.down);
+      }
+      const display = visibleMax && visibleMax < profile.maxTotal ? { ...profile, maxTotal: visibleMax } : profile;
       // Keep the original data interval and handles. Only the histogram and its
       // hit target follow the portion of the drawing visible in the price pane.
       const left = Math.max(0, result.x0), right = Math.min(projector.width, result.x1);
       const visible = right > left && (left !== result.x0 || right !== result.x1);
       const anchorX = visible ? (result.grow === 1 ? left : right) : result.anchorX;
       const maxW = visible ? result.maxW * (right - left) / (result.x1 - result.x0) : result.maxW;
-      return { ...result, anchorX, maxW, yEdges: edges as number[], pocY: project(profile.centers[profile.poc]), vahY: project(profile.edges[profile.vaTo + 1]), valY: project(profile.edges[profile.vaFrom]) };
+      return { ...result, anchorX, maxW, profile: display, yEdges: edges, pocY: project(profile.centers[profile.poc]), vahY: project(profile.edges[profile.vaTo + 1]), valY: project(profile.edges[profile.vaFrom]) };
     };
     return drawing;
   };

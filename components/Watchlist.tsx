@@ -667,7 +667,7 @@ export function Watchlist({
     [selected, setSelected] = useState<Set<string>>(new Set()),
     [scroll, setScroll] = useState(0),
     [rowHeight, setRowHeight] = useState(DESKTOP_ROW),
-    [flagMenu, setFlagMenu] = useState<{ symbol: string; x: number; y: number } | null>(null);
+    [flagMenu, setFlagMenu] = useState<{ symbol: string; anchor: HTMLElement } | null>(null);
   const [editing, setEditing] = useState(false);
   const [details, setDetails] = useState(false);
   const [phoneListHeight, setPhoneListHeight] = useState(MAX_VIEW);
@@ -843,8 +843,7 @@ export function Watchlist({
     });
   }, [entries]);
   const showFlag = useCallback((symbol: string, anchor: HTMLElement) => {
-    const rect = anchor.getBoundingClientRect();
-    setFlagMenu({ symbol, x: rect.left, y: rect.bottom + 4 });
+    setFlagMenu({ symbol, anchor });
   }, []);
   const reorder = useCallback((from: string, to: string) => {
     if (from !== to) useWatchlistStore.getState().reorder(from, to);
@@ -864,12 +863,25 @@ export function Watchlist({
   }, [onOpenChart]);
   const canSaveName = Boolean(name.trim()) && (form !== "create" || store.lists.length < MAX_LISTS);
   const others = store.lists.filter((l) => l.id !== active.id);
-  const clampedFlagX = flagMenu
-    ? Math.max(8, Math.min(flagMenu.x - 8, typeof window !== "undefined" ? Math.max(8, window.innerWidth - 180) : flagMenu.x - 8))
-    : 8;
-  const clampedFlagY = flagMenu
-    ? Math.max(8, Math.min(flagMenu.y, typeof window !== "undefined" ? Math.max(8, window.innerHeight - 44) : flagMenu.y))
-    : 8;
+  // The blurred phone sheet establishes its own containing block for fixed children.
+  useLayoutEffect(() => {
+    const menu = flagRef.current;
+    if (!flagMenu || !menu) return;
+    const anchor = flagMenu.anchor.getBoundingClientRect();
+    const { width, height } = menu.getBoundingClientRect();
+    const below = anchor.bottom + 4;
+    const top = below + height <= window.innerHeight - 8 ? below : anchor.top - height - 4;
+    menu.style.left = `${Math.max(8, Math.min(anchor.left - 8, window.innerWidth - width - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`;
+    const close = () => setFlagMenu(null);
+    const rows = rowsRef.current;
+    rows?.addEventListener("scroll", close);
+    window.addEventListener("resize", close);
+    return () => {
+      rows?.removeEventListener("scroll", close);
+      window.removeEventListener("resize", close);
+    };
+  }, [flagMenu, flagRef]);
   return (
     <>
       <div className="panel-heading">
@@ -1173,8 +1185,8 @@ export function Watchlist({
         }}><Pencil size={16} /> {editing ? "Fertig" : "Bearbeiten"}</button>
         <button type="button" onClick={() => setDetails(true)}><Activity size={16} /> Symbol-Details</button>
       </div>}
-      {flagMenu ? (
-        <div ref={flagRef} className="flag-menu" style={{ left: clampedFlagX, top: clampedFlagY }}>
+      {flagMenu && createPortal(
+        <div ref={flagRef} className="flag-menu">
           {FLAG_ORDER.map((f) => (
             <button
               key={f}
@@ -1198,8 +1210,9 @@ export function Watchlist({
           >
             <Flag size={11} />
           </button>
-        </div>
-      ) : null}
+        </div>,
+        document.getElementById("native-chart-dialog-host") ?? document.body,
+      )}
       {!phone && <SymbolDetail symbol={symbol} />}
       {phone && details && createPortal(
         <Modal title="Symbol-Details" className="phone-action-sheet symbol-detail-sheet" onClose={() => setDetails(false)}>

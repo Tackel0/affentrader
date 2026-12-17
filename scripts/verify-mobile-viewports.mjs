@@ -2110,6 +2110,20 @@ async function run() {
             recordAudit(vp, "/ US markets and commodities watchlist", await inspectViewportDom(cdp, true));
             await tapWorkspaceTarget(cdp, ".phone-watchlist-actions button:first-child", 44);
             await waitForPagePredicate(cdp, '!!document.querySelector(".phone-watchlist .row-remove")', "enter edit mode on the long list");
+            await tapWorkspaceTarget(cdp, ".phone-watchlist .watchlist-flag", 36);
+            await waitForPagePredicate(cdp, `(() => {
+              const choices = [...document.querySelectorAll(".flag-menu button")];
+              return choices.length === 7 && choices.every(button => {
+                const r = button.getBoundingClientRect();
+                return button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+              });
+            })()`, "every watchlist flag is tappable above the phone sheet");
+            await tapWorkspaceTarget(cdp, '.flag-menu [aria-label="Flag orange"]', 36);
+            await waitForPagePredicate(cdp, `document.querySelector('.watchlist-flag')?.ariaLabel === "Flag: orange"`, "mark a phone watchlist row");
+            await tapWorkspaceTarget(cdp, ".phone-watchlist .watchlist-flag", 36);
+            await waitForPagePredicate(cdp, '!!document.querySelector(".flag-menu .no-flag")', "reopen flag choices");
+            await tapWorkspaceTarget(cdp, ".flag-menu .no-flag", 36);
+            await waitForPagePredicate(cdp, `document.querySelector('.watchlist-flag')?.ariaLabel === "Set flag"`, "clear a phone watchlist flag");
             await tapWorkspaceTarget(cdp, ".phone-watchlist .watchlist-asset", 36);
             await waitForPagePredicate(cdp, `(() => {
               const bar = document.querySelector('.phone-watchlist .selection-bar');

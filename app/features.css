@@ -460,7 +460,9 @@
 }
 .flag-menu {
   position: fixed;
-  z-index: 60;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  z-index: 2000;
   display: flex;
   gap: 6px;
   padding: 8px;
@@ -2772,7 +2774,7 @@ button.dom-size:enabled:hover {
   }
   .flag-menu {
     padding: 10px;
-    gap: 8px;
+    gap: clamp(2px, calc((100vw - 290px) / 6), 8px);
   }
   .flag-menu button {
     width: 36px;
