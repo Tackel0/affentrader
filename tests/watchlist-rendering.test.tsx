@@ -412,3 +412,21 @@ it("moves from the filter to matching prices and back without losing the query o
   expect(document.activeElement).toBe(input);
   expect(useChartStore.getState().symbol).toBe("BTCUSDT");
 });
+
+it("pages through watchlist symbols with one row of overlap and skips headings at both edges", () => {
+  const symbols = ["###Start", "BTCUSDT", "ETHUSDT", "SOLUSDT", "###Next", "ADAUSDT", "XRPUSDT", "###End"];
+  useWatchlistStore.setState({ activeId: "pages", lists: [{ id: "pages", name: "Test", symbols }], sort: null });
+  useChartStore.setState({ symbol: "BTCUSDT" });
+  const { container } = render(<Watchlist />);
+  const rows = container.querySelector(".watchlist-rows")!;
+  Object.defineProperty(rows, "clientHeight", { value: 154 });
+  Object.defineProperty(rows.querySelector(".watchlist-columns"), "offsetHeight", { value: 34 });
+  container.querySelector<HTMLButtonElement>(".watchlist-asset")!.focus();
+  for (const [key, expected] of [["PageDown", "ADA"], ["PageDown", "XRP"], ["PageDown", "XRP"],
+    ["PageUp", "SOL"], ["PageUp", "BTC"], ["PageUp", "BTC"]]) {
+    expect(fireEvent.keyDown(document.activeElement!, { key })).toBe(false);
+    expect(document.activeElement?.querySelector("strong")?.textContent).toBe(expected);
+    expect(useChartStore.getState().symbol).toBe("BTCUSDT");
+  }
+  expect(fireEvent.keyDown(document.activeElement!, { key: "PageDown", ctrlKey: true })).toBe(true);
+});

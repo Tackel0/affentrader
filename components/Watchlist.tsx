@@ -242,7 +242,7 @@ const SymbolRow = memo(function SymbolRow({
         ><span className="flag-dot" aria-hidden="true" style={flag ? { background: FLAG_COLORS[flag], borderColor: FLAG_COLORS[flag] } : undefined} /></button>}
         <button
           className="watchlist-asset"
-          aria-keyshortcuts="ArrowUp ArrowDown Home End"
+          aria-keyshortcuts="ArrowUp ArrowDown PageUp PageDown Home End"
           aria-label={listing ? [label, listing.exchange, flowLabel].filter(Boolean).join(" · ") : undefined}
           title={listing ? `${listing.name} · ${listing.exchange} · ${listing.delayed ? "Yahoo Finance (ggf. zeitverzögert)" : "Live-Feed"}` : undefined}
           onClick={activate}
@@ -832,22 +832,32 @@ export function Watchlist({
       } else filterRef.current.focus();
       return;
     }
-    // Keep Home and End available for moving the text cursor.
+    // Leave page navigation and text cursor keys alone inside the filter.
+    const page = event.key === "PageUp" || event.key === "PageDown";
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown" &&
-        (fromFilter || (event.key !== "Home" && event.key !== "End"))) return;
-    const step = event.key === "ArrowUp" || event.key === "End" ? -1 : 1;
-    let next = step === 1 ? 0 : entries.length - 1;
+        (fromFilter || (!page && event.key !== "Home" && event.key !== "End"))) return;
+    const rows = rowsRef.current;
+    const height = rows.clientHeight - (headerRef.current?.offsetHeight ?? 0);
+    const step = event.key === "ArrowUp" || event.key === "PageUp" || event.key === "End" ? -1 : 1;
+    const lastIndex = entries.length - 1;
+    let next = step === 1 ? 0 : lastIndex;
+    let current = next;
     if (!fromFilter && event.key !== "Home" && event.key !== "End") {
-      const current = Number((event.target as HTMLElement).closest<HTMLElement>("[data-watch-index]")?.dataset.watchIndex);
+      current = Number((event.target as HTMLElement).closest<HTMLElement>("[data-watch-index]")?.dataset.watchIndex);
       if (!Number.isInteger(current)) return;
-      next = current + step;
+      const distance = page ? Math.max(1, Math.floor(height / rowHeight) - 1) : 1;
+      next = Math.max(0, Math.min(lastIndex, current + step * distance));
     }
     event.preventDefault();
     event.stopPropagation();
-    while (next >= 0 && next < entries.length && isSection(entries[next])) next += step;
-    if (next < 0 || next >= entries.length) return;
-    const rows = rowsRef.current;
-    const height = rows.clientHeight - (headerRef.current?.offsetHeight ?? 0);
+    while (next >= 0 && next <= lastIndex && isSection(entries[next])) next += step;
+    // When a page lands in trailing headings, stop at the last actual symbol.
+    if (page && (next < 0 || next > lastIndex)) {
+      next = step === 1 ? lastIndex : 0;
+      while (next !== current && isSection(entries[next])) next -= step;
+    }
+    if (next < 0 || next > lastIndex) return;
+    if (page) rows.scrollTop += (next - current) * rowHeight;
     const top = next * rowHeight;
     const bottom = top + rowHeight;
     if (top < rows.scrollTop) rows.scrollTop = top;
