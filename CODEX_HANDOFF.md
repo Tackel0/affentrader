@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Watchlist · Chartmenü und mehrere Änderungen bei inaktivem Tab
+
+- Alle vier Jobs für `dd9a4d0` erfolgreich, Azure bestätigte `affenterminal--r20261217052330-dd9a4d03`.
+- Der Chart bietet das genaue Instrument über das Kontextmenü für die aktive Liste an. Der Eintrag entfällt bei Duplikaten oder voller Liste. Nach Neuladen bei 360×800, 390×844, 768×1024 und 1440×900 geprüft. Mit Testkonto und langem Listennamen bei 844×390 hinzugefügt, abgemeldet und bei frischer Anmeldung mit 360×800 bestätigt.
+- Bei zwei gespeicherten Farbänderungen der Watchlist meldete Tab 1 beim Wechsel von Revision 1 auf 3 einen falschen Konflikt. Die Automatik bestätigt nun auch nach mehreren Revisionen ausschließlich eine bytegleiche Kopie mit passender Versionsnummer. Zwei Chromium-Tabs bestätigten danach Revision 3 und speicherten das Design mit der richtigen Markierung als Revision 4. Eigene abweichende Handelszeiten blieben als Konflikt erhalten.
+- Erfolgreich mit Desktop als Absender und Desktop oder emuliertem Tablet 1280×853 als Empfänger. Der separate Versuch mit zwei Tabletansichten erreichte die versteckten Markierungen im kompakten Layout nicht. Diesen Touch-Ablauf separat prüfen.
+- Produktionsbuild, 3.181 Tests in 308 Dateien, Biome und 98 Chromium-Szenarien bestanden. Vorhandener Worker-Diff bleibt ausgenommen.
+
 ## Direktsuche · schnelles Enter beim ersten Öffnen
 
 - Vorab alle vier Jobs für `efac840` bestanden, Azure bestätigte `affenterminal--r20261217051646-efac8400`.

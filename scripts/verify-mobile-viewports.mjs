@@ -1790,6 +1790,13 @@ async function run() {
             && detail.querySelector('.detail-title p')?.textContent.includes('GOOGLB / USDT · BINANCE · Token')
             && detail.scrollWidth <= detail.clientWidth + 1;
         })()`, "Alphabet keeps its token identity in the Watchlist detail card");
+        await openChartMenu(vp);
+        await cdp.send("Runtime.evaluate", { expression: `document.querySelector('.chart-watchlist-name')?.closest('button')?.click()` });
+        await waitForPagePredicate(cdp, `(() => {
+          const state = JSON.parse(localStorage.getItem("affentrader-watchlists-v1"))?.state;
+          return state?.lists.find(list => list.id === state.activeId)?.symbols.includes("GOOGLBUSDT")
+            && !document.querySelector(".chart-context-menu");
+        })()`, "Chart actions save the exact Binance listing to the active watchlist");
         await cdp.send("Runtime.evaluate", { expression: `document.querySelector('.workspace-toolbar .symbol-selector').click()` });
         await waitForPagePredicate(cdp, `document.activeElement?.matches('.search-modal input')`, "reopen symbol search");
         await cdp.send("Input.insertText", { text: "BINANCE:BTCUSDT" });

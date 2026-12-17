@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { CrosshairEvent, Vela } from "@luxalgo/vela";
 import { ChartContextMenu } from "@/components/ChartContextMenu";
 import { useChartStore } from "@/stores/useChartStore";
+import { useWatchlistStore } from "@/stores/useWatchlistStore";
 
 afterEach(() => {
   cleanup();
@@ -43,9 +44,9 @@ it("keeps the right-clicked price while the crosshair moves and omits prices on 
   expect(screen.queryByRole("menu")).toBeNull();
 });
 
-function renderPlot(price: number) {
+function renderPlot(price: number, symbol = "BTCUSDT") {
   const chart = {
-    market: { symbol: "BTCUSDT", timeframe: "15m" },
+    market: { symbol, timeframe: "15m" },
     renderer: { onCrosshairMove: (listener: (event: CrosshairEvent) => void) => {
       listener({ price, time: 1000, paneKind: "price", paneId: "price", values: new Map(), ohlc: null });
       return () => {};
@@ -55,7 +56,7 @@ function renderPlot(price: number) {
   function Fixture() {
     const host = useRef<HTMLDivElement>(null);
     return <><div ref={host} tabIndex={0} aria-label="Plot"><textarea aria-label="Note" /><button>Tool</button></div>
-      <ChartContextMenu host={host} chart={chart} symbol="BTCUSDT" timeframe="15m" active /></>;
+      <ChartContextMenu host={host} chart={chart} symbol={symbol} timeframe="15m" active /></>;
   }
   render(<Fixture />);
   return screen.getByLabelText("Plot");
@@ -109,4 +110,43 @@ it("dismisses the old price on chart zoom without blocking menu scrolling or zoo
   expect(fireEvent.wheel(plot, { deltaY: -80, cancelable: true })).toBe(true);
   expect(zoom).toHaveBeenCalledOnce();
   expect(screen.queryByRole("menu")).toBeNull();
+});
+
+it.each(["GOOGLBUSDT", "YF:GOOGL", "HL:xyz:GOOGL", "BYBIT:LINEAR:GOOGLUSDT"])(
+  "adds the exact chart instrument %s to the selected watchlist once", symbol => {
+    const before = useWatchlistStore.getState();
+    const toast = vi.spyOn(useChartStore.getState(), "toast").mockImplementation(() => {});
+    try {
+      useWatchlistStore.setState({ lists: [
+        { id: "first", name: "First", symbols: ["BTCUSDT"] },
+        { id: "second", name: "Second", symbols: ["ETHUSDT"] },
+      ], activeId: "second" });
+      const plot = renderPlot(123, symbol);
+      fireEvent.contextMenu(plot);
+      const add = screen.getByRole("menuitem", { name: /Add to watchlist.*Second/ });
+      fireEvent.click(add);
+      expect(useWatchlistStore.getState().lists.map(list => list.symbols)).toEqual([["BTCUSDT"], ["ETHUSDT", symbol]]);
+      expect(screen.queryByRole("menu")).toBeNull();
+      expect(document.activeElement).toBe(plot);
+      expect(toast).toHaveBeenCalledOnce();
+      fireEvent.contextMenu(plot);
+      expect(screen.queryByRole("menuitem", { name: /Add to watchlist/ })).toBeNull();
+    } finally {
+      toast.mockRestore();
+      useWatchlistStore.setState(before, true);
+    }
+  },
+);
+
+it("does not offer an addition when the active watchlist has no capacity", () => {
+  const before = useWatchlistStore.getState();
+  try {
+    useWatchlistStore.setState({ lists: [{ id: "all", name: "All", symbols: Array.from({ length: 1000 }, (_, i) => "COIN" + i) }], activeId: "all" });
+    const plot = renderPlot(123, "GOOGLBUSDT");
+    fireEvent.keyDown(plot, { key: "F10", shiftKey: true });
+    expect(screen.getByRole("menu")).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /Add to watchlist/ })).toBeNull();
+  } finally {
+    useWatchlistStore.setState(before, true);
+  }
 });

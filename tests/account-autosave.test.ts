@@ -87,6 +87,25 @@ it("waits for the final edit before sign-out and skips unchanged data", async ()
   expect(useAccountSyncStore.getState().revision).toBe(3);
 });
 
+it.each(["identical", "different", "stale", "paused"] as const)(
+  "checks shared edits after a tab missed multiple account revisions (%s)", async scenario => {
+    const { checkRemote } = await import("@/lib/sync");
+    useWorkspaceStore.getState().setTheme("dark");
+    const data = createWorkspaceBackup();
+    if (scenario === "different") data.chart.state.timeframe = "1W";
+    if (scenario === "paused") useAccountSyncStore.setState({ auto: false });
+    const meta = { revision: 5, device: "browser", updatedAt: 456 };
+    server.mockResolvedValueOnce(Response.json(meta))
+      .mockResolvedValueOnce(Response.json({ ...meta, revision: scenario === "stale" ? 4 : 5, data: JSON.stringify(data) }));
+    await checkRemote();
+    expect(useAccountSyncStore.getState()).toMatchObject(scenario === "identical"
+      ? { revision: 5, status: "idle", syncedFingerprint: workspaceFingerprint() }
+      : { revision: 2, status: "conflict" });
+    expect(server).toHaveBeenCalledTimes(scenario === "paused" ? 1 : 2);
+    expect(server.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+  },
+);
+
 it.each([true, false])("checks the exact remote bytes after a lost response (identical=%s)", async identical => {
   const { checkRemote } = await import("@/lib/sync");
   useWorkspaceStore.getState().setTheme("dark");

@@ -146,6 +146,13 @@
 .chart-context-menu > button:is(:hover, :focus-visible) { background: var(--surface2); }
 .chart-context-menu > button > svg { flex: none; color: var(--muted); }
 .chart-context-menu > button > span { margin-inline-start: auto; color: var(--muted); }
+.chart-context-menu .chart-watchlist-name {
+  min-width: 0;
+  max-width: 38%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .chart-context-menu > [role="separator"] { margin: 4px; border-top: 1px solid var(--border); }
 @media (pointer: coarse) {
   .chart-context-menu > button { min-height: 44px; }

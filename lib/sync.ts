@@ -77,9 +77,10 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
     const baseline = current.syncedFingerprint ||
       (target.store === useAccountSyncStore && current.revision === 0 ? current.initialFingerprint : undefined);
     const conflicting = remote.revision > current.revision && baseline !== workspaceFingerprint();
-    // A keepalive PUT may finish after the page closes. Only acknowledge identical bytes.
+    // A hidden tab may receive shared watchlist edits across multiple revisions.
+    // As with a lost keepalive response, acknowledge only identical bytes at this revision.
     if (conflicting && target.store === useAccountSyncStore && current.auto && (current.revision || hadLocalAccountWorkspace()) &&
-        current.revision + 1 === remote.revision && current.remote?.revision !== remote.revision) {
+        current.remote?.revision !== remote.revision) {
       const copy = await call(target);
       const latest = target.store.getState();
       if (!active(target) || latest.revision !== state.revision || latest.status === "syncing" || latest.adopt) return null;

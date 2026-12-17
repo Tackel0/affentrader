@@ -2,11 +2,13 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Bell, Copy, Maximize2, Minus, RotateCcw, Settings2 } from "lucide-react";
+import { Bell, Copy, ListPlus, Maximize2, Minus, RotateCcw, Settings2 } from "lucide-react";
 import type { Vela } from "@luxalgo/vela";
 import { priceAlertDraft } from "@/lib/alerts/priceDraft";
+import { isSymbolId } from "@/lib/symbolId";
 import { formatPrice } from "@/lib/symbols";
 import { useChartStore } from "@/stores/useChartStore";
+import { remainingWatchlistSlots, useWatchlistStore } from "@/stores/useWatchlistStore";
 import type { Timeframe } from "@/types/trading";
 
 // Keep the compact chart formatting only when it represents the selected price exactly.
@@ -37,6 +39,8 @@ export function ChartContextMenu({ host, chart, symbol, timeframe, active = fals
   active?: boolean;
 }) {
   const [position, setPosition] = useState<MenuPosition | null>(null);
+  const list = useWatchlistStore(state => position ? state.lists.find(item => item.id === state.activeId) : undefined);
+  const canAdd = list && isSymbolId(symbol) && !list.symbols.includes(symbol) && remainingWatchlistSlots(list.symbols) > 0;
   const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -82,6 +86,11 @@ export function ChartContextMenu({ host, chart, symbol, timeframe, active = fals
     const { width, height } = element.getBoundingClientRect();
     element.style.left = `${Math.max(8, Math.min(position.x, window.innerWidth - width - 8))}px`;
     element.style.top = `${Math.max(8, Math.min(position.y, window.innerHeight - height - 8))}px`;
+  });
+
+  useLayoutEffect(() => {
+    const element = menu.current;
+    if (!position || !element) return;
     element.querySelector("button")?.focus({ preventScroll: true });
     const outside = (event: PointerEvent) => {
       if (!element.contains(event.target as Node)) setPosition(null);
@@ -153,6 +162,15 @@ export function ChartContextMenu({ host, chart, symbol, timeframe, active = fals
       })}><Copy size={15} aria-hidden="true" />Copy price <span className="mono">{priceLabel}</span></button>
     </>}
     <div role="separator" />
+    {canAdd && <button type="button" role="menuitem" tabIndex={-1} title={`Add ${symbol} to watchlist ${list.name}`}
+      onClick={() => run(() => {
+        const store = useWatchlistStore.getState();
+        if (store.activeId === list.id && store.addSymbols([symbol], list.id)) {
+          useChartStore.getState().toast("Added to watchlist", `${symbol} · ${list.name}`, "success");
+        }
+      })}>
+      <ListPlus size={15} aria-hidden="true" />Add to watchlist <span className="chart-watchlist-name">{list.name}</span>
+    </button>}
     <button type="button" role="menuitem" tabIndex={-1} onClick={() => run(() => { chart.renderer.openSettings(); })}>
       <Settings2 size={15} aria-hidden="true" />Chart settings
     </button>
