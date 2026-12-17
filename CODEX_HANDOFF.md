@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Kontosync · abgebrochener Vergleich zweier Watchlist-Kopien
+
+- Vorab GitHub-Lauf 50035930092 für `fcc44fd` erfolgreich. Azure meldete `affenterminal--r20261217105733-fcc44fdc`.
+- Zwei Tabs eines isolierten Kontos. Tab 2 änderte zweimal die Markierung. Tab 1 sah nach dem Hintergrundwechsel Revision 3, der Vergleichsabruf scheiterte mit simuliertem HTTP 503. Bisher galt die Kopie dauerhaft als abweichend. Fehler beim Abruf lassen die Revision jetzt für einen erneuten Vergleich offen. Die Automatik nutzt bei 5xx die bestehende begrenzte Wiederholung. Keine schnelle Wiederholung im Hintergrund, bei Pause oder HTTP 401.
+- In Chromium nach dem zweiten Vergleich identischer Daten Revision 3 übernommen, anschließend Design und Markierung als Revision 4 gespeichert. Mit eigenen abweichenden Handelszeiten blieb der Konflikt sichtbar. Ein weiterer Test prüfte Watchlist, Abmeldung und frische Anmeldung bei 844×390 und 360×800, ein weiterer Farbwechsel bei 320×568 und Tablet.
+- Fünf neue Tests vorab rot. Anschließend alle 3.188 Tests in 308 Dateien, Produktionsbuild, Biome für die Änderungen und 98 Browser-Szenarien erfolgreich. Der vorhandene Worker-Diff ist ausgenommen.
+
 ## Festes Volumenprofil und Touch-Farbauswahl
 
 - Alle vier Jobs zu `9a2b0fc` erfolgreich, Azure bestätigte `affenterminal--r20261217104908-9a2b0fc9`.

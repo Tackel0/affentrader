@@ -761,3 +761,29 @@ it.each(["clean", "edited", "paused", "uploading", "restoring"] as const)(
     if (scenario === "edited") expect(store.getState().status).toBe("conflict");
   },
 );
+
+it.each(["identical", "different", "unauthorized", "paused", "hidden"] as const)(
+  "recovers an interrupted comparison of shared edits without uploading (%s)", async scenario => {
+    useWorkspaceStore.getState().setTheme("dark");
+    const meta = { revision: 4, device: "tablet", updatedAt: 400 };
+    const copy = createWorkspaceBackup();
+    if (scenario === "different") copy.chart.state.timeframe = "1W";
+    server.mockResolvedValueOnce(Response.json(meta))
+      .mockResolvedValueOnce(Response.json({}, { status: scenario === "unauthorized" ? 401 : 503 }))
+      .mockResolvedValueOnce(Response.json(meta))
+      .mockResolvedValueOnce(Response.json({ ...meta, data: JSON.stringify(copy) }));
+    renderHook(useSync);
+    await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+    expect(useAccountSyncStore.getState()).toMatchObject({ revision: 2, status: "error" });
+    if (scenario === "paused") useAccountSyncStore.setState({ auto: false });
+    if (scenario === "hidden") vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+    if (scenario === "identical" || scenario === "different") {
+      expect(server).toHaveBeenCalledTimes(4);
+      expect(useAccountSyncStore.getState()).toMatchObject(scenario === "identical"
+        ? { revision: 4, status: "idle", syncedFingerprint: workspaceFingerprint() }
+        : { revision: 2, status: "conflict" });
+    } else expect(server).toHaveBeenCalledTimes(2);
+    expect(server.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+  },
+);

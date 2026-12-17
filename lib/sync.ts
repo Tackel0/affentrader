@@ -84,7 +84,13 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
       const copy = await call(target);
       const latest = target.store.getState();
       if (!active(target) || latest.revision !== state.revision || latest.status === "syncing" || latest.adopt) return null;
-      if (copy.status === 200 && copy.body.revision === remote.revision && copy.body.data &&
+      // An unavailable copy is not evidence of divergent edits. Leave the
+      // revision unexamined so the next check can compare it again.
+      if (copy.status !== 200) {
+        fail(target, copy.body.error ?? `Server responded with HTTP ${copy.status}`, "error", copy.status >= 500 && copy.status < 600);
+        return null;
+      }
+      if (copy.body.revision === remote.revision && copy.body.data &&
           copy.body.data === JSON.stringify(createWorkspaceBackup())) {
         latest.set({ remote, pendingUpload: undefined, revision: remote.revision, syncedFingerprint: workspaceFingerprint(copy.body.data),
           lastSyncedAt: remote.updatedAt, status: "idle", error: "" });
