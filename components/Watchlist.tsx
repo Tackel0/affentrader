@@ -672,6 +672,7 @@ export function Watchlist({
   const [editing, setEditing] = useState(false);
   const [details, setDetails] = useState(false);
   const [phoneListHeight, setPhoneListHeight] = useState(MAX_VIEW);
+  const filterRef = useRef<HTMLInputElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const resolvedListsRef = useRef<Set<string>>(new Set());
@@ -754,7 +755,10 @@ export function Watchlist({
       if (flagFilter && flags[entry] !== flagFilter) return false;
       if (!needle || entry.includes(needle)) return true;
       const listing = liquidMarketListing(entry);
-      return (listing ? `${listing.name} ${listing.exchange}` : getSymbol(entry).name).toUpperCase().includes(needle);
+      const asset = getSymbol(entry);
+      const token = entry === `${asset.base}USDT` ? binanceEquity(asset.base) : undefined;
+      if (token && [token.name, ...token.aliases].some(name => name.toUpperCase().includes(needle))) return true;
+      return (listing ? `${listing.name} ${listing.exchange}` : asset.name).toUpperCase().includes(needle);
     });
   }, [active.symbols, flags, filter, flagFilter]);
   useLayoutEffect(() => {
@@ -814,19 +818,35 @@ export function Watchlist({
     pendingFocus.current = null;
     rowsRef.current?.querySelector<HTMLButtonElement>(`[data-watch-index="${index}"] .watchlist-asset`)?.focus({ preventScroll: true });
   });
-  const navigatePrices = (event: React.KeyboardEvent<HTMLDivElement>) => {
+  const navigatePrices = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented ||
-      !(event.target instanceof HTMLButtonElement) || !event.target.matches(".watchlist-asset") ||
-      !["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
-    const current = Number(event.target.closest<HTMLElement>("[data-watch-index]")?.dataset.watchIndex);
-    if (!Number.isInteger(current)) return;
+        event.nativeEvent.isComposing || !rowsRef.current) return;
+    const fromFilter = event.target === filterRef.current;
+    if (!fromFilter && (!(event.target instanceof HTMLButtonElement) || !event.target.matches(".watchlist-asset"))) return;
+    if (event.key === "Escape" && filterRef.current && filter) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (fromFilter) {
+        setFilter("");
+        resetScroll();
+      } else filterRef.current.focus();
+      return;
+    }
+    // Keep Home and End available for moving the text cursor.
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown" &&
+        (fromFilter || (event.key !== "Home" && event.key !== "End"))) return;
+    const step = event.key === "ArrowUp" || event.key === "End" ? -1 : 1;
+    let next = step === 1 ? 0 : entries.length - 1;
+    if (!fromFilter && event.key !== "Home" && event.key !== "End") {
+      const current = Number((event.target as HTMLElement).closest<HTMLElement>("[data-watch-index]")?.dataset.watchIndex);
+      if (!Number.isInteger(current)) return;
+      next = current + step;
+    }
     event.preventDefault();
     event.stopPropagation();
-    const step = event.key === "ArrowUp" || event.key === "End" ? -1 : 1;
-    let next = event.key === "Home" ? 0 : event.key === "End" ? entries.length - 1 : current + step;
     while (next >= 0 && next < entries.length && isSection(entries[next])) next += step;
     if (next < 0 || next >= entries.length) return;
-    const rows = event.currentTarget;
+    const rows = rowsRef.current;
     const height = rows.clientHeight - (headerRef.current?.offsetHeight ?? 0);
     const top = next * rowHeight;
     const bottom = top + rowHeight;
@@ -1005,6 +1025,9 @@ export function Watchlist({
         <div className="watchlist-filter">
           <Search size={13} />
           <input
+            ref={filterRef}
+            onKeyDown={navigatePrices}
+            aria-keyshortcuts="ArrowUp ArrowDown Escape"
             aria-label="Filter watchlist"
             placeholder={`Filter ${count} symbols`}
             value={filter}
@@ -1019,6 +1042,7 @@ export function Watchlist({
               className="icon-button"
               aria-label="Clear watchlist filter"
               onClick={() => {
+                filterRef.current?.focus();
                 setFilter("");
                 resetScroll();
               }}
@@ -1182,6 +1206,7 @@ export function Watchlist({
                 type="button"
                 className="text-accent"
                 onClick={() => {
+                  filterRef.current?.focus();
                   setFilter("");
                   setFlagFilter(null);
                   resetScroll();

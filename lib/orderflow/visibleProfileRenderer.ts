@@ -1,4 +1,5 @@
-import { placeProfileLabels, profileNodeCenter, projectProfileBands } from "./profileGeometry";
+import { fixedProfileRaster } from "./fixedProfileRaster";
+import { placeProfileLabels, profileBand, profileNodeCenter, projectProfileBands } from "./profileGeometry";
 import type { RendererLayerArgs } from "@luxalgo/vela";
 import { formatVolume } from "@/lib/symbols";
 import { VisibleProfileCache, visibleProfileSettings } from "./visibleProfile";
@@ -32,13 +33,22 @@ export function paintVisibleProfile(ctx: CanvasRenderingContext2D, args: Rendere
     else {
       const { profile } = result, width = Math.max(1, coords.width * style.widthPct / 100);
       const project = (price: number) => coords.priceToY(price, scale, bounds);
-      const { bands, visibleMax } = projectProfileBands(profile, project, bounds);
-      profile.rows.forEach((row, index) => {
-        const band = bands[index], total = row.up + row.down;
+      const { bands, visibleMax, edges } = projectProfileBands(profile, project, bounds);
+      // Only combine levels narrower than one device pixel. Keep analytical
+      // levels, labels and readouts tied to the original price grid.
+      const transform = ctx.getTransform?.();
+      const raster = transform && bands.some((band, i) =>
+        band && Math.abs(edges[i + 1] - edges[i]) * transform.d < 1 - 1e-6)
+        ? fixedProfileRaster(profile, edges, bounds, transform) : undefined;
+      const histogram = raster?.profile ?? profile;
+      const maximum = raster?.profile.maxTotal ?? visibleMax;
+      histogram.rows.forEach((row, index) => {
+        const band = raster ? profileBand(raster.yEdges[index], raster.yEdges[index + 1], bounds) : bands[index];
+        const total = row.up + row.down;
         if (!band || !(total > 0)) return;
         const { top, height } = band;
-        const size = total / visibleMax * width, up = row.up / total * size, x = coords.width - size;
-        ctx.globalAlpha = index >= profile.vaFrom && index <= profile.vaTo ? .62 : .28;
+        const size = total / maximum * width, up = row.up / total * size, x = coords.width - size;
+        ctx.globalAlpha = index >= histogram.vaFrom && index <= histogram.vaTo ? .62 : .28;
         if (up > 0) { ctx.fillStyle = style.upColor; ctx.fillRect(x, top, up, height); }
         if (size > up) { ctx.fillStyle = style.downColor; ctx.fillRect(x + up, top, size - up, height); }
       });

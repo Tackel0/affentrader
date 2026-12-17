@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Gleichzeitiges Speichern, Watchlist-Filter und dichtes sichtbares Volumenprofil
+
+- Vorab alle vier Jobs von 50107643347 erfolgreich. Azure bestätigte `affenterminal--r20261217170250-34decf30`. Der bestehende Worker-Diff ist unverändert.
+- Nach HTTP 409 und einem fehlgeschlagenen Vergleich galt die neuere Kopie dauerhaft als abweichend. Die nächste Prüfung vergleicht unverifizierte Kopien erneut, auch nach einer Pause. Bei 401 ist eine erneute Anmeldung möglich. Isolierte Browserkonten mit simuliertem 503 bestätigten zwei Vergleiche und einen Schreibversuch. Identische Stände wurden automatisch übernommen, abweichende blieben im Konflikt. Erneute Anmeldung, Abmeldung, Gerätewechsel, Hintergrundwechsel und zwei Tablet-Tabs geprüft.
+- Watchlist erkennt Namen und Aliase der Binance-Aktientoken. Pfeile wechseln vom Filter zum ersten oder letzten Treffer. Escape bringt den Nutzer zurück und löscht beim zweiten Drücken die Eingabe. Vorher lieferte Google trotz gespeichertem GOOGLBUSDT keinen Treffer. Navigation und Filter mit 90 Einträgen auf sieben Größen von 360×800 bis 1440×900 einschließlich 844×390 geprüft.
+- Im sichtbaren Volumenprofil ergaben zwei Pixelzeilen mit jeweils 20 Einheiten Breiten von 504 und 266 px. Unterhalb einer Gerätepixelhöhe werden Volumina nun flächenanteilig zusammengefasst. Beide Breiten sind 504 px. Das ursprüngliche Preisraster bleibt für POC, Beschriftungen und Auslesen erhalten. Zwei Chromium-Messreihen mit je 288 Kombinationen einschließlich invertierter Achsen und 400 Preisstufen blieben unter 1 CSS-Pixel Abweichung.
+- Produktionsbuild, 3.230 Tests in 308 Dateien und 98 Browser-Szenarien bestanden. Eine bekannte Biome-Warnung zu active.id. Ein echter Xiaomi-Pad-Test bleibt offen.
+
 ## Kontoprüfung bei Rückkehr und Watchlist im Querformat
 
 - Vorab alle vier Jobs für `938f235` erfolgreich. Azure bestätigte `affenterminal--r20261217164959-938f2350`. Der bereits vorhandene Worker-Diff blieb unverändert.

@@ -373,3 +373,42 @@ it("follows the filtered, sorted order when navigating watchlist symbols", () =>
   fireEvent.keyDown(first, { key: "ArrowDown" });
   expect(document.activeElement?.querySelector("strong")?.textContent).toBe("ETH");
 });
+
+it("matches Binance equity names and aliases without treating other pairs as tokenized shares", () => {
+  const symbols = ["GOOGLBUSDT", "AAPLBUSDT", "GOOGLBUSDC", ...Array.from({ length: 12 }, (_, n) => `COIN${n}USDT`)];
+  useWatchlistStore.setState({ activeId: "filter", lists: [{ id: "filter", name: "Test", symbols }], sort: null });
+  const { container } = render(<Watchlist />);
+  const input = container.querySelector<HTMLInputElement>(".watchlist-filter input")!;
+  for (const [query, expected] of [["Alphabet", "GOOGLB"], [" google ", "GOOGLB"], ["Apple", "AAPLB"]]) {
+    fireEvent.change(input, { target: { value: query } });
+    expect([...container.querySelectorAll(".watchlist-asset strong")].map(el => el.textContent)).toEqual([expected]);
+  }
+});
+
+it("moves from the filter to matching prices and back without losing the query or changing the chart", () => {
+  const symbols = ["###Start", "BTCUSDT", ...Array.from({ length: 80 }, (_, n) => `COIN${n}USDT`), "SOLUSDT"];
+  useWatchlistStore.setState({ activeId: "filter", lists: [{ id: "filter", name: "Test", symbols }], sort: null });
+  useChartStore.setState({ symbol: "BTCUSDT" });
+  const { container, getByRole } = render(<Watchlist />);
+  const input = container.querySelector<HTMLInputElement>(".watchlist-filter input")!;
+  input.focus();
+  fireEvent.change(input, { target: { value: "coin7" } });
+  for (const [key, expected] of [["ArrowUp", "COIN79"], ["ArrowDown", "COIN7"]]) {
+    expect(fireEvent.keyDown(input, { key, isComposing: true })).toBe(true);
+    expect(fireEvent.keyDown(input, { key, altKey: true })).toBe(true);
+    expect(document.activeElement).toBe(input);
+    expect(fireEvent.keyDown(input, { key })).toBe(false);
+    expect(document.activeElement?.querySelector("strong")?.textContent).toBe(expected);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("coin7");
+  }
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(input.value).toBe("");
+  fireEvent.change(input, { target: { value: "nomatches" } });
+  const clear = getByRole("button", { name: "Clear watchlist filter" });
+  clear.focus();
+  fireEvent.click(clear);
+  expect(document.activeElement).toBe(input);
+  expect(useChartStore.getState().symbol).toBe("BTCUSDT");
+});

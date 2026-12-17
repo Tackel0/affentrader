@@ -153,3 +153,28 @@ it.each([360, 390, 768, 1440])("scales visible price bands without moving the ac
     if (low === 102) expect(rects[1][2]).toBeCloseTo(width * .175);
   }
 });
+
+it.each([1, 1.25, 2, 3])("combines dense visible levels per physical row at scale %d without moving the POC", d => {
+  const bars = [bar(0, 100, 104, 4), bar(60000, 100.5, 100.5, 9),
+    bar(120000, 101.5, 101.5, 9), bar(180000, 102.5, 102.5, 18)];
+  const cache = new VisibleProfileCache();
+  for (const inverted of [true, false]) for (const width of [320, 768, 1440]) {
+    const rects: number[][] = [];
+    const ctx = { getTransform: () => ({ d, f: .25 }), fillRect: (...r: number[]) => rects.push(r) } as unknown as CanvasRenderingContext2D;
+    const view = { data: { rows: 4, widthPct: 35, showPoc: false }, bars, bounds: { top: 0, height: 100 },
+      coords: { width, visibleLogicalRange: () => ({ from: 0, to: 3 }),
+        priceToY: (p: number) => (49.75 + (inverted ? p - 100 : 104 - p) * .5) / d },
+      scale: {}, theme: { textColor: "#fff" } } as unknown as RendererLayerArgs;
+    const snapshot = paintVisibleProfile(ctx, view, cache, undefined, undefined, () => true);
+    expect(snapshot?.result?.profile).toMatchObject({ poc: 2, maxTotal: 19 });
+    expect(snapshot?.result?.profile.rows).toHaveLength(4);
+    // 10 + 10 and 19 + 1 have the same combined volume.
+    expect(rects).toHaveLength(2);
+    rects.forEach(([x, y, w, h], i) => {
+      expect(x).toBeCloseTo(width * .65);
+      expect(w).toBeCloseTo(width * .35);
+      expect(y * d + .25).toBeCloseTo(50 + i);
+      expect(h * d).toBeCloseTo(1);
+    });
+  }
+});

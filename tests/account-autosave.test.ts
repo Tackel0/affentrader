@@ -881,3 +881,36 @@ it.each(["visible", "hidden", "paused", "edited"] as const)(
     if (scenario === "edited") expect(useAccountSyncStore.getState().status).toBe("conflict");
   },
 );
+
+it.each(["offline", "503", "401", "different", "paused", "stale", "malformed"] as const)(
+  "rechecks an unverified competing save without overwriting either device (%s)", async scenario => {
+    const { pushWorkspace, checkRemote } = await import("@/lib/sync");
+    const remote = { revision: 3, updatedAt: 456, device: "tablet" };
+    useWorkspaceStore.getState().setTheme("dark");
+    const data = JSON.stringify(createWorkspaceBackup());
+    if (scenario === "paused") {
+      useAccountSyncStore.setState({ auto: false });
+      server.mockResolvedValueOnce(Response.json(remote));
+      await checkRemote();
+      useAccountSyncStore.setState({ auto: true });
+    } else {
+      server.mockResolvedValueOnce(Response.json({ current: remote }, { status: 409 }));
+      if (scenario === "offline") server.mockRejectedValueOnce(new Error("offline"));
+      else if (scenario === "stale") server.mockResolvedValueOnce(Response.json({ ...remote, revision: 2, data }));
+      else if (scenario === "malformed") server.mockResolvedValueOnce(Response.json({}));
+      else server.mockResolvedValueOnce(Response.json({}, { status: scenario === "401" ? 401 : 503 }));
+      expect(await pushWorkspace()).toBe(false);
+      if (scenario === "401") expect(useAccountSyncStore.getState()).toMatchObject({ status: "error", failureStatus: 401 });
+    }
+    expect(useAccountSyncStore.getState()).toMatchObject({ revision: 2, remote });
+    server.mockResolvedValueOnce(Response.json(remote)).mockResolvedValueOnce(Response.json({
+      ...remote, data: scenario === "different" ? data.replace('"dark"', '"light"') : data,
+    }));
+    await checkRemote();
+    expect(useAccountSyncStore.getState()).toMatchObject(scenario === "different"
+      ? { revision: 2, status: "conflict" }
+      : { revision: 3, status: "idle", syncedFingerprint: workspaceFingerprint() });
+    expect(server.mock.calls.filter(([, init]) => init?.method === "PUT")).toHaveLength(scenario === "paused" ? 0 : 1);
+    expect(JSON.stringify(createWorkspaceBackup())).toBe(data);
+  },
+);

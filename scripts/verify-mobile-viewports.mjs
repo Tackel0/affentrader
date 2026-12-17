@@ -2108,6 +2108,17 @@ async function run() {
             })()`, "the standard watchlist renders the listing and its quote");
             if (!presetQuotesRequested) throw new Error("The active standard watchlist did not request commodity quotes");
             recordAudit(vp, "/ US markets and commodities watchlist", await inspectViewportDom(cdp, true));
+            await tapWorkspaceTarget(cdp, ".phone-watchlist .watchlist-filter input", 36);
+            await cdp.send("Input.insertText", { text: "Alphabet" });
+            await waitForPagePredicate(cdp, 'document.querySelector(".phone-watchlist .watchlist-asset strong")?.textContent === "GOOGLB"', "filter by issuer");
+            for (const [key, expected] of [
+              ["ArrowDown", 'document.activeElement.matches(".watchlist-asset")'],
+              ["Escape", 'document.activeElement.matches(".watchlist-filter input") && document.activeElement.value === "Alphabet"'],
+              ["Escape", 'document.activeElement.matches(".watchlist-filter input") && !document.activeElement.value && !!document.querySelector(".watchlist-section")'],
+            ]) {
+              for (const type of ["keyDown", "keyUp"]) await cdp.send("Input.dispatchKeyEvent", { type, key, code: key });
+              await waitForPagePredicate(cdp, expected, `${key} navigates between watchlist filter and results`);
+            }
             await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".phone-watchlist .watchlist-asset").focus()' });
             for (const [key, position] of [["End", -1], ["Home", 0]]) {
               for (const type of ["keyDown", "keyUp"]) await cdp.send("Input.dispatchKeyEvent", { type, key, code: key });

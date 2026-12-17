@@ -4,6 +4,8 @@ import { persist } from "zustand/middleware";
 import { accountScopedName } from "@/lib/accountScope";
 
 export interface RemoteInfo {
+  /** Metadata was received but the account comparison is still outstanding. */
+  comparisonPending?: boolean;
   revision: number;
   updatedAt: number;
   device: string;

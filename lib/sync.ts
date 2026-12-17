@@ -65,7 +65,7 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
       fail(target, "Die Serverantwort enthält keinen gültigen Speicherstand.");
       return null;
     }
-    const remote = { revision: body.revision, updatedAt: body.updatedAt, device: body.device };
+    const remote: RemoteInfo = { revision: body.revision, updatedAt: body.updatedAt, device: body.device };
     // Recover the exact baseline of a committed upload whose response was lost.
     // Newer edits (even a revert to the previous baseline) must stay local and dirty.
     const pending = current.pendingUpload;
@@ -78,10 +78,11 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
     const baseline = current.syncedFingerprint ||
       (target.store === useAccountSyncStore && current.revision === 0 ? current.initialFingerprint : undefined);
     const conflicting = remote.revision > current.revision && baseline !== workspaceFingerprint();
+    if (conflicting && target.store === useAccountSyncStore && !current.auto) remote.comparisonPending = true;
     // A hidden tab may receive shared watchlist edits across multiple revisions.
     // As with a lost keepalive response, acknowledge only identical bytes at this revision.
     if (conflicting && target.store === useAccountSyncStore && current.auto && (current.revision || hadLocalAccountWorkspace()) &&
-        current.remote?.revision !== remote.revision) {
+        (current.remote?.revision !== remote.revision || current.remote.comparisonPending)) {
       const copy = await call(target);
       const latest = target.store.getState();
       if (!active(target) || latest.revision !== state.revision || latest.status === "syncing" || latest.adopt) return null;
@@ -91,6 +92,7 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
         fail(target, copy.body.error ?? `Server responded with HTTP ${copy.status}`, "error", copy.status);
         return null;
       }
+      if (copy.body.revision !== remote.revision || typeof copy.body.data !== "string" || !copy.body.data) remote.comparisonPending = true;
       if (copy.body.revision === remote.revision && copy.body.data &&
           copy.body.data === JSON.stringify(createWorkspaceBackup())) {
         latest.set({ remote, pendingUpload: undefined, revision: remote.revision, syncedFingerprint: workspaceFingerprint(copy.body.data),
@@ -152,7 +154,14 @@ export async function pushWorkspace(background = false): Promise<boolean> {
         const copy = await call(target).catch(() => null);
         const current = target.store.getState();
         if (!active(target) || current.revision !== state.revision || current.status !== "syncing") return false;
-        if (copy?.status === 200 && copy.body.revision === body.current.revision && copy.body.data === data) {
+        // A failed or stale comparison is not evidence that the two copies differ.
+        // Keep the newer revision visible and let the next check compare it again.
+        if (copy?.status !== 200 || copy.body.revision !== body.current.revision || typeof copy.body.data !== "string" || !copy.body.data) {
+          current.set({ status: "conflict", remote: { ...body.current, comparisonPending: true } });
+          if (copy?.status === 401) fail(target, "Die Anmeldung ist abgelaufen.", "error", 401);
+          return false;
+        }
+        if (copy.body.data === data) {
           current.set({ status: "idle", revision: body.current.revision, remote: body.current,
             syncedFingerprint: fingerprint, lastSyncedAt: body.current.updatedAt, error: "" });
           return true;
