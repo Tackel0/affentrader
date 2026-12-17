@@ -74,7 +74,8 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     : undefined);
   const watchMembers = useMemo(() => watchSymbols && new Set(watchSymbols), [watchSymbols]);
   const watchFull = useMemo(() => watchSymbols !== undefined && remainingWatchlistSlots(watchSymbols) === 0, [watchSymbols]);
-  const [query, setQuery] = useState(() => useChartStore.getState().searchSeed ?? ""),
+  const seed = useChartStore(state => state.searchSeed);
+  const [query, setQuery] = useState(seed ?? ""),
     [debounced, setDebounced] = useState(""),
     [category, setCategory] = useState<AssetCategory>("All"),
     [market, setMarket] = useState<SearchMarket>("all"),
@@ -140,7 +141,8 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
       cancelled = true;
     };
   }, []);
-  const hasQuery = Boolean(debounced || venue);
+  // Enter starts the relevant catalogs immediately instead of waiting for debounce.
+  const hasQuery = Boolean(debounced || venue || pendingEnter || (seed && query === seed));
   const needsPerps = sources.includes("hyperliquid") && (market === "perps" || (market === "all" && hasQuery));
   useEffect(() => {
     if (!needsPerps) return;
@@ -330,15 +332,17 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
       close();
     }
   };
-  // A fast Enter can otherwise open a perpetual just before spot turnover arrives.
-  // Don't wait on unrelated venues, explicit choices or custom exchange priorities.
-  const waitingForSpot = target === "chart" && !activeSymbol && term !== "" &&
-    needsSnapshots && sources.includes("binance") && (
-      (!selectedSymbol && loading) ||
-      (!venue && isDefaultPriority && selectedSymbol && providerOf(selectedSymbol) !== "binance" &&
-        (loading || (quotesLoading && !snapshots?.binance.size && results.some(row => providerOf(row.symbol) === "binance"))))
-    );
-  const waitingForResult = waitingForSpot || (target === "chart" && term !== "" && !selectedSymbol && searching);
+  // A fast Enter should use the same turnover ranking as the settled list.
+  // A manual selection, explicit venue or custom priority wins immediately.
+  const beforeCatalogs = !hasQuery && market === "all" &&
+    (sources.includes("hyperliquid") || sources.includes("bybit"));
+  const waitingForTurnover = !venue && isDefaultPriority && !activeSymbol && (
+    beforeCatalogs || (needsPerps && perpsLoading) || (needsBybit && bybitLoading) ||
+    (needsSnapshots && sources.includes("binance") && selectedSymbol && providerOf(selectedSymbol) !== "binance" &&
+      (loading || (quotesLoading && !snapshots?.binance.size && results.some(row => providerOf(row.symbol) === "binance"))))
+  );
+  const waitingForResult = target === "chart" && term !== "" &&
+    (selectedSymbol ? waitingForTurnover : searching);
   const finishEnter = useEffectEvent(() => {
     setPendingEnter(false);
     if (results[clampedIndex]) choose(results[clampedIndex]);

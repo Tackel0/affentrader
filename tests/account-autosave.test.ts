@@ -821,3 +821,30 @@ it.each(["peek", "push", "pull", "comparison", "offline", "server"] as const)(
     expect(dialog.getByRole("button", { name: "Jetzt speichern" })).toBeTruthy();
   },
 );
+
+it("keeps both copies when another device saves after the user reviewed a conflict", async () => {
+  const backup = await import("@/lib/workspaceBackup");
+  const restore = vi.spyOn(backup, "restoreWorkspace").mockResolvedValue();
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  useChartStore.setState({ syncOpen: true, symbol: "YF:MSFT" });
+  const phone = { revision: 3, device: "Telefon", updatedAt: Date.UTC(2026, 8, 16, 14) };
+  const tablet = { revision: 4, device: "Tablet", updatedAt: Date.UTC(2026, 8, 17, 14) };
+  useAccountSyncStore.setState({ status: "conflict", remote: phone });
+  const copy = createWorkspaceBackup();
+  copy.chart.state.symbol = "YF:AAPL";
+  const response = () => Response.json({ ...tablet, data: JSON.stringify(copy) });
+  server.mockResolvedValueOnce(response()).mockResolvedValueOnce(response());
+  const dialog = render(createElement(SyncDialog));
+  const load = () => dialog.getByRole("button", { name: "Kopie aus Konto laden" }).click();
+  await act(async () => { load(); });
+  expect(restore).not.toHaveBeenCalled();
+  expect(useAccountSyncStore.getState()).toMatchObject({ status: "conflict", revision: 2, remote: tablet, adopt: false });
+  expect(useChartStore.getState().symbol).toBe("YF:MSFT");
+  expect(confirm.mock.calls[0][0]).toContain("Telefon");
+  expect(dialog.getByText(/Tablet/).textContent).toContain("17.9.2026");
+  await act(async () => { load(); });
+  expect(confirm.mock.calls[1][0]).toContain("Tablet");
+  expect(restore).toHaveBeenCalledOnce();
+  expect(restore.mock.calls[0][0].chart.state.symbol).toBe("YF:AAPL");
+  expect(server.mock.calls.some(([, opts]) => opts?.method === "PUT")).toBe(false);
+});

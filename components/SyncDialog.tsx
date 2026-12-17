@@ -40,6 +40,11 @@ function SyncDialogBody() {
   const dirty = Boolean((account || s.key) && fingerprint !== null && s.syncedFingerprint !== fingerprint);
   const needsLogin = account && s.status === "error" && s.failureStatus === 401;
   const behind = s.remote && s.remote.revision > s.revision;
+  const accountCopy = account && s.remote?.revision ? [
+    s.remote.device?.trim().replace(/\s+/g, " ") || "Anderes Gerät",
+    s.remote.updatedAt > 0 && Number.isFinite(new Date(s.remote.updatedAt).getTime())
+      ? new Date(s.remote.updatedAt).toLocaleString("de-DE") : "",
+  ].filter(Boolean).join(" · ") : "";
   const connect = (key: string, fresh: boolean) => {
     keys.set({ key, revision: 0, syncedFingerprint: "", device: keys.device || defaultDevice(), status: "idle", error: "", remote: null });
     setMessage(fresh ? "Sync key created. Push this workspace, then enter the key on your other devices." : "");
@@ -64,7 +69,9 @@ function SyncDialogBody() {
             dirty && !s.auto ? "Automatik pausiert. Lokale Änderungen sind noch nicht im Konto gespeichert." :
             dirty ? "Lokale Änderungen warten auf die Synchronisierung." : "Workspace im Konto gespeichert."}</div>
           <label className="check-row"><input type="checkbox" checked={s.auto} onChange={event => s.set({ auto: event.target.checked })} /> Automatisch synchronisieren</label>
-          {s.lastSyncedAt > 0 && <p className="form-help">Zuletzt synchronisiert {new Date(s.lastSyncedAt).toLocaleString("de-DE")}</p>}
+          {behind && accountCopy ? (
+            <p className="form-help" style={{ overflowWrap: "anywhere" }}>Stand im Konto · <bdi>{accountCopy}</bdi></p>
+          ) : s.lastSyncedAt > 0 && <p className="form-help">Zuletzt synchronisiert {new Date(s.lastSyncedAt).toLocaleString("de-DE")}</p>}
           {s.status === "conflict" && <p className="form-help">Die Kontokopie ersetzt deine lokalen Änderungen. Du kannst sie vorher als Datei sichern.</p>}
           <div className="sync-actions">
             {needsLogin && <a className="button small primary" href="/login?mode=account">Erneut anmelden</a>}
@@ -74,7 +81,9 @@ function SyncDialogBody() {
             <button type="button" className="button small" disabled={s.status === "syncing"} onClick={() => void run(() => checkRemote().then(Boolean), "")}>Prüfen</button>
             {!needsLogin && <button type="button" className="button small" disabled={s.status === "syncing" || Boolean(behind)} onClick={() => void run(pushWorkspace, "")}>Jetzt speichern</button>}
             {!needsLogin && <button type="button" className="button small" disabled={s.status === "syncing" || !s.remote?.revision} onClick={() => {
-              if (window.confirm("Den Workspace dieses Browsers durch die Kopie im Konto ersetzen?")) void pullWorkspace();
+              if (s.remote && window.confirm(`Den lokalen Workspace durch diese Kontokopie ersetzen?\n\n${accountCopy}`)) {
+                void pullWorkspace({ confirmedAccountRevision: s.remote.revision });
+              }
             }}>Kopie aus Konto laden</button>}
           </div>
           {hasLegacyWorkspace() && <button type="button" className="button small" disabled={s.status === "syncing"} onClick={() => {

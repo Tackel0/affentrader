@@ -58,7 +58,10 @@ export function useSync() {
         }
         const untouched = !changed || (state.revision === 0 && !state.syncedFingerprint && state.initialFingerprint === fingerprint);
         if (account && remote.revision > state.revision && untouched && state.auto) {
-          await pullWorkspace(fingerprint, () => !disposed && !document.hidden && store.getState().auto);
+          await pullWorkspace({
+            ifUnchanged: fingerprint,
+            shouldContinue: () => !disposed && !document.hidden && store.getState().auto,
+          });
           return;
         }
         if (remote.revision > state.revision && !changed && announced !== remote.revision) {

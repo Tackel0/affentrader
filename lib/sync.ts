@@ -233,7 +233,13 @@ export async function saveBeforeLogout(): Promise<void> {
 }
 
 /** Download the server's copy and replace this browser's workspace with it. */
-export async function pullWorkspace(ifUnchanged = workspaceFingerprint(), shouldContinue = () => true): Promise<boolean> {
+export async function pullWorkspace({
+  ifUnchanged = workspaceFingerprint(), shouldContinue = () => true, confirmedAccountRevision,
+}: {
+  ifUnchanged?: string;
+  shouldContinue?: () => boolean;
+  confirmedAccountRevision?: number;
+} = {}): Promise<boolean> {
   const target = connection();
   if (!target) return false;
   const state = target.store.getState();
@@ -260,6 +266,15 @@ export async function pullWorkspace(ifUnchanged = workspaceFingerprint(), should
     if (target.store === useAccountSyncStore && (!Number.isSafeInteger(body.revision) ||
         body.revision < Math.max(1, state.revision, state.remote?.revision ?? 0))) {
       fail(target, "Die Kontokopie ist veraltet oder ungültig. Bitte erneut prüfen.");
+      return false;
+    }
+    // A manual confirmation applies only to the copy the user reviewed.
+    if (confirmedAccountRevision !== undefined && target.store === useAccountSyncStore && body.revision !== confirmedAccountRevision) {
+      state.set({
+        remote: { revision: body.revision, device: body.device, updatedAt: body.updatedAt },
+        status: state.syncedFingerprint === workspaceFingerprint() ? "idle" : "conflict",
+        error: "Die Kontokopie hat sich inzwischen geändert. Bitte prüfe den neuen Stand vor dem Laden.",
+      });
       return false;
     }
     const parsed = body.data;

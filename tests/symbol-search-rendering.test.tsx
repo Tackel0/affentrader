@@ -520,3 +520,30 @@ it.each(["submit", "edit", "blur", "repeat", "watchlist"] as const)(
     expect(useWatchlistStore.getState().lists).toEqual(lists);
   },
 );
+
+it.each(["automatic", "manual", "timeout", "lower", "priority"] as const)(
+  "respects turnover when Enter precedes the last exchange response (%s)", async scenario => {
+    let release!: (rows: unknown[]) => void;
+    loadCatalog.mockResolvedValueOnce([]);
+    loadBybit.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+    loadHyperliquid.mockResolvedValueOnce([{ symbol: "HL:xyz:TSLA", name: "TSLA", dex: "xyz", dexName: "XYZ", volume: 30_000_000 }]);
+    useChartStore.setState({ searchOpen: true, searchTarget: "chart", symbol: "BTCUSDT" });
+    const { getByRole, container } = render(<SymbolSearch />);
+    const input = getByRole("textbox", { name: "Search symbols" });
+    fireEvent.change(input, { target: { value: "TSLA" } });
+    await waitFor(() => expect(container.querySelector(".highlighted")?.textContent).toContain("Hyperliquid"));
+    if (scenario === "manual") fireEvent.mouseMove(container.querySelector(".highlighted")!);
+    if (scenario === "priority") {
+      fireEvent.click(container.querySelector(".search-venue-toggle")!);
+      fireEvent.click(getByRole("button", { name: "Hyperliquid nach oben" }));
+    }
+    fireEvent.keyDown(input, { key: "Enter" });
+    const immediate = scenario === "manual" || scenario === "priority";
+    expect(useChartStore.getState().symbol).toBe(immediate ? "HL:xyz:TSLA" : "BTCUSDT");
+    if (scenario === "timeout") await waitFor(() => expect(useChartStore.getState().symbol).toBe("HL:xyz:TSLA"));
+    await act(async () => release([{ category: "linear", ticker: {
+      pair: "TSLAUSDT", turnover: scenario === "lower" ? 20_000_000 : 45_000_000, price: 432,
+    } }]));
+    expect(useChartStore.getState().symbol).toBe(scenario === "automatic" ? "BYBIT:LINEAR:TSLAUSDT" : "HL:xyz:TSLA");
+  },
+);

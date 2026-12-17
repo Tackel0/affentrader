@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Kontokopie bestätigen und Direktsuche nach Umsatz
+
+- Vorab GitHub-Lauf 50046957853 erfolgreich, Azure bestätigte `affenterminal--r20261217120036-f14be40a`. Der vorhandene Worker-Diff bleibt unverändert.
+- Im isolierten Konto war lokal MSFT geöffnet und die Kontokopie enthielt AAPL. Zwischen Anzeige und Laden speicherte ein anderes Gerät NVDA. Vor der Änderung wurde die neuere Version ohne weitere Rückfrage geladen. Gerät und Zeitpunkt sind jetzt im Konfliktdialog und in der Bestätigung sichtbar. Beim Wechsel der Revision bleibt die lokale Kopie erhalten. Erst nach erneuter Bestätigung wurde NVDA geladen. Automatische Abrufe ohne lokale Änderungen bleiben möglich. Erneute Anmeldung und Konflikt auf 320×568, 360×800, 390×844, 768×1024, 844×390 und 1440×900 geprüft.
+- Schnelles Enter bei TSLA öffnete Yahoo, obwohl der 180 ms später eintreffende Bybit-Treffer den höheren Testumsatz hatte. Die automatische Suche zieht das Laden der Kataloge bei Enter vor und wartet bis zu 450 ms. Eigene Prioritäten und manuelle Auswahl behalten Vorrang. Chromium mit simulierten Umsätzen bei 360/390/768/1440 px. Bei 45 Mio. gewann Bybit, bei 15 Mio. Hyperliquid mit 30 Mio. Eine 1,2 Sekunden verspätete Antwort änderte den Chart nicht mehr. Alphabet, Google und GOOGL öffneten weiterhin GOOGLBUSDT.
+- Produktionsbuild, 3.211 Tests in 308 Dateien und 98 Browser-Szenarien bestanden. Vier bekannte Biome-Hook-Warnungen in SymbolSearch und SyncDialog. Nächstes Thema ist der verschwindende Tastaturfokus in langen Watchlists.
+
 ## Abgelaufene Anmeldung, dünne Profilzeilen und verzögerte Direktsuche
 
 - Vorab alle vier Jobs für `a7d4ea4` erfolgreich. Azure bestätigte `affenterminal--r20261217115115-a7d4ea4b`.
