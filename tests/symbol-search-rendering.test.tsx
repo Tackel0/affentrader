@@ -547,3 +547,56 @@ it.each(["automatic", "manual", "timeout", "lower", "priority"] as const)(
     expect(useChartStore.getState().symbol).toBe(scenario === "automatic" ? "BYBIT:LINEAR:TSLAUSDT" : "HL:xyz:TSLA");
   },
 );
+
+it.each(["fast", "twice", "already listed", "manual", "switch", "edit", "dismiss", "new query"] as const)(
+  "adds the settled turnover leader only to the original watchlist (%s)", async scenario => {
+    const winner = "BYBIT:LINEAR:TSLAUSDT", other = "HL:xyz:TSLA";
+    let release!: (rows: unknown[]) => void;
+    loadCatalog.mockResolvedValueOnce([]);
+    loadBybit.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+    loadHyperliquid.mockResolvedValueOnce([{ symbol: other, name: "TSLA", dex: "xyz", dexName: "XYZ", volume: 30_000_000 }]);
+    const symbols = scenario === "already listed" ? [winner] : [];
+    useWatchlistStore.setState({ activeId: "a", lists: [{ id: "a", name: "A", symbols }, { id: "b", name: "B", symbols: [] }] });
+    useChartStore.setState({ searchOpen: true, searchTarget: "watchlist", symbol: "BTCUSDT" });
+    const { getByRole, container } = render(<SymbolSearch />);
+    const input = getByRole("textbox", { name: "Search symbols" });
+    fireEvent.change(input, { target: { value: "TSLA" } });
+    await waitFor(() => expect(container.querySelector(".highlighted")?.textContent).toContain("Hyperliquid"));
+    if (scenario === "manual") fireEvent.mouseMove(container.querySelector(".highlighted")!);
+    fireEvent.keyDown(input, { key: "Enter" });
+    if (scenario === "twice") fireEvent.keyDown(input, { key: "Enter" });
+    const read = () => useWatchlistStore.getState().lists.map(list => list.symbols);
+    expect(read()).toEqual([scenario === "manual" ? [other] : symbols, []]);
+    if (scenario === "switch") act(() => useWatchlistStore.setState({ activeId: "b" }));
+    if (scenario === "edit") act(() => { useWatchlistStore.getState().addSymbol("ETHUSDT"); });
+    if (scenario === "dismiss") fireEvent.blur(input);
+    if (scenario === "new query") fireEvent.change(input, { target: { value: "BTC" } });
+    await act(async () => release([{ category: "linear", ticker: { pair: "TSLAUSDT", turnover: 45_000_000, price: 432 } }]));
+    const expected = scenario === "fast" || scenario === "twice" ? [winner] : scenario === "already listed" ? [winner, other]
+      : scenario === "manual" ? [other] : scenario === "edit" ? ["ETHUSDT"] : [];
+    expect(read()).toEqual([expected, []]);
+    expect(useChartStore.getState()).toMatchObject({ searchOpen: true, symbol: "BTCUSDT" });
+  },
+);
+
+it.each(["chart", "watchlist"] as const)("waits for competing Kraken turnover on fast %s Enter", async target => {
+  let release!: (value: Awaited<ReturnType<typeof snapshot>>) => void;
+  snapshot.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+  loadCatalog.mockResolvedValueOnce([{ symbol: "BTCUSDT", base: "BTC", name: "Bitcoin", category: "All" }]);
+  useWatchlistStore.setState({ activeId: "a", lists: [{ id: "a", name: "A", symbols: [] }] });
+  useChartStore.setState({ searchOpen: true, searchTarget: target, symbol: "ETHUSDT" });
+  const { getByRole, container } = render(<SymbolSearch />);
+  const input = getByRole("textbox", { name: "Search symbols" });
+  fireEvent.change(input, { target: { value: "BTC" } });
+  await waitFor(() => expect(loadBybit).toHaveBeenCalled());
+  await waitFor(() => expect(container.querySelector(".highlighted")?.textContent).toContain("Binance"));
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(useChartStore.getState().symbol).toBe("ETHUSDT");
+  expect(useWatchlistStore.getState().lists[0].symbols).toEqual([]);
+  await act(async () => release({
+    binance: new Map([["BTCUSDT", { price: 80000, turnover: 15e6 }]]),
+    kraken: new Map([["BTC/USD", { price: 80001, turnover: 45e6 }]]),
+  }));
+  expect(useChartStore.getState().symbol).toBe(target === "chart" ? kraken : "ETHUSDT");
+  expect(useWatchlistStore.getState().lists[0].symbols).toEqual(target === "chart" ? [] : [kraken]);
+});

@@ -57,7 +57,7 @@ export function SymbolSearch() {
   const open = useChartStore((s) => s.searchOpen);
   const target = useChartStore((s) => s.searchTarget);
   if (!open) return null;
-  return <SymbolSearchModal target={target} />;
+  return <SymbolSearchModal key={target} target={target} />;
 }
 
 function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
@@ -72,6 +72,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   const watchSymbols = useWatchlistStore((state) => target === "watchlist"
     ? state.lists.find((list) => list.id === state.activeId)?.symbols
     : undefined);
+  const pendingList = useRef<{ id: string; symbols: string[] } | null>(null);
   const watchMembers = useMemo(() => watchSymbols && new Set(watchSymbols), [watchSymbols]);
   const watchFull = useMemo(() => watchSymbols !== undefined && remainingWatchlistSlots(watchSymbols) === 0, [watchSymbols]);
   const seed = useChartStore(state => state.searchSeed);
@@ -338,14 +339,37 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     (sources.includes("hyperliquid") || sources.includes("bybit"));
   const waitingForTurnover = !venue && isDefaultPriority && !activeSymbol && (
     beforeCatalogs || (needsPerps && perpsLoading) || (needsBybit && bybitLoading) ||
-    (needsSnapshots && sources.includes("binance") && selectedSymbol && providerOf(selectedSymbol) !== "binance" &&
-      (loading || (quotesLoading && !snapshots?.binance.size && results.some(row => providerOf(row.symbol) === "binance"))))
+    (needsSnapshots && selectedSymbol && (
+      (sources.includes("binance") && loading && providerOf(selectedSymbol) !== "binance") ||
+      (quotesLoading && selectable.some(index => {
+        const symbol = results[index].symbol;
+        if (symbol === selectedSymbol) return false;
+        const provider = providerOf(symbol);
+        return (provider === "binance" || provider === "kraken") && !snapshots?.[provider].size;
+      }))
+    ))
   );
-  const waitingForResult = target === "chart" && term !== "" &&
-    (selectedSymbol ? waitingForTurnover : searching);
+  // Never queue a watchlist addition when no selectable result is visible.
+  const waitingForResult = term !== "" &&
+    (selectedSymbol ? waitingForTurnover : target === "chart" && searching);
+  const chooseHighlighted = () => {
+    if (!results[clampedIndex]) return;
+    if (target === "watchlist") {
+      const next = selectable[cursor + 1] ?? selectable[cursor - 1];
+      setActiveSymbol(results[next]?.symbol);
+    }
+    choose(results[clampedIndex]);
+  };
   const finishEnter = useEffectEvent(() => {
     setPendingEnter(false);
-    if (results[clampedIndex]) choose(results[clampedIndex]);
+    if (target === "watchlist") {
+      // A different device may have updated the list while quotes loaded.
+      const pending = pendingList.current;
+      pendingList.current = null;
+      const { activeId, lists } = useWatchlistStore.getState();
+      if (!pending || pending.id !== activeId || pending.symbols !== lists.find(list => list.id === activeId)?.symbols) return;
+    }
+    chooseHighlighted();
   });
   useEffect(() => {
     if (!pendingEnter) return;
@@ -390,18 +414,16 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
               setActiveSymbol(results[selectable[next]].symbol);
             } else if (e.key === "Enter" && (results[clampedIndex] || waitingForResult)) {
               e.preventDefault();
-              if (e.repeat) return;
+              if (e.repeat || (target === "watchlist" && pendingEnter)) return;
               if (waitingForResult && !pendingEnter) {
+                if (target === "watchlist" && watchSymbols) {
+                  pendingList.current = { id: useWatchlistStore.getState().activeId, symbols: watchSymbols };
+                }
                 setPendingEnter(true);
                 return;
               }
               setPendingEnter(false);
-              if (!results[clampedIndex]) return;
-              if (target === "watchlist") {
-                const next = selectable[cursor + 1] ?? selectable[cursor - 1];
-                setActiveSymbol(results[next]?.symbol);
-              }
-              choose(results[clampedIndex]);
+              chooseHighlighted();
             }
           }}
         />

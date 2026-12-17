@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Direktsuche und Watchlist bei verzögerten Börsendaten
+
+- Alle vier GitHub-Jobs für `226683d` erfolgreich. Azure bestätigte `affenterminal--r20261217214431-226683dc`. Die vorhandene Änderung an public/workers/session-profile.js ist nicht Teil des Commits.
+- Schnelles Enter bei TSLA speicherte YF:TSLA, obwohl Bybit kurz darauf den höchsten angezeigten Umsatz hatte. Sind Treffer sichtbar, berücksichtigt die Watchlist jetzt wie die Chartsuche die noch ausstehenden Börsendaten bis zur bestehenden Grenze von 450 ms. Ohne auswählbaren Treffer wird keine spätere Ergänzung vorgemerkt. Eingabewechsel, Fokusverlust, Änderung oder Wechsel der Liste brechen eine ausstehende Ergänzung ab. Doppelte Eingaben während der Wartezeit lösen keine zweite Ergänzung aus.
+- Mit 160 ms verzögerten Testkursen wurde bei 45 Mio. USD Bybit und bei 15 Mio. USD Hyperliquid mit 30 Mio. USD hinzugefügt. Der geöffnete BTC-Chart blieb erhalten. Eine manuelle Auswahl, explizite Börse oder eigene Prioritäten haben weiterhin Vorrang.
+- Bei BTC öffnete Enter voreilig Binance, wenn der Kraken-Umsatz noch fehlte. Die Suche wartet jetzt auf die fehlenden Spot-Umsätze konkurrierender auswählbarer Treffer beider Börsen.
+- Bei simuliertem Kraken-Umsatz von 27 Mrd. USD gegenüber 18,5 Mrd. bei Binance öffnete BTC auf 360×800, 390×844, 768×1024 und 1440×900 jeweils KRK:BTC/USD. Alphabet öffnete weiterhin GOOGLBUSDT. Der Produktionsbuild, alle 3.240 Tests in 308 Dateien und 98 Chromium-Szenarien bestanden. Drei bekannte Biome-Hook-Warnungen in SymbolSearch. Offen bleibt der Test mit realen Börsenlatenzen und physischer Tablet-Tastatur.
+
 ## Gleichzeitiges Speichern, Watchlist-Filter und dichtes sichtbares Volumenprofil
 
 - Vorab alle vier Jobs von 50107643347 erfolgreich. Azure bestätigte `affenterminal--r20261217170250-34decf30`. Der bestehende Worker-Diff ist unverändert.
