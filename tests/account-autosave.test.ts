@@ -708,3 +708,37 @@ it.each(["untouched", "edited", "paused", "existing"] as const)(
     expect(server.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
   },
 );
+
+it.each(["clean", "edited", "paused", "uploading", "restoring"] as const)(
+  "never treats another tab's revision as confirmation of this tab's chart (%s)", async scenario => {
+    const { useWindowLink } = await import("@/hooks/useWindowLink");
+    const store = useAccountSyncStore;
+    const baseline = store.getState().syncedFingerprint;
+    const restore = vi.spyOn(await import("@/lib/workspaceBackup"), "restoreWorkspace").mockResolvedValue();
+    const copy = createWorkspaceBackup();
+    copy.premium!.state.theme = "dark";
+    const data = JSON.stringify(copy);
+    const meta = { revision: 3, updatedAt: 300, device: "other tab" };
+    server.mockResolvedValueOnce(Response.json(meta)).mockResolvedValueOnce(Response.json({ ...meta, data }));
+    if (scenario === "edited") useChartStore.setState({ symbol: "YF:AAPL" });
+    const pendingUpload = { id: "own-upload", baseRevision: 2, fingerprint: baseline };
+    if (scenario === "uploading") store.setState({ pendingUpload, status: "syncing" });
+    renderHook(useWindowLink);
+    renderHook(useSync);
+    const key = store.persist.getOptions().name;
+    if (!key) throw new Error("Missing account storage key");
+    const newValue = JSON.stringify({ version: 0, state: {
+      revision: 3, auto: scenario !== "paused", syncedFingerprint: workspaceFingerprint(data),
+      adopt: scenario === "restoring", lastSyncedAt: 300, pendingUpload: { ...pendingUpload, id: "other-upload" },
+    } });
+    localStorage.setItem(key, newValue);
+    await act(async () => { window.dispatchEvent(new StorageEvent("storage", { key, newValue })); });
+    expect(store.getState()).toMatchObject({ revision: 2, syncedFingerprint: baseline, auto: scenario !== "paused", adopt: false });
+    expect(store.getState().pendingUpload).toEqual(scenario === "uploading" ? pendingUpload : undefined);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
+    expect(server.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+    if (scenario === "clean" || scenario === "restoring") expect(restore).toHaveBeenCalledOnce();
+    else expect(restore).not.toHaveBeenCalled();
+    if (scenario === "edited") expect(store.getState().status).toBe("conflict");
+  },
+);

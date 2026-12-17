@@ -58,6 +58,21 @@ const makeSyncStore = (name: string) => create<SyncState>()(
     }),
     {
       name: accountScopedName(name),
+      merge: (persisted, current) => {
+        const saved = persisted as Partial<SyncState> | undefined;
+        // Chart and layout are per-window. Rehydrating on a storage event must
+        // not acknowledge another tab's upload against this window's chart.
+        // Only a fresh store may adopt the full persisted account baseline.
+        if (name === "affentrader-account-sync-v1" &&
+            (current.status !== "off" || current.revision || current.initialFingerprint || current.syncedFingerprint || current.pendingUpload)) {
+          return {
+            ...current,
+            auto: typeof saved?.auto === "boolean" ? saved.auto : current.auto,
+            device: typeof saved?.device === "string" ? saved.device : current.device,
+          };
+        }
+        return { ...current, ...saved };
+      },
       partialize: (s) => ({
         key: s.key,
         revision: s.revision,

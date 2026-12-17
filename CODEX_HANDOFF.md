@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Kontosync · zwei offene Tabs
+
+- Alle vier Jobs für `5b1e368` erfolgreich, Azure meldete `affenterminal--r20261217045934-5b1e368e`.
+- Reproduktion mit zwei Chromium-Tabs desselben isolierten Kontos. Tab 2 speicherte das dunkle Design auf Revision 2. Beim Zurückwechseln lud Tab 1 nur die Synchronisierungsdaten aus dem gemeinsamen Speicher und schrieb sein altes helles Design als Revision 3 zurück.
+- Ein bereits initialisierter Kontostore übernimmt bei einer Speicheränderung in einem anderen Tab nur die gemeinsamen Optionen für Automatik und Gerätename. Der bestätigte Stand, ausstehende Uploads und die Wiederherstellung gehören zum jeweiligen Chart. Beim normalen Start bleibt die vollständige Wiederherstellung erhalten.
+- Derselbe Wechsel beließ beide Tabs auf dunkel und das Konto auf Revision 2. Bei unabhängig geänderten Handelszeiten blieb die Auswahl in Tab 1 erhalten und der Konflikt wurde angezeigt. Pause und Fortsetzen erreichten beide Tabs. Desktop und emulierte Tabletgrößen 1280×853 und 853×1280 geprüft.
+- Produktionsbuild, 3.163 Tests in 308 Dateien, Biome und alle 98 Browser-Szenarien bestanden. Der vorgefundene Worker bleibt unberührt.
+
 ## Kontosync · erster Download nach Neuladen und kurze Ausfälle im Vordergrund
 
 - Vorab alle vier GitHub-Jobs für `0f523b8` bestanden. Azure meldete `affenterminal--r20261216232743-0f523b80`. Die vorgefundene Änderung am Session-Worker bleibt ausgenommen.
