@@ -345,3 +345,31 @@ it("removes a watchlist selection in one update and keeps unrelated flags and he
   expect(useWatchlistStore.getState().lists[0]).toMatchObject({ symbols: ["###Core", "SOLUSDT"], flags: { SOLUSDT: "blue" } });
   expect(useWatchlistStore.getState().lists[0].flags?.BTCUSDT).toBeUndefined();
 });
+
+it("navigates watchlist symbols across virtual rows and headings without opening the chart", () => {
+  const symbols = ["###Start", "BTCUSDT", "###Group", "ETHUSDT", ...Array.from({ length: 90 }, (_, n) => `COIN${n}USDT`), "SOLUSDT", "###Done"];
+  useWatchlistStore.setState({ activeId: "nav", lists: [{ id: "nav", name: "Test", symbols }], sort: null });
+  useChartStore.setState({ symbol: "BTCUSDT" });
+  const { container } = render(<Watchlist />);
+  const first = container.querySelector<HTMLButtonElement>(".watchlist-asset")!;
+  first.focus();
+  for (const [key, expected] of [["ArrowDown", "ETH"], ["End", "SOL"], ["ArrowDown", "SOL"], ["ArrowUp", "COIN89"], ["Home", "BTC"], ["ArrowUp", "BTC"]]) {
+    expect(fireEvent.keyDown(document.activeElement!, { key })).toBe(false);
+    expect(document.activeElement?.querySelector("strong")?.textContent).toBe(expected);
+    expect(useChartStore.getState().symbol).toBe("BTCUSDT");
+  }
+  expect(fireEvent.keyDown(document.activeElement!, { key: "ArrowDown", shiftKey: true })).toBe(true);
+  expect(fireEvent.keyDown(container.querySelector(".watchlist-flag")!, { key: "End" })).toBe(true);
+  expect(useWatchlistStore.getState().lists[0].symbols).toEqual(symbols);
+});
+
+it("follows the filtered, sorted order when navigating watchlist symbols", () => {
+  useWatchlistStore.setState({ activeId: "nav", lists: [{ id: "nav", name: "Test", symbols: ["SOLUSDT", "ETHUSDT", "BTCUSDT", ...Array.from({ length: 12 }, (_, i) => `COIN${i}USDC`)] }],
+    sort: { column: "symbol", direction: "asc" } });
+  const { container } = render(<Watchlist />);
+  fireEvent.change(container.querySelector(".watchlist-filter input")!, { target: { value: "USDT" } });
+  const first = container.querySelector<HTMLButtonElement>(".watchlist-asset")!;
+  first.focus();
+  fireEvent.keyDown(first, { key: "ArrowDown" });
+  expect(document.activeElement?.querySelector("strong")?.textContent).toBe("ETH");
+});

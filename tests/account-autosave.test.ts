@@ -848,3 +848,36 @@ it("keeps both copies when another device saves after the user reviewed a confli
   expect(restore.mock.calls[0][0].chart.state.symbol).toBe("YF:AAPL");
   expect(server.mock.calls.some(([, opts]) => opts?.method === "PUT")).toBe(false);
 });
+
+it.each(["visible", "hidden", "paused", "edited"] as const)(
+  "uses current tab visibility when a background account check completes (%s)", async scenario => {
+    const backup = await import("@/lib/workspaceBackup");
+    const restore = vi.spyOn(backup, "restoreWorkspace").mockResolvedValue();
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    const metadata = { revision: 3, updatedAt: 300, device: "tablet" };
+    const snapshot = createWorkspaceBackup();
+    snapshot.chart.state.symbol = "YF:AAPL";
+    const data = JSON.stringify(snapshot);
+    const { pushWorkspace } = await import("@/lib/sync");
+    useWorkspaceStore.getState().setTheme("dark");
+    server.mockRejectedValueOnce(new Error("connection lost"));
+    await pushWorkspace();
+    useWorkspaceStore.getState().setTheme("light");
+    let finish!: (response: Response) => void;
+    server.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }))
+      .mockImplementation(async () => Response.json({ ...metadata, data }));
+    renderHook(useSync);
+    window.dispatchEvent(new Event("online"));
+    if (scenario !== "hidden") {
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+    if (scenario === "paused") useAccountSyncStore.setState({ auto: false });
+    if (scenario === "edited") useWorkspaceStore.getState().setTheme("dark");
+    await act(async () => { finish(Response.json(metadata)); });
+    expect(restore).toHaveBeenCalledTimes(scenario === "visible" ? 1 : 0);
+    expect(useAccountSyncStore.getState().revision).toBe(scenario === "visible" ? 3 : 2);
+    expect(server.mock.calls.filter(([, init]) => init?.method === "PUT")).toHaveLength(1);
+    if (scenario === "edited") expect(useAccountSyncStore.getState().status).toBe("conflict");
+  },
+);

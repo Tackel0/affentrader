@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Kontoprüfung bei Rückkehr und Watchlist im Querformat
+
+- Vorab alle vier Jobs für `938f235` erfolgreich. Azure bestätigte `affenterminal--r20261217164959-938f2350`. Der bereits vorhandene Worker-Diff blieb unverändert.
+- Nach einem unbestätigten Upload kann beim Wiederverbinden eine Kontoprüfung im Hintergrund laufen. Kehrt man vor ihrer Antwort zurück, blockierte die laufende Prüfung den zweiten Abruf und wertete die Antwort weiterhin als Hintergrundfall. Jetzt übernimmt sie die Vordergrundprüfung direkt. Mit isoliertem Chromium-Konto blieb MSFT im Hintergrund auf Revision 1. Nach Rückkehr und Freigabe der verzögerten Antwort wurde die zweite Gerätekopie mit AAPL auf Revision 2 geladen. Die Regressionstests decken auch Pausieren, lokale Änderungen und einen weiterhin verdeckten Tab ab.
+- In einer langen Watchlist scrollte Pfeil ab um 40 px und ließ den Fokus hinter der Kopfzeile. Pfeiltasten, Pos1 und Ende folgen nun dem sichtbaren Filter und der Sortierung über Gruppen und virtuell gerenderte Zeilen hinweg. Enter öffnet das fokussierte Instrument. Zusatztasten, Markierung und Listenreihenfolge bleiben erhalten.
+- Bei 844×390 blieben unter dem Kopf der geöffneten Watchlist nur 10 px für Kurse. Jetzt sind standardmäßig zwei volle Zeilen sichtbar. Die Mindesthöhe berücksichtigt die Auswahlleiste und gilt auch für den Ziehgriff. Drei Touch-Raststufen im Querformat geprüft. Der Browser-Audit prüft zusätzlich die Mindestfläche und den Tastaturfokus.
+- Produktionsbuild, 3.217 Tests in 308 Dateien und 98 Browser-Szenarien bestanden. Die gezielte Navigation mit Enter lief bei 360×800, 390×844, 768×1024, 820×1180, 1180×820, 844×390 und 1440×900. Erneute Anmeldung, Konflikt und Hintergrundwechsel mit temporären Konten bestanden. Eine bekannte Biome-Warnung zu active.id. Offen bleibt die Prüfung auf echter Xiaomi-Hardware.
+
 ## Kontokopie bestätigen und Direktsuche nach Umsatz
 
 - Vorab GitHub-Lauf 50046957853 erfolgreich, Azure bestätigte `affenterminal--r20261217120036-f14be40a`. Der vorhandene Worker-Diff bleibt unverändert.

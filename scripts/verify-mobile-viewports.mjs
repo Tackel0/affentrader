@@ -2108,6 +2108,19 @@ async function run() {
             })()`, "the standard watchlist renders the listing and its quote");
             if (!presetQuotesRequested) throw new Error("The active standard watchlist did not request commodity quotes");
             recordAudit(vp, "/ US markets and commodities watchlist", await inspectViewportDom(cdp, true));
+            await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".phone-watchlist .watchlist-asset").focus()' });
+            for (const [key, position] of [["End", -1], ["Home", 0]]) {
+              for (const type of ["keyDown", "keyUp"]) await cdp.send("Input.dispatchKeyEvent", { type, key, code: key });
+              await waitForPagePredicate(cdp, `(() => {
+                const rows = document.querySelector(".phone-watchlist .watchlist-rows");
+                const target = [...rows.querySelectorAll(".watchlist-asset")].at(${position});
+                if (!target || target !== document.activeElement) return false;
+                const r = target.getBoundingClientRect();
+                return r.top >= rows.querySelector(".watchlist-columns").getBoundingClientRect().bottom - 1
+                  && r.bottom <= rows.getBoundingClientRect().bottom + 1
+                  && target.contains(document.elementFromPoint(r.x + 10, r.y + r.height / 2));
+              })()`, `${key} focuses a visible symbol across the virtual watchlist`);
+            }
             await tapWorkspaceTarget(cdp, ".phone-watchlist-actions button:first-child", 44);
             await waitForPagePredicate(cdp, '!!document.querySelector(".phone-watchlist .row-remove")', "enter edit mode on the long list");
             await tapWorkspaceTarget(cdp, ".phone-watchlist .watchlist-flag", 36);
@@ -2452,6 +2465,11 @@ async function run() {
         await waitForPagePredicate(cdp, '!document.querySelector(".right-sidebar")', "Tablet Watchlist closes cleanly");
       } else {
         await waitForPagePredicate(cdp, '!!document.querySelector(\'.right-sidebar[aria-label="Watchlist sidebar"] .sidebar-sheet-resizer[aria-valuenow]\')', "Watchlist opens from minimal bottom bar");
+        await waitForPagePredicate(cdp, `(() => {
+          const rows = document.querySelector(".phone-watchlist .watchlist-rows");
+          const header = rows?.querySelector(".watchlist-columns");
+          return header && rows.clientHeight - header.offsetHeight >= 80;
+        })()`, "landscape watchlist shows two full rows below the sticky header");
         await tapWorkspaceTarget(cdp, '.right-sidebar [aria-label="Watchlist schließen"]', 36);
         await waitForPagePredicate(cdp, '!document.querySelector(".right-sidebar")', "Watchlist close button returns to chart");
       }

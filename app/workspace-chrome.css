@@ -1036,14 +1036,19 @@ html[data-theme="light"] body:has(.trading-app.phone-workspace) {
 }
 .phone-workspace .right-sidebar:not(.collapsed) { bottom: 0; }
 .phone-workspace .right-sidebar.phone-watchlist:not(.collapsed) {
-  height: min(var(--panel-height, 56dvh), 100%);
-  max-height: 72dvh;
+  /* Reserve space below the controls and sticky header for a complete quote. */
+  min-height: min(256px, 100dvh);
+  height: min(var(--panel-height, max(304px, 56dvh)), 100%);
+  max-height: min(100dvh, max(360px, 72dvh));
   overflow: hidden;
   border-radius: 22px 22px 0 0;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   -webkit-backdrop-filter: blur(12px) saturate(135%);
   backdrop-filter: blur(12px) saturate(135%);
   border-top: 1px solid color-mix(in srgb, var(--border) 64%, rgba(255, 255, 255, 0.16));
+}
+.phone-workspace .right-sidebar.phone-watchlist:has(> .selection-bar) {
+  min-height: min(312px, 100dvh);
 }
 .phone-watchlist > .watchlist-rows { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .phone-watchlist :is(.watchlist-rows, .watchlist-columns) { scrollbar-width: thin; }

@@ -29,6 +29,7 @@ export function useSync() {
     let disposed = false, checking = false;
     let announced = 0;
     let retryAfterCheck = false;
+    let resumeCount = 0;
     const initial = store.getState();
     // After a pull + reload, stores are synchronously hydrated from localStorage;
     // record the restored baseline immediately so early user edits are not swallowed.
@@ -44,13 +45,16 @@ export function useSync() {
       if (background && (!account || !s.auto || s.status === "conflict" ||
           (!s.pendingUpload && (!s.syncedFingerprint || s.syncedFingerprint === workspaceFingerprint())))) return;
       checking = true;
+      const startedAtResume = resumeCount;
       try {
         const remote = await checkRemote();
         if (!remote || disposed) return;
         const state = store.getState();
         const fingerprint = workspaceFingerprint();
         const changed = state.syncedFingerprint !== fingerprint;
-        if (background || document.hidden) {
+        // A return to the foreground during the request cannot start another
+        // tick. Use this response instead of waiting for the next 30s poll.
+        if (document.hidden || (background && startedAtResume === resumeCount)) {
           // Never reload a hidden workspace. Only write against a verified revision.
           if (account && state.auto && changed && state.status === "idle" && remote.revision === state.revision)
             await pushWorkspace(true);
@@ -133,7 +137,11 @@ export function useSync() {
         }
       });
     };
-    const onVisibility = () => { if (document.hidden) onHide(); else void tick(); };
+    const onVisibility = () => {
+      if (document.hidden) return onHide();
+      resumeCount++;
+      void tick();
+    };
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", onHide);
     const onOnline = () => void tick(document.hidden);

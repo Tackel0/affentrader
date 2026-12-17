@@ -31,11 +31,13 @@ export function bindBottomPanelResize(panel: HTMLElement, content: HTMLElement, 
   const measure = () => {
     const height = content.getBoundingClientRect().height;
     const chartMin = parseFloat(getComputedStyle(chart).minHeight) || 0;
-    const contentMax = parseFloat(getComputedStyle(content).maxHeight);
+    const style = getComputedStyle(content);
+    const contentMax = parseFloat(style.maxHeight);
+    const contentMin = Math.max(MIN_HEIGHT, Math.ceil(parseFloat(style.minHeight) || 0));
     // Flexbox protects the chart minimum. Any space above it can go to the panel.
     const available = availableHeight?.() ?? height + Math.max(0, chart.getBoundingClientRect().height - chartMin);
     const max = Math.max(0, Math.floor(Math.min(available, Number.isFinite(contentMax) ? contentMax : Infinity)));
-    limits = { min: Math.min(MIN_HEIGHT, max), max };
+    limits = { min: Math.min(contentMin, max), max };
     handle.setAttribute("aria-valuemin", String(limits.min));
     handle.setAttribute("aria-valuemax", String(max));
     announceHeight(height);

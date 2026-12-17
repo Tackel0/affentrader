@@ -242,6 +242,7 @@ const SymbolRow = memo(function SymbolRow({
         ><span className="flag-dot" aria-hidden="true" style={flag ? { background: FLAG_COLORS[flag], borderColor: FLAG_COLORS[flag] } : undefined} /></button>}
         <button
           className="watchlist-asset"
+          aria-keyshortcuts="ArrowUp ArrowDown Home End"
           aria-label={listing ? [label, listing.exchange, flowLabel].filter(Boolean).join(" · ") : undefined}
           title={listing ? `${listing.name} · ${listing.exchange} · ${listing.delayed ? "Yahoo Finance (ggf. zeitverzögert)" : "Live-Feed"}` : undefined}
           onClick={activate}
@@ -805,6 +806,39 @@ export function Watchlist({
   const first = Math.max(0, Math.floor(scroll / rowHeight) - 4);
   const last = Math.min(entries.length, Math.ceil((scroll + viewHeight) / rowHeight) + 4);
   const visibleEntries = useMemo(() => entries.slice(first, last), [entries, first, last]);
+  // A destination outside the virtual window only exists after the next render.
+  const pendingFocus = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const index = pendingFocus.current;
+    if (index === null) return;
+    pendingFocus.current = null;
+    rowsRef.current?.querySelector<HTMLButtonElement>(`[data-watch-index="${index}"] .watchlist-asset`)?.focus({ preventScroll: true });
+  });
+  const navigatePrices = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented ||
+      !(event.target instanceof HTMLButtonElement) || !event.target.matches(".watchlist-asset") ||
+      !["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+    const current = Number(event.target.closest<HTMLElement>("[data-watch-index]")?.dataset.watchIndex);
+    if (!Number.isInteger(current)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const step = event.key === "ArrowUp" || event.key === "End" ? -1 : 1;
+    let next = event.key === "Home" ? 0 : event.key === "End" ? entries.length - 1 : current + step;
+    while (next >= 0 && next < entries.length && isSection(entries[next])) next += step;
+    if (next < 0 || next >= entries.length) return;
+    const rows = event.currentTarget;
+    const height = rows.clientHeight - (headerRef.current?.offsetHeight ?? 0);
+    const top = next * rowHeight;
+    const bottom = top + rowHeight;
+    if (top < rows.scrollTop) rows.scrollTop = top;
+    else if (bottom > rows.scrollTop + height) rows.scrollTop = bottom - Math.max(rowHeight, height);
+    rows.scrollLeft = 0;
+    setScroll(rows.scrollTop);
+    const button = rows.querySelector<HTMLButtonElement>(`[data-watch-index="${next}"] .watchlist-asset`);
+    if (button) button.focus({ preventScroll: true });
+    else pendingFocus.current = next;
+  };
+
   const flow = useOptionsFlow(visibleEntries.flatMap(entry => {
     const ticker = optionsFlowTicker(entry);
     return ticker ? [ticker] : [];
@@ -1071,6 +1105,7 @@ export function Watchlist({
         className={`watchlist-rows virtual${editMode ? " editing" : ""}`}
         role="region"
         aria-label="Watchlist prices"
+        onKeyDown={navigatePrices}
         tabIndex={0}
         ref={rowsRef}
         style={touch || !entries.length ? undefined : { maxHeight: `calc(${MAX_VIEW}px + var(--watchlist-header-height) + 12px)` }}
@@ -1111,7 +1146,7 @@ export function Watchlist({
                   </button>}
                 </div>
               ) : (
-                <div key={entry} style={{ position: "absolute", top: (first + i) * rowHeight, left: 0, right: 0 }}>
+                <div key={entry} data-watch-index={first + i} style={{ position: "absolute", top: (first + i) * rowHeight, left: 0, right: 0 }}>
                   <SymbolRow
                     symbol={entry}
                     optionsFlow={flow.sample?.result[optionsFlowTicker(entry) ?? ""]}

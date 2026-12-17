@@ -18,7 +18,8 @@ test("coalesces desktop drags, snaps compact panels, and restores the last size 
   const content = { getBoundingClientRect: () => ({ height: Number.parseInt(size) || 370 }) };
   const chart = { getBoundingClientRect: () => ({ height: 750 - content.getBoundingClientRect().height }) };
   vi.stubGlobal("window", window);
-  vi.stubGlobal("getComputedStyle", (node: unknown) => node === chart ? { minHeight: "150px" } : { maxHeight: "none" });
+  let minHeight = "auto";
+  vi.stubGlobal("getComputedStyle", (node: unknown) => node === chart ? { minHeight: "150px" } : { maxHeight: "none", minHeight });
   vi.stubGlobal("ResizeObserver", class { observe = observe; disconnect = disconnect; });
   vi.stubGlobal("requestAnimationFrame", requestFrame);
   vi.stubGlobal("cancelAnimationFrame", cancelFrame);
@@ -59,6 +60,10 @@ test("coalesces desktop drags, snaps compact panels, and restores the last size 
     press("ArrowDown");
     expect(size).toBe("200px");
     expect(handle.setAttribute).toHaveBeenCalledWith("aria-valuetext", "Peek");
+    minHeight = "256px";
+    press("Home");
+    expect(size).toBe("256px");
+    expect(handle.setAttribute).toHaveBeenCalledWith("aria-valuemin", "256");
     press("ArrowUp");
     press("ArrowUp");
     expect(size).toBe("600px");
