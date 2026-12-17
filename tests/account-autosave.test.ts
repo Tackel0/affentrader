@@ -19,6 +19,10 @@ vi.mock("@/lib/accountScope", async importOriginal => ({
 }));
 
 const server = vi.fn<typeof fetch>();
+const successfulRestore: typeof import("@/lib/workspaceBackup").restoreWorkspace = async (_, canRestore, onStored) => {
+  if (canRestore && !canRestore()) throw new Error("cancelled");
+  onStored?.();
+};
 beforeEach(() => {
   hadLocal.mockReturnValue(true);
   vi.useFakeTimers();
@@ -433,7 +437,7 @@ it("recovers a lost acknowledgement and a local revert when reconnecting in the 
 
 it("cancels an automatic restore paused during download and checks again when resumed", async () => {
   const backup = await import("@/lib/workspaceBackup");
-  const restore = vi.spyOn(backup, "restoreWorkspace").mockResolvedValue();
+  const restore = vi.spyOn(backup, "restoreWorkspace").mockImplementation(successfulRestore);
   const remote = createWorkspaceBackup();
   remote.chart.state.symbol = "YF:AAPL";
   const metadata = { revision: 3, device: "tablet", updatedAt: 300 };
@@ -469,7 +473,7 @@ it("checks the account immediately when automatic sync is re-enabled after a loc
 
 it("still allows an explicit download when automatic sync is disabled", async () => {
   const backup = await import("@/lib/workspaceBackup");
-  const restore = vi.spyOn(backup, "restoreWorkspace").mockResolvedValue();
+  const restore = vi.spyOn(backup, "restoreWorkspace").mockImplementation(successfulRestore);
   const { pullWorkspace } = await import("@/lib/sync");
   useAccountSyncStore.setState({ auto: false });
   server.mockResolvedValueOnce(Response.json({ revision: 3, updatedAt: 300, data: JSON.stringify(createWorkspaceBackup()) }));
@@ -517,7 +521,7 @@ it("identifies unsaved changes when automatic sync is paused", () => {
 
 it.each(["peek", "download"])("defers a foreground restore hidden during the %s until the tab returns", async phase => {
   const backup = await import("@/lib/workspaceBackup");
-  const restore = vi.spyOn(backup, "restoreWorkspace").mockResolvedValue();
+  const restore = vi.spyOn(backup, "restoreWorkspace").mockImplementation(successfulRestore);
   const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
   const metadata = { revision: 3, updatedAt: 300, device: "phone" };
   const data = JSON.stringify(createWorkspaceBackup());
@@ -543,7 +547,7 @@ it.each(["peek", "download"])("defers a foreground restore hidden during the %s 
 
 it.each([undefined, -1, 1, 2, 2.5])("rejects account downloads behind a verified revision (%s)", async revision => {
   const backup = await import("@/lib/workspaceBackup");
-  const restore = vi.spyOn(backup, "restoreWorkspace").mockResolvedValue();
+  const restore = vi.spyOn(backup, "restoreWorkspace").mockImplementation(successfulRestore);
   const { pullWorkspace } = await import("@/lib/sync");
   useAccountSyncStore.setState({ remote: { revision: 3, updatedAt: 300, device: "phone" } });
   server.mockResolvedValueOnce(Response.json({ revision, updatedAt: 300, data: JSON.stringify(createWorkspaceBackup()) }));
@@ -670,7 +674,7 @@ it("recovers a lost foreground save response without duplicating a confirmed wri
 
 it("recovers a newer account copy after a transient download failure without replacing edits", async () => {
   const backup = await import("@/lib/workspaceBackup");
-  const restore = vi.spyOn(backup, "restoreWorkspace").mockResolvedValue();
+  const restore = vi.spyOn(backup, "restoreWorkspace").mockImplementation(successfulRestore);
   const remote = { revision: 3, updatedAt: 300, device: "tablet" };
   server.mockResolvedValueOnce(Response.json(remote))
     .mockResolvedValueOnce(Response.json({}, { status: 502 }))
@@ -689,7 +693,7 @@ it("recovers a newer account copy after a transient download failure without rep
 it.each(["untouched", "edited", "paused", "existing"] as const)(
   "distinguishes first-run defaults from personal changes after reloading a failed initial download (%s)", async scenario => {
     const store = useAccountSyncStore;
-    const restore = vi.spyOn(await import("@/lib/workspaceBackup"), "restoreWorkspace").mockResolvedValue();
+    const restore = vi.spyOn(await import("@/lib/workspaceBackup"), "restoreWorkspace").mockImplementation(successfulRestore);
     const meta = { revision: 1, updatedAt: 300, device: "desktop" };
     const copy = createWorkspaceBackup();
     copy.chart.state.symbol = "YF:MSFT";
@@ -733,7 +737,7 @@ it.each(["clean", "edited", "paused", "uploading", "restoring"] as const)(
     const { useWindowLink } = await import("@/hooks/useWindowLink");
     const store = useAccountSyncStore;
     const baseline = store.getState().syncedFingerprint;
-    const restore = vi.spyOn(await import("@/lib/workspaceBackup"), "restoreWorkspace").mockResolvedValue();
+    const restore = vi.spyOn(await import("@/lib/workspaceBackup"), "restoreWorkspace").mockImplementation(successfulRestore);
     const copy = createWorkspaceBackup();
     copy.premium!.state.theme = "dark";
     const data = JSON.stringify(copy);
@@ -824,7 +828,7 @@ it.each(["peek", "push", "pull", "comparison", "offline", "server"] as const)(
 
 it("keeps both copies when another device saves after the user reviewed a conflict", async () => {
   const backup = await import("@/lib/workspaceBackup");
-  const restore = vi.spyOn(backup, "restoreWorkspace").mockResolvedValue();
+  const restore = vi.spyOn(backup, "restoreWorkspace").mockImplementation(successfulRestore);
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
   useChartStore.setState({ syncOpen: true, symbol: "YF:MSFT" });
   const phone = { revision: 3, device: "Telefon", updatedAt: Date.UTC(2026, 8, 16, 14) };
@@ -852,7 +856,7 @@ it("keeps both copies when another device saves after the user reviewed a confli
 it.each(["visible", "hidden", "paused", "edited"] as const)(
   "uses current tab visibility when a background account check completes (%s)", async scenario => {
     const backup = await import("@/lib/workspaceBackup");
-    const restore = vi.spyOn(backup, "restoreWorkspace").mockResolvedValue();
+    const restore = vi.spyOn(backup, "restoreWorkspace").mockImplementation(successfulRestore);
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
     const metadata = { revision: 3, updatedAt: 300, device: "tablet" };
     const snapshot = createWorkspaceBackup();
@@ -914,3 +918,29 @@ it.each(["offline", "503", "401", "different", "paused", "stale", "malformed"] a
     expect(JSON.stringify(createWorkspaceBackup())).toBe(data);
   },
 );
+
+it("keeps the last saved revision on disk until the workspace write lock is acquired", async () => {
+  const { pullWorkspace } = await import("@/lib/sync");
+  const owner = await import("@/lib/alerts/browserOwnership");
+  let rejectLock!: (reason: Error) => void;
+  let locked!: () => void;
+  const waiting = new Promise<void>(resolve => { locked = resolve; });
+  vi.spyOn(owner, "editAlerts").mockImplementation(() => new Promise((_, reject) => {
+    rejectLock = reject;
+    locked();
+  }));
+  const store = useAccountSyncStore;
+  const storageKey = store.persist.getOptions().name!;
+  const pendingUpload = { id: "offline", baseRevision: 2, fingerprint: "local" };
+  store.setState({ pendingUpload, lastSyncedAt: 123 });
+  server.mockResolvedValueOnce(Response.json({ revision: 3, data: JSON.stringify(createWorkspaceBackup()) }));
+  const pull = pullWorkspace();
+  await waiting;
+  const disk = JSON.parse(localStorage.getItem(storageKey)!).state;
+  const status = store.getState().status;
+  rejectLock(new Error("interrupted"));
+  expect(await pull).toBe(false);
+  expect(disk).toMatchObject({ revision: 2, adopt: false, lastSyncedAt: 123, pendingUpload });
+  expect(status).toBe("syncing");
+  expect(store.getState()).toMatchObject({ revision: 2, adopt: false, lastSyncedAt: 123, pendingUpload });
+});

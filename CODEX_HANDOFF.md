@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Kontokopie erst nach dem Schreiben bestätigen
+
+- Vorab alle vier Jobs für `ccdbca0` erfolgreich. Azure bestätigte `affenterminal--r20261217215310-ccdbca09`. Der bereits vorhandene Worker-Diff bleibt unverändert.
+- Gerät A hatte MSFT mit Revision 1, Gerät B speicherte AAPL als Revision 2. Vorher wurde im Browser bereits Revision 2 bestätigt, während die Wiederherstellung noch auf die gemeinsame Schreibsperre wartete. Nach einem Neuladen blieb fälschlich MSFT als synchronisiert markiert. Jetzt setzt die App die Revision erst nach den lokalen Schreibvorgängen innerhalb der Sperre. Solange die Sperre belegt ist, bleiben die letzte bestätigte Revision und ein offener Upload erhalten.
+- Chromium mit isoliertem Konto, ausdrücklich blockierter Web-Lock-Sperre und Neuladen auf 360×800, 844×390, 768×1024 und 1440×900. Vor der Freigabe blieb Revision 1 erhalten. Nach dem Neustart wurde AAPL mit Revision 2 übernommen. Ebenso geprüft wurden ein Hintergrundwechsel bei gesperrtem Tablet, pausierte Erstanmeldung auf dem Handy, erneute Anmeldung, Konflikt und ein simulierter Quotenfehler nach dem Schreiben des Charts. Der alte Stand wurde zurückgespielt, beim nächsten Start gelang der Abruf.
+- Produktionsbuild, 3.241 Tests in 308 Dateien, Biome und 98 Browser-Szenarien bestanden. Der ausstehende Test für Bild auf und Bild ab in langen Watchlists hat vor der Korrektur einen Fokusverlust gezeigt.
+
 ## Direktsuche und Watchlist bei verzögerten Börsendaten
 
 - Alle vier GitHub-Jobs für `226683d` erfolgreich. Azure bestätigte `affenterminal--r20261217214431-226683dc`. Die vorhandene Änderung an public/workers/session-profile.js ist nicht Teil des Commits.

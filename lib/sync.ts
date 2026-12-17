@@ -302,9 +302,12 @@ export async function pullWorkspace({
       set({ status: "conflict", remote: { revision, updatedAt: body.updatedAt, device: body.device } });
       return false;
     }
-    set({ revision, pendingUpload: undefined, lastSyncedAt: Date.now(), adopt: true, status: "idle", error: "" });
     const { restoreWorkspace } = await import("@/lib/workspaceBackup");
-    await restoreWorkspace(validated, () => active(target) && shouldContinue() && workspaceFingerprint() === ifUnchanged);
+    await restoreWorkspace(
+      validated,
+      () => active(target) && shouldContinue() && workspaceFingerprint() === ifUnchanged,
+      () => set({ revision, pendingUpload: undefined, lastSyncedAt: Date.now(), adopt: true, status: "idle", error: "" }),
+    );
     return true;
   } catch (error) {
     if (active(target) && target.store.getState().adopt) target.store.getState().set({ adopt: false, revision: state.revision, pendingUpload: state.pendingUpload, lastSyncedAt: state.lastSyncedAt });

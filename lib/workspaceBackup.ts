@@ -113,7 +113,11 @@ const backupStorage = {
   premium: "affentrader-premium-v1", strategy: "affentrader-strategy-v1", setups: "affentrader-setups-v1",
 } as const;
 
-export async function restoreWorkspace(data: WorkspaceBackup, canRestore = () => true): Promise<void> {
+export async function restoreWorkspace(
+  data: WorkspaceBackup,
+  canRestore = () => true,
+  onStored?: () => void,
+): Promise<void> {
   const applyRestore = () => {
     if (workspaceProfile() !== readWorkspaceProfile() || !canRestore()) throw new Error("Der Workspace wurde inzwischen geändert.");
     const updates = (Object.keys(backupStorage) as (keyof typeof backupStorage)[]).flatMap(section => {
@@ -125,6 +129,8 @@ export async function restoreWorkspace(data: WorkspaceBackup, canRestore = () =>
     const written: string[] = [];
     try {
       for (const [key, value] of updates) { localStorage.setItem(key, value); written.push(key); }
+      // Commit the sync baseline under the same lock, before the reload.
+      onStored?.();
     } catch (error) {
       for (const key of written.reverse()) {
         const value = previous.get(key);
