@@ -1745,6 +1745,11 @@ async function run() {
           })()`,
           `${vp.name} / symbol card plots the most recent 24h of prices`,
         );
+        await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".detail-chart .trend-cursor").focus()' });
+        await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Home", code: "Home" });
+        await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Home", code: "Home" });
+        await waitForPagePredicate(cdp, `document.querySelector(".detail-chart .trend-cursor")?.getAttribute("aria-valuenow") === "0"
+          && !!document.querySelector(".detail-chart .trend-readout")`, "keyboard inspects the oldest visible watchlist close");
         await cdp.send("Runtime.evaluate", { expression: "document.activeElement?.blur()" });
         // Send a whole burst before the lazy dialog can mount, including a correction.
         await cdp.send("Runtime.evaluate", { expression: `(() => {
@@ -2175,6 +2180,17 @@ async function run() {
               return !!sheet?.querySelector('[aria-label="Price trend, last 24 hours"] polyline')
                 && !sheet.querySelector('.technicals');
             })()`, "phone symbol details show the 24h price chart");
+            const axisHeight = await cdp.send("Runtime.evaluate", {
+              expression: 'document.querySelector(".symbol-detail-sheet .detail-chart figcaption").clientHeight',
+              returnByValue: true,
+            });
+            await tapWorkspaceTarget(cdp, ".symbol-detail-sheet .trend-cursor");
+            await waitForPagePredicate(cdp, `(() => {
+              const caption = document.querySelector(".symbol-detail-sheet .detail-chart figcaption");
+              const value = caption?.querySelector(".trend-readout");
+              return value?.textContent.includes(" · ") && caption.clientHeight === ${axisHeight.result.value} && caption.scrollWidth <= caption.clientWidth + 1
+                && caption.firstElementChild.offsetTop === caption.lastElementChild.offsetTop;
+            })()`, "touch reads a price and timestamp without wrapping the 24h axis");
             recordAudit(vp, "/ symbol details", await inspectViewportDom(cdp, true));
             await setViewport({ ...vp, height: 420 });
             await waitForPagePredicate(cdp, `(() => {

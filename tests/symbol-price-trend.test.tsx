@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { SymbolPriceTrend } from "@/components/SymbolPriceTrend";
 import { marketService } from "@/lib/market/service";
@@ -155,4 +155,64 @@ it("does not restore an old curve when switching back before the intermediate sy
   await act(async () => vi.advanceTimersByTimeAsync(1));
   await act(async () => { finish(); });
   expect(view.getByRole("status").textContent).toBe("No prices in the last 24h");
+});
+
+it("reads actual 15-minute closes with the keyboard in the selected chart time zone", async () => {
+  vi.useFakeTimers();
+  const now = Date.UTC(2026, 5, 10, 10);
+  vi.setSystemTime(now);
+  const previous = useChartStore.getState().timezone;
+  useChartStore.setState({ timezone: "Europe/Berlin" });
+  const bars = [45, 30, 15].map((minutes, index) => ({
+    time: now - minutes * 60_000, close: 101 + index, high: 105, low: 100, open: 100, volume: 1,
+  }));
+  vi.spyOn(marketService, "fetchBars").mockResolvedValue(bars);
+  const view = render(<SymbolPriceTrend symbol="BTCUSDT" />);
+  try {
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    const plot = view.getByRole("slider", { name: "Explore last 24 hours" });
+    const readout = () => view.container.querySelector(".trend-readout")?.textContent;
+    expect(readout()).toBeUndefined();
+    fireEvent.keyDown(plot, { key: "ArrowLeft" });
+    expect(readout()).toContain("11:45");
+    expect(readout()).toContain("102");
+    expect(plot.getAttribute("aria-valuetext")).toContain("Europe/Berlin");
+    fireEvent.keyDown(plot, { key: "Home" });
+    expect(readout()).toContain("101");
+    fireEvent.keyDown(plot, { key: "End" });
+    expect(readout()).toContain("103");
+    fireEvent.keyDown(plot, { key: "Escape" });
+    expect(readout()).toBeUndefined();
+    expect(view.getByText("24h ago")).toBeTruthy();
+  } finally {
+    view.unmount();
+    useChartStore.setState({ timezone: previous });
+  }
+});
+
+it("tracks real prices by time on touch and clears the marker in gaps and on symbol changes", async () => {
+  vi.useFakeTimers();
+  const now = Date.UTC(2026, 5, 10, 10);
+  vi.setSystemTime(now);
+  const bars = [735, 720, 15].map((minutes, index) => ({
+    time: now - minutes * 60_000, close: 101 + index, high: 105, low: 100, open: 100, volume: 1,
+  }));
+  vi.spyOn(marketService, "fetchBars").mockResolvedValue(bars);
+  const view = render(<SymbolPriceTrend symbol="BTCUSDT" />);
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  const plot = view.getByRole("slider");
+  vi.spyOn(plot, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 0, 300, 88));
+  const readout = () => view.container.querySelector(".trend-readout")?.textContent;
+  fireEvent.pointerDown(plot, { clientX: 160, pointerType: "touch" });
+  expect(readout()).toContain("101");
+  fireEvent.pointerMove(plot, { clientX: 236, pointerType: "touch" });
+  expect(readout()).toBeUndefined();
+  fireEvent.pointerMove(plot, { clientX: 307, pointerType: "touch" });
+  expect(readout()).toContain("103");
+  fireEvent.pointerCancel(plot);
+  expect(readout()).toBeUndefined();
+  fireEvent.pointerDown(plot, { clientX: 160, pointerType: "touch" });
+  view.rerender(<SymbolPriceTrend symbol="ETHUSDT" />);
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  expect(readout()).toBeUndefined();
 });

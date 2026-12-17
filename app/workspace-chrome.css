@@ -1309,6 +1309,7 @@ html[data-theme="light"] body:has(.trading-app.phone-workspace) {
 .detail-change svg { flex: none; }
 .detail-chart { min-width: 0; margin: 4px 0 2px; }
 .detail-chart-plot {
+  position: relative;
   display: grid;
   place-items: center;
   height: clamp(62px, 10.5dvh, 90px);
@@ -1318,6 +1319,16 @@ html[data-theme="light"] body:has(.trading-app.phone-workspace) {
   text-align: center;
 }
 .detail-chart-plot svg { display: block; width: 100%; height: 100%; overflow: hidden; }
+.trend-cursor {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: pan-y pinch-zoom;
+}
+.trend-cursor:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.detail-chart .trend-readout { color: var(--text); font-size: 11px; line-height: 13px; white-space: nowrap; }
+.detail-chart figcaption:has(.trend-readout) { flex-wrap: wrap; }
+.detail-chart .trend-readout + [role="status"] { order: 1; flex-basis: 100%; text-align: center; }
 .detail-chart figcaption {
   display: flex;
   justify-content: space-between;

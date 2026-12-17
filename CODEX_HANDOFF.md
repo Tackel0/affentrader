@@ -1,5 +1,12 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Watchlist · Kurse in der 24-Stunden-Kurve ablesen
+
+- Vorab alle vier Jobs für `72f9b4d` bestanden, Azure bestätigte `affenterminal--r20261217050658-72f9b4d6`.
+- Bei Mausbewegung, Berührung oder Pfeiltasten zeigt die Watchlist einen realen 15-Minuten-Kurspunkt und seine Uhrzeit in der eingestellten Chart-Zeitzone. Pos1 und Ende springen zum ersten oder letzten Punkt. Die Auswahl verwendet Zeitstempel. Zwischen getrennten Handelsphasen wird kein Kurs interpoliert. Die Achse bleibt bei 24 Stunden und Technicals bleiben ausgeblendet.
+- Der erste Entwurf ließ die Beschriftung beim Antippen von 17 auf 19,59 px springen. Bei 320×568, 360×800, 390×844, 768×1024, 1280×853 und 1440×900 blieb sie nach der Korrektur bei 17 px ohne horizontalen Überlauf. Der dauerhafte Browserlauf prüft nun Touch, Achsenhöhe und den ersten Wert per Tastatur.
+- Produktionsbuild, 3.165 Tests in 308 Dateien, Biome für die beiden TSX-Dateien, Syntaxprüfung des Prüfscripts und 98 Chromium-Szenarien bestanden. Nächster Punkt ist eine verschluckte Eingabetaste beim erstmaligen Laden der Direktsuche.
+
 ## Kontosync · zwei offene Tabs
 
 - Alle vier Jobs für `5b1e368` erfolgreich, Azure meldete `affenterminal--r20261217045934-5b1e368e`.
