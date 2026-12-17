@@ -16,6 +16,8 @@ interface SyncState {
   revision: number;
   /** Fingerprint of the workspace at that moment, to tell local edits apart. */
   syncedFingerprint: string;
+  /** Untouched first-run defaults until the first account revision is confirmed. */
+  initialFingerprint?: string;
   /** Account upload awaiting confirmation, including across a page reload. */
   pendingUpload?: { id: string; baseRevision: number; fingerprint: string };
   device: string;
@@ -26,6 +28,8 @@ interface SyncState {
   status: "off" | "idle" | "syncing" | "conflict" | "offline" | "error";
   remote: RemoteInfo | null;
   error: string;
+  /** Earliest foreground retry for a transient failure. Never persisted. */
+  retryAt?: number;
   set: (patch: Partial<Omit<SyncState, "set">>) => void;
 }
 
@@ -58,6 +62,7 @@ const makeSyncStore = (name: string) => create<SyncState>()(
         key: s.key,
         revision: s.revision,
         syncedFingerprint: s.syncedFingerprint,
+        initialFingerprint: s.revision === 0 ? s.initialFingerprint : undefined,
         pendingUpload: s.pendingUpload,
         device: s.device,
         auto: s.auto,

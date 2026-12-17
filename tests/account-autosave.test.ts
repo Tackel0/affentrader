@@ -10,15 +10,17 @@ import { useChartStore } from "@/stores/useChartStore";
 import { useAccountSyncStore } from "@/stores/useSyncStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 
+const hadLocal = vi.hoisted(() => vi.fn(() => true));
 vi.mock("@/lib/accountScope", async importOriginal => ({
   ...await importOriginal<typeof import("@/lib/accountScope")>(),
   workspaceProfile: () => "a".repeat(32),
   readWorkspaceProfile: () => "a".repeat(32),
-  hadLocalAccountWorkspace: () => true,
+  hadLocalAccountWorkspace: hadLocal,
 }));
 
 const server = vi.fn<typeof fetch>();
 beforeEach(() => {
+  hadLocal.mockReturnValue(true);
   vi.useFakeTimers();
   vi.stubGlobal("fetch", server);
   server.mockReset().mockResolvedValue(Response.json({ revision: 3, updatedAt: 123 }));
@@ -598,5 +600,111 @@ it.each(["timer", "foreground check", "lost response", "disabled", "still failin
     if (scenario !== "disabled" && scenario !== "still failing") {
       expect(useAccountSyncStore.getState()).toMatchObject({ revision: 3, syncedFingerprint: workspaceFingerprint() });
     }
+  },
+);
+
+it.each(["network", "503", "401", "paused", "hidden", "conflict", "unmounted", "persistent"] as const)(
+  "recovers a foreground account check without a visibility or online event (%s)", async scenario => {
+    const unavailable = () => Response.json({}, { status: scenario === "401" ? 401 : 503 });
+    if (scenario === "network") server.mockRejectedValueOnce(new TypeError("connection reset"));
+    else server.mockResolvedValueOnce(unavailable());
+    const remote = { revision: scenario === "conflict" ? 3 : 2, updatedAt: 250, device: "phone" };
+    server.mockResolvedValueOnce(scenario === "persistent" ? unavailable() : Response.json(remote));
+    const hook = renderHook(useSync);
+    await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+    useWorkspaceStore.getState().setTheme("dark");
+    if (scenario === "paused") useAccountSyncStore.setState({ auto: false });
+    if (scenario === "hidden") vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    if (scenario === "unmounted") hook.unmount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(server).toHaveBeenCalledOnce();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+    const writes = server.mock.calls.filter(([, init]) => init?.method === "PUT");
+    if (scenario === "network" || scenario === "503") {
+      expect(writes).toHaveLength(1);
+      expect(JSON.parse(String(writes[0][1]?.body)).baseRevision).toBe(2);
+      expect(useAccountSyncStore.getState().syncedFingerprint).toBe(workspaceFingerprint());
+    } else {
+      expect(writes).toHaveLength(0);
+      if (scenario === "conflict") expect(useAccountSyncStore.getState().status).toBe("conflict");
+      else if (scenario === "persistent") {
+        await act(async () => { await vi.advanceTimersByTimeAsync(20000); });
+        expect(server).toHaveBeenCalledTimes(2);
+      } else expect(server).toHaveBeenCalledOnce();
+    }
+  },
+);
+
+it("recovers a lost foreground save response without duplicating a confirmed write", async () => {
+  server.mockResolvedValueOnce(Response.json({ revision: 2, updatedAt: 200 }))
+    .mockRejectedValueOnce(new TypeError("lost acknowledgement"));
+  renderHook(useSync);
+  await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+  useWorkspaceStore.getState().setTheme("dark");
+  await act(async () => { await vi.advanceTimersByTimeAsync(1850); });
+  const uploadId = useAccountSyncStore.getState().pendingUpload!.id;
+  server.mockResolvedValueOnce(Response.json({ revision: 3, updatedAt: 300, uploadId }));
+  await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+  expect(server.mock.calls.map(([, init]) => init?.method ?? "GET")).toEqual(["GET", "PUT", "GET"]);
+  expect(useAccountSyncStore.getState()).toMatchObject({ revision: 3, status: "idle", pendingUpload: undefined });
+});
+
+it("recovers a newer account copy after a transient download failure without replacing edits", async () => {
+  const backup = await import("@/lib/workspaceBackup");
+  const restore = vi.spyOn(backup, "restoreWorkspace").mockResolvedValue();
+  const remote = { revision: 3, updatedAt: 300, device: "tablet" };
+  server.mockResolvedValueOnce(Response.json(remote))
+    .mockResolvedValueOnce(Response.json({}, { status: 502 }))
+    .mockResolvedValueOnce(Response.json(remote));
+  renderHook(useSync);
+  await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+  expect(useAccountSyncStore.getState().status).toBe("error");
+  useWorkspaceStore.getState().setTheme("dark");
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  expect(restore).not.toHaveBeenCalled();
+  expect(useAccountSyncStore.getState()).toMatchObject({ status: "conflict", revision: 2 });
+  expect(useWorkspaceStore.getState().theme).toBe("dark");
+  expect(server.mock.calls.map(([url]) => url)).toEqual(["/api/sync?peek=1", "/api/sync", "/api/sync?peek=1"]);
+});
+
+it.each(["untouched", "edited", "paused", "existing"] as const)(
+  "distinguishes first-run defaults from personal changes after reloading a failed initial download (%s)", async scenario => {
+    const store = useAccountSyncStore;
+    const restore = vi.spyOn(await import("@/lib/workspaceBackup"), "restoreWorkspace").mockResolvedValue();
+    const meta = { revision: 1, updatedAt: 300, device: "desktop" };
+    const copy = createWorkspaceBackup();
+    copy.chart.state.symbol = "YF:MSFT";
+    const success = () => Response.json({ ...meta, data: JSON.stringify(copy) });
+    store.setState({ ...store.getInitialState() }, true);
+    if (scenario !== "existing") {
+      hadLocal.mockReturnValue(false);
+      server.mockResolvedValueOnce(Response.json(meta)).mockResolvedValueOnce(Response.json({}, { status: 503 }));
+      const first = renderHook(useSync);
+      await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+      expect(store.getState().status).toBe("error");
+      if (scenario === "edited") useWorkspaceStore.getState().setTheme("dark");
+      if (scenario === "paused") store.setState({ auto: false });
+      first.unmount();
+      const key = store.persist.getOptions().name;
+      if (!key) throw new Error("Missing account storage key");
+      const saved = localStorage.getItem(key)!;
+      store.setState(store.getInitialState(), true);
+      localStorage.setItem(key, saved);
+      await store.persist.rehydrate();
+      hadLocal.mockReturnValue(true);
+    }
+    server.mockReset().mockResolvedValueOnce(Response.json(meta)).mockImplementation(async () => success());
+    renderHook(useSync);
+    await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+    if (scenario === "untouched") {
+      expect(restore).toHaveBeenCalledOnce();
+      expect(restore.mock.calls[0][0].chart.state.symbol).toBe("YF:MSFT");
+      expect(server).toHaveBeenCalledTimes(2);
+    } else {
+      expect(restore).not.toHaveBeenCalled();
+      expect(store.getState().status).toBe(scenario === "paused" ? "idle" : "conflict");
+      if (scenario === "edited") expect(useWorkspaceStore.getState().theme).toBe("dark");
+    }
+    expect(server.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
   },
 );

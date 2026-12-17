@@ -1,5 +1,14 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Kontosync · erster Download nach Neuladen und kurze Ausfälle im Vordergrund
+
+- Vorab alle vier GitHub-Jobs für `0f523b8` bestanden. Azure meldete `affenterminal--r20261216232743-0f523b80`. Die vorgefundene Änderung am Session-Worker bleibt ausgenommen.
+- Beim ersten Login schrieb der Browser vor der Antwort Standardwerte in den lokalen Speicher. Nach HTTP 503 und Neuladen blieb der Standardchart BTCUSDT auf Revision 0. Das Konto merkt sich jetzt den Fingerabdruck des unveränderten Startzustands bis zur ersten bestätigten Revision. Nur bei exakt passendem Startzustand darf der automatische Abruf fortfahren. Vorhandene lokale Workspaces ohne diesen Nachweis bleiben geschützt.
+- Ein HTTP-5xx- oder Verbindungsfehler ohne App-Wechsel ließ lokale Änderungen bis zur nächsten regulären Prüfung offen. Die aktive Automatik prüft die Kontoversion nach frühestens drei Sekunden erneut, höchstens ein zusätzlicher Versuch je 30 Sekunden. Keine beschleunigte Wiederholung bei HTTP 401, pausierter Automatik oder im Hintergrund. Die Wiederholungszeit wird nicht gespeichert.
+- Isolierte Chromium-Konten mit absichtlich unterbrochener Erstanmeldung bei 360×800, 390×844, 768×1024 und 1440×900. Nach dem Neuladen wurde MSFT aus dem Konto übernommen. Bei einer lokalen Designänderung blieb der Konflikt erhalten. Pausierte Anmeldung lud erst nach Reaktivierung. Bei einem unterbrochenen Upload mit späterer Serverbestätigung wurde auch das Zurücknehmen der Änderung geprüft. Kein physischer Android-Test.
+- Die Testseite für das Session-Profil griff bei ausgeschalteten POC- und Value-Area-Verläufen auf eine fehlende Zeitreihe zu. Sie zeigt jetzt null Punkte und meldet die Werte erneut beim Einschalten. POC-Berührung und Verlauf in acht Browserfällen bei 360, 1280, 1440 und 1600 px geprüft.
+- Produktionsbuild, 3.158 Tests in 308 Dateien, Biome für die fünf geänderten Code- und Testdateien und 98 Browser-Szenarien bestanden. Bei der nächsten Prüfung auch zwei gleichzeitig geöffnete Tabs desselben Kontos mit unterschiedlichen lokalen Änderungen untersuchen.
+
 ## Kontosync · kurze Ausfälle beim App-Wechsel und Touch-Bedienung
 
 - Alle vier GitHub-Jobs für `76217a6` bestanden. Azure bestätigte `affenterminal--r20261216232048-76217a6b`. Nach diesem Commit erneut GitHub Actions und den Azure-Revisionsnamen prüfen.

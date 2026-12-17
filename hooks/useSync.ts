@@ -33,7 +33,10 @@ export function useSync() {
     // After a pull + reload, stores are synchronously hydrated from localStorage;
     // record the restored baseline immediately so early user edits are not swallowed.
     if (initial.adopt) initial.set({ adopt: false, syncedFingerprint: workspaceFingerprint() });
-    const initialFingerprint = account && !hadLocalAccountWorkspace() && !initial.revision && !initial.syncedFingerprint ? workspaceFingerprint() : null;
+    // Store initialization writes defaults to localStorage even if the first
+    // download fails. Remember their fingerprint across reloads for this account.
+    if (account && !initial.revision && !initial.syncedFingerprint && !initial.initialFingerprint && !hadLocalAccountWorkspace())
+      initial.set({ initialFingerprint: workspaceFingerprint() });
     const tick = async (background = false) => {
       const s = store.getState();
       if (disposed || checking || s.status === "syncing" || s.adopt || (document.hidden && !background)) return;
@@ -53,7 +56,7 @@ export function useSync() {
             await pushWorkspace(true);
           return;
         }
-        const untouched = !changed || (state.revision === 0 && !state.syncedFingerprint && initialFingerprint === fingerprint);
+        const untouched = !changed || (state.revision === 0 && !state.syncedFingerprint && state.initialFingerprint === fingerprint);
         if (account && remote.revision > state.revision && untouched && state.auto) {
           await pullWorkspace(fingerprint, () => !disposed && !document.hidden && store.getState().auto);
           return;
@@ -82,7 +85,20 @@ export function useSync() {
       if (s.remote?.revision === s.revision && s.syncedFingerprint !== workspaceFingerprint())
         void pushWorkspace(background);
     };
-    const changeTimer = setInterval(() => saveChanges(false), account ? 2000 : CHANGE_MS);
+    // A brief outage can end without an online event. Recheck the server first,
+    // with at most one extra foreground attempt per normal polling interval.
+    let nextRetry = 0;
+    const changeTimer = setInterval(() => {
+      const s = store.getState();
+      if (account && s.auto && !checking && !document.hidden && !s.adopt &&
+          (s.status === "error" || s.status === "offline") && s.retryAt &&
+          Date.now() >= Math.max(s.retryAt, nextRetry)) {
+        nextRetry = Date.now() + CHECK_MS;
+        void tick();
+        return;
+      }
+      saveChanges(false);
+    }, account ? 2000 : CHANGE_MS);
     let stopWaiting: (() => void) | undefined;
     const onHide = () => {
       if (!account || stopWaiting) return;

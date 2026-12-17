@@ -39,8 +39,11 @@ async function call(
   return { status: response.status, body: (await response.json().catch(() => ({}))) as PullResponse };
 }
 
-function fail(target: NonNullable<ReturnType<typeof connection>>, message: string, status: "offline" | "error" = "error") {
-  if (active(target)) target.store.getState().set({ status, error: message });
+function fail(target: NonNullable<ReturnType<typeof connection>>, message: string, status: "offline" | "error" = "error", transient = status === "offline") {
+  if (active(target)) target.store.getState().set({
+    status, error: message,
+    retryAt: transient && target.store === useAccountSyncStore ? Date.now() + 3000 : undefined,
+  });
 }
 
 /** Ask the server how new its copy is, without downloading it. */
@@ -54,7 +57,7 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
     // A delayed peek must not overwrite a new connection or an in-flight upload.
     if (!active(target) || current.revision !== state.revision || current.status === "syncing") return null;
     if (status !== 200) {
-      fail(target, body.error ?? `Server responded with HTTP ${status}`);
+      fail(target, body.error ?? `Server responded with HTTP ${status}`, "error", status >= 500 && status < 600);
       return null;
     }
     if (!Number.isSafeInteger(body.revision) || body.revision < 0) {
@@ -71,7 +74,9 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
         pendingUpload: undefined, lastSyncedAt: remote.updatedAt, status: "idle", error: "" });
       return remote;
     }
-    const conflicting = remote.revision > current.revision && current.syncedFingerprint !== workspaceFingerprint();
+    const baseline = current.syncedFingerprint ||
+      (target.store === useAccountSyncStore && current.revision === 0 ? current.initialFingerprint : undefined);
+    const conflicting = remote.revision > current.revision && baseline !== workspaceFingerprint();
     // A keepalive PUT may finish after the page closes. Only acknowledge identical bytes.
     if (conflicting && target.store === useAccountSyncStore && current.auto && (current.revision || hadLocalAccountWorkspace()) &&
         current.revision + 1 === remote.revision && current.remote?.revision !== remote.revision) {
@@ -149,7 +154,7 @@ export async function pushWorkspace(background = false): Promise<boolean> {
       return false;
     }
     if (status !== 200) {
-      fail(target, body.error ?? `Server responded with HTTP ${status}`);
+      fail(target, body.error ?? `Server responded with HTTP ${status}`, "error", status >= 500 && status < 600);
       return false;
     }
     if (uploadId && body.revision !== state.revision + 1) {
@@ -236,7 +241,7 @@ export async function pullWorkspace(ifUnchanged = workspaceFingerprint(), should
     const { status, body } = await call(target);
     if (cancelled()) return false;
     if (status !== 200) {
-      fail(target, body.error ?? `Server responded with HTTP ${status}`);
+      fail(target, body.error ?? `Server responded with HTTP ${status}`, "error", status >= 500 && status < 600);
       return false;
     }
     if (!body.data) {

@@ -18,8 +18,11 @@ registerRendererLayer({ id: "svp-developing-fixture", create: () => {
     const ctx = canvas?.getContext("2d"); if (!ctx || !canvas) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.scale(args.coords.dpr, args.coords.dpr);
     const current = model(); paintVolumeProfiles(ctx, args, { style, model: current });
-    const point = current.sessions[0].developing!.at(-1)!;
-    document.querySelector("#status")!.textContent = `SIMULATED · ${revealed} revealed candles · ${current.sessions[0].developing!.length} prefix points · final POC ${point.poc} · VA [${point.val}, ${point.vah}) · POC ${style.showDevelopingPoc ? "on" : "off"} / VA ${style.showDevelopingValueArea ? "on" : "off"}`;
+    // Both overlays off intentionally skips the developing series in the model.
+    const points = current.sessions[0]?.developing;
+    const point = points?.at(-1);
+    const levels = point ? `final POC ${point.poc} · VA [${point.val}, ${point.vah})` : "no developing levels";
+    document.querySelector("#status")!.textContent = `SIMULATED · ${revealed} revealed candles · ${points?.length ?? 0} prefix points · ${levels} · POC ${style.showDevelopingPoc ? "on" : "off"} / VA ${style.showDevelopingValueArea ? "on" : "off"}`;
   } };
 } });
 const chart = new Vela(document.querySelector<HTMLElement>("#chart")!, { symbol: "SVP-FIXTURE", timeframe: "1m", live: false,
