@@ -338,7 +338,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
       (!venue && isDefaultPriority && selectedSymbol && providerOf(selectedSymbol) !== "binance" &&
         (loading || (quotesLoading && !snapshots?.binance.size && results.some(row => providerOf(row.symbol) === "binance"))))
     );
-  const waitingForResult = waitingForSpot || (!selectedSymbol && searching);
+  const waitingForResult = waitingForSpot || (target === "chart" && term !== "" && !selectedSymbol && searching);
   const finishEnter = useEffectEvent(() => {
     setPendingEnter(false);
     if (results[clampedIndex]) choose(results[clampedIndex]);
@@ -384,10 +384,10 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
               const step = e.key === "ArrowDown" ? 1 : -1;
               const next = (cursor + step + selectable.length) % selectable.length;
               setActiveSymbol(results[selectable[next]].symbol);
-            } else if (e.key === "Enter" && (results[clampedIndex] || waitingForSpot)) {
+            } else if (e.key === "Enter" && (results[clampedIndex] || waitingForResult)) {
               e.preventDefault();
               if (e.repeat) return;
-              if (waitingForSpot && !pendingEnter) {
+              if (waitingForResult && !pendingEnter) {
                 setPendingEnter(true);
                 return;
               }

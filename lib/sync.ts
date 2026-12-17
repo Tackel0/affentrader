@@ -39,9 +39,10 @@ async function call(
   return { status: response.status, body: (await response.json().catch(() => ({}))) as PullResponse };
 }
 
-function fail(target: NonNullable<ReturnType<typeof connection>>, message: string, status: "offline" | "error" = "error", transient = status === "offline") {
+function fail(target: NonNullable<ReturnType<typeof connection>>, message: string, status: "offline" | "error" = "error", failureStatus?: number) {
+  const transient = status === "offline" || (failureStatus !== undefined && failureStatus >= 500 && failureStatus < 600);
   if (active(target)) target.store.getState().set({
-    status, error: message,
+    status, error: message, failureStatus,
     retryAt: transient && target.store === useAccountSyncStore ? Date.now() + 3000 : undefined,
   });
 }
@@ -57,7 +58,7 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
     // A delayed peek must not overwrite a new connection or an in-flight upload.
     if (!active(target) || current.revision !== state.revision || current.status === "syncing") return null;
     if (status !== 200) {
-      fail(target, body.error ?? `Server responded with HTTP ${status}`, "error", status >= 500 && status < 600);
+      fail(target, body.error ?? `Server responded with HTTP ${status}`, "error", status);
       return null;
     }
     if (!Number.isSafeInteger(body.revision) || body.revision < 0) {
@@ -87,7 +88,7 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
       // An unavailable copy is not evidence of divergent edits. Leave the
       // revision unexamined so the next check can compare it again.
       if (copy.status !== 200) {
-        fail(target, copy.body.error ?? `Server responded with HTTP ${copy.status}`, "error", copy.status >= 500 && copy.status < 600);
+        fail(target, copy.body.error ?? `Server responded with HTTP ${copy.status}`, "error", copy.status);
         return null;
       }
       if (copy.body.revision === remote.revision && copy.body.data &&
@@ -161,7 +162,7 @@ export async function pushWorkspace(background = false): Promise<boolean> {
       return false;
     }
     if (status !== 200) {
-      fail(target, body.error ?? `Server responded with HTTP ${status}`, "error", status >= 500 && status < 600);
+      fail(target, body.error ?? `Server responded with HTTP ${status}`, "error", status);
       return false;
     }
     if (uploadId && body.revision !== state.revision + 1) {
@@ -248,7 +249,7 @@ export async function pullWorkspace(ifUnchanged = workspaceFingerprint(), should
     const { status, body } = await call(target);
     if (cancelled()) return false;
     if (status !== 200) {
-      fail(target, body.error ?? `Server responded with HTTP ${status}`, "error", status >= 500 && status < 600);
+      fail(target, body.error ?? `Server responded with HTTP ${status}`, "error", status);
       return false;
     }
     if (!body.data) {

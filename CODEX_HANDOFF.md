@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Abgelaufene Anmeldung, dünne Profilzeilen und verzögerte Direktsuche
+
+- Vorab alle vier Jobs für `a7d4ea4` erfolgreich. Azure bestätigte `affenterminal--r20261217115115-a7d4ea4b`.
+- HTTP 401 beim Speichern ließ nur Speichern und Laden mit derselben ungültigen Sitzung zu. Der Kontodialog bietet jetzt die erneute Anmeldung mit demselben Konto an. Bei Fehlern und fehlender Verbindung lässt sich auch eine lokale Kopie sichern. Der HTTP-Status bleibt flüchtig. Im isolierten Chromium-Konto Sitzung entzogen, Design geändert, über den Link angemeldet und die Änderung durch eine zweite Sitzung bestätigt. Mit einer zwischenzeitlichen Änderung auf AAPL blieb der lokale MSFT-Chart erhalten und der Konflikt sichtbar. Dialog bei 360×800, 390×844, 768×1024, 844×390 und 1440×900 geprüft.
+- Bei 100 Preiszeilen auf 50 px überlappten sich 99 Nachbarpaare im festen Profil. Die fünf gepinnten Vela-Bundles verwenden für Zeilen unter einem CSS-Pixel jetzt eine Projektion nach physischem Pixel und abgedecktem Anteil beider Volumenrichtungen. Die Quelldaten und exakten POC- und VA-Linien bleiben unverändert. Bei 12,5 bis 100 px und Pixeldichten 1/2/3 im Chromium-Canvas mit deckenden Testfarben volle Deckkraft, keine überlappenden Zeilen. 144 Breitenfälle weiterhin maximal 0,8 px Abweichung.
+- Im schon geöffneten Suchfenster ignorierte Enter vor dem ersten Bybit-Treffer die Eingabe. Die Chartsuche verwendet jetzt dieselbe 450-ms-Grenze wie beim ersten Laden. Mit 180 ms verzögertem Testkatalog öffnete BYBIT:TSLA bei 360/390/768/1440 px das exakte Instrument. Kein verspätetes Hinzufügen zur Watchlist.
+- 3.205 Tests in 308 Dateien, Produktionsbuild und 98 Chromium-Szenarien bestanden. Biome meldet bestehende Hook-Warnungen in SymbolSearch und SyncDialog. Worker-Diff weiterhin unverändert. Nächster Punkt ist die fehlende Angabe von Quelle und Zeitpunkt bei Konflikten im persönlichen Konto.
+
 ## Kontosync · abgebrochener Vergleich zweier Watchlist-Kopien
 
 - Vorab GitHub-Lauf 50035930092 für `fcc44fd` erfolgreich. Azure meldete `affenterminal--r20261217105733-fcc44fdc`.

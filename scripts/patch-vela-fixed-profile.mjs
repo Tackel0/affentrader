@@ -27,6 +27,19 @@ const replacement = `paintFixedRangeVp(ctx, d, proj, theme) {
       ctx.fillStyle = theme.textColor;
       lines.forEach((text, index) => ctx.fillText(text, x, top + index * 12, width)); ctx.restore();
     }`;
+// Keep the pinned native painter for colors, anchors and levels. Dense rows
+// can supply a temporary projection using the actual canvas transform.
+function withRaster(source, name) {
+  const layout = "const { profile, maxW, anchorX, grow, yEdges } = L;";
+  const height = "Math.max(1, Math.abs(yB - yA) - 1)";
+  const projection = "const { maxW, anchorX, grow } = L; const afRaster = L.afRaster?.(ctx); const { profile, yEdges } = afRaster ?? L;";
+  const physicalHeight = "afRaster ? Math.abs(yB - yA) : " + height;
+  if (source.includes(projection) && source.includes(physicalHeight)) return source;
+  if (source.split(layout).length !== 2 || source.split(height).length !== 2)
+    throw new Error(`Unexpected fixed-profile histogram in ${name}.`);
+  return source.replace(layout, projection).replace(height, physicalHeight);
+}
+
 const changes = []; let found = 0;
 for (const name of await fs.readdir(dist)) {
   if (!/\.(?:js|cjs)$/.test(name) || name.endsWith(".min.js")) continue;
@@ -35,13 +48,15 @@ for (const name of await fs.readdir(dist)) {
   if (!count && !ready) continue;
   if (count !== 1 || ready > 1) throw new Error(`Unexpected fixed-profile painter in ${name}.`);
   found++;
-  if (!ready) changes.push({ file, source: source.replace(anchor, replacement) });
+  let next = withRaster(source, name);
+  if (!ready) next = next.replace(anchor, replacement);
   else if (!source.includes("/* Affentrader fixed profile notice foreground v2 */")) {
     const previous = ["L ? Math.min(...L.yEdges) - 8 : pane.top + 28", "L ? Math.min(...L.yEdges) - 8 : pane.top + 48"];
     const current = "L ? Math.max(...L.yEdges) + 14 : pane.top + 48", legacy = previous.filter(value => source.split(value).length - 1 === 1);
-    if (legacy.length === 1) changes.push({ file, source: source.replace(legacy[0], current) });
+    if (legacy.length === 1) next = next.replace(legacy[0], current);
     else if (source.split(current).length - 1 !== 1) throw new Error(`Unexpected fixed-profile notice position in ${name}.`);
   }
+  if (source !== next) changes.push({ file, source: next });
 }
 if (found !== 5) throw new Error(`Expected five pinned fixed-profile painters; found ${found}.`);
 for (const { file, source } of changes) {

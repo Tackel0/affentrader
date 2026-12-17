@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDrawing, deserializeDrawing, getDrawingType, type Drawing, type Projector, type OHLCV } from "@luxalgo/vela";
 import { FixedProfileCache, MAX_FIXED_BARS, MAX_DEVELOPING_BARS, type FixedProfileResult } from "@/lib/orderflow/fixedProfileModel";
+import { fixedProfileRaster } from "@/lib/orderflow/fixedProfileRaster";
 import { registerFixedProfileConstruction } from "@/lib/drawings/fixedProfilePlugin";
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -8,7 +9,7 @@ import path from "node:path";
 const bar = (time: number, low: number, high: number, volume: number, down = false): OHLCV => ({ time, low, high, volume, open: down ? high : low, close: down ? low : high });
 const options = { rows: 4, valueAreaPct: 70, developing: false };
 const total = (result: FixedProfileResult) => result.profile.rows.reduce((sum, row) => sum + row.up + row.down, 0);
-interface Surface extends Drawing { compute(projector: Projector): FixedProfileResult | null; frvpNotice: string; layout(projector: Projector): { x0: number; x1: number; grow: number; pocY: number }; }
+interface Surface extends Drawing { compute(projector: Projector): FixedProfileResult | null; frvpNotice: string; layout(projector: Projector): { x0: number; x1: number; grow: number; pocY: number; afRaster?: (ctx: CanvasRenderingContext2D) => ReturnType<typeof fixedProfileRaster> }; }
 const project = (bars: OHLCV[], inverted = false): Projector => ({ width: 1000, height: 600, xOf: time => time, yOf: price => (inverted ? price : 200 - price),
   paneIdAtY: () => "price", pxToPoint: (x, y) => ({ time: x, price: y }), barsInRange: (from, to) => bars.filter(bar => bar.time >= from && bar.time <= to) });
 const drawing = (props: Record<string, unknown> = {}, reversed = false) => createDrawing("fixedrangevp", { id: "fixed", paneId: "price",
@@ -111,7 +112,10 @@ describe("native fixed-range estimated volume profile", () => {
     const require = createRequire(import.meta.url), dist = path.dirname(require.resolve("@luxalgo/vela"));
     const targets = readdirSync(dist).filter(name => /\.(?:js|cjs)$/.test(name) && !name.endsWith(".min.js"))
       .map(name => readFileSync(path.join(dist, name), "utf8")).filter(source => source.includes("paintFixedRangeVp(ctx, d, proj, theme)"));
-    expect(targets).toHaveLength(5); for (const source of targets) expect(source.split("/* Affentrader fixed profile notice v1 */")).toHaveLength(2);
+    expect(targets).toHaveLength(5); for (const source of targets) {
+      expect(source.split("/* Affentrader fixed profile notice v1 */")).toHaveLength(2);
+      expect(source.split("L.afRaster?.(ctx)")).toHaveLength(2);
+    }
   });
 });
 
@@ -138,4 +142,49 @@ it.each([false, true])("scales the fixed histogram to the price pane without cha
   });
   expect(shape.layout({ ...view, paneRect: () => ({ top: 0, height: 150 }) })).toMatchObject({ profile: { maxTotal: 100000 } });
   expect(shape.compute(view)!.profile.maxTotal).toBe(100000);
+});
+
+describe("fixed profile physical scanlines", () => {
+  it.each([1, 2, 3])("keeps dense bars solid and nonoverlapping at pixel density %d", d => {
+    const profile = new FixedProfileCache().read([bar(0, 0, 100, 100)], { ...options, rows: 100 })!.profile;
+    for (const inverted of [true, false]) {
+      const edges = profile.edges.map(price => 50 + (inverted ? price : 100 - price) / 4);
+      const raster = fixedProfileRaster(profile, edges, { top: 50, height: 25 }, { d, f: 0 })!;
+      expect(raster.profile.rows).toHaveLength(25 * d);
+      expect(raster.profile.maxTotal).toBeCloseTo(1);
+      for (const [index, row] of raster.profile.rows.entries()) {
+        expect(row.up).toBeCloseTo(1);
+        expect(row.down).toBe(0);
+        expect(raster.yEdges[index] * d).toBeCloseTo(50 * d + index);
+      }
+      expect(raster.yEdges.at(-1)).toBe(75);
+    }
+  });
+
+  it("weights both directions at a fractional boundary and excludes offscreen volume", () => {
+    const profile = new FixedProfileCache().read([bar(0, 0, 1, 1000), bar(1, 1, 2, 8), bar(2, 2, 3, 4, true)], { ...options, rows: 3 })!.profile;
+    const raster = fixedProfileRaster(profile, [0, 1, 1.25, 2], { top: 1, height: 1 }, { d: 1, f: 2 })!;
+    expect(raster.yEdges).toEqual([1, 2]);
+    expect(raster.profile.rows).toEqual([{ up: 2, down: 3 }]);
+    expect(raster.profile.maxTotal).toBe(5);
+    expect(profile.maxTotal).toBe(1000);
+    expect(profile.poc).toBe(0);
+  });
+});
+
+it("requests a physical projection only for dense drawings and preserves native levels", () => {
+  const shape = drawing({ rows: 100 });
+  const view = project([bar(0, 0, 100, 100)]);
+  const compressed = shape.layout({ ...view, yOf: price => 40 + price / 4 });
+  const getTransform = () => ({ d: 2, f: 0 });
+  const raster = compressed.afRaster!({ getTransform } as CanvasRenderingContext2D);
+  expect(raster?.profile.rows.length).toBe(50);
+  expect(compressed.pocY).toBeCloseTo(40 + shape.compute(view)!.profile.centers[shape.compute(view)!.profile.poc] / 4);
+  expect(shape.layout(view).afRaster).toBeUndefined();
+});
+
+it("does not fall back to a one-pixel bar when all volume is just outside a dense pane", () => {
+  const profile = new FixedProfileCache().read([bar(0, 0, 1, 40), bar(1, 2, 3, 10)], { ...options, rows: 3 })!.profile;
+  const raster = fixedProfileRaster(profile, [0, .25, .5, .75], { top: .25, height: .25 }, { d: 2, f: .5 });
+  expect(raster?.profile.rows).toEqual([{ up: 0, down: 0 }]);
 });

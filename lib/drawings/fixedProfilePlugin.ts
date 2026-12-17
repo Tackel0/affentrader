@@ -1,5 +1,6 @@
 import { getDrawingType, registerDrawingType, type Drawing, type Projector } from "@luxalgo/vela";
 import { FixedProfileCache, type FixedProfileResult } from "@/lib/orderflow/fixedProfileModel";
+import { fixedProfileRaster } from "@/lib/orderflow/fixedProfileRaster";
 import { BackgroundProfile } from "@/lib/orderflow/backgroundProfile";
 import { contextForCanvas } from "@/lib/chart/cellContext";
 import { ExecutionRangeProfileCache } from "@/lib/orderflow/executionRangeProfile";
@@ -106,9 +107,12 @@ export function registerFixedProfileConstruction(): void {
       // Match Vela's painted row height, including its one-pixel gap. Only the
       // layout gets a new denominator. The cached POC and value area stay global.
       let visibleMax = 0;
+      let dense = false;
       for (let i = 0; i < profile.rows.length; i++) {
         const top = Math.min(edges[i], edges[i + 1]);
-        const height = Math.max(1, Math.abs(edges[i + 1] - edges[i]) - 1);
+        const span = Math.abs(edges[i + 1] - edges[i]);
+        if (span < 1 && top < pane.top + pane.height && top + span > pane.top) dense = true;
+        const height = Math.max(1, span - 1);
         if (top >= pane.top + pane.height || top + height <= pane.top) continue;
         const row = profile.rows[i];
         visibleMax = Math.max(visibleMax, row.up + row.down);
@@ -120,7 +124,9 @@ export function registerFixedProfileConstruction(): void {
       const visible = right > left && (left !== result.x0 || right !== result.x1);
       const anchorX = visible ? (result.grow === 1 ? left : right) : result.anchorX;
       const maxW = visible ? result.maxW * (right - left) / (result.x1 - result.x0) : result.maxW;
-      return { ...result, anchorX, maxW, profile: display, yEdges: edges, pocY: project(profile.centers[profile.poc]), vahY: project(profile.edges[profile.vaTo + 1]), valY: project(profile.edges[profile.vaFrom]) };
+      const afRaster = dense ? (ctx: CanvasRenderingContext2D) =>
+        fixedProfileRaster(profile, edges, pane, ctx.getTransform()) : undefined;
+      return { ...result, anchorX, maxW, profile: display, yEdges: edges, afRaster, pocY: project(profile.centers[profile.poc]), vahY: project(profile.edges[profile.vaTo + 1]), valY: project(profile.edges[profile.vaFrom]) };
     };
     return drawing;
   };

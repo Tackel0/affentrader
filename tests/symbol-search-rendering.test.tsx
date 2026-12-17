@@ -498,3 +498,25 @@ it.each(["submit", "repeat", "edit", "cancel", "empty", "prefix", "expired"] as 
     }
   },
 );
+
+it.each(["submit", "edit", "blur", "repeat", "watchlist"] as const)(
+  "keeps an early Enter scoped to a pending Bybit chart query (%s)", async scenario => {
+    loadCatalog.mockResolvedValueOnce([]);
+    let finish!: (rows: unknown[]) => void;
+    loadBybit.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const lists = useWatchlistStore.getState().lists;
+    useChartStore.setState({ searchOpen: true, searchTarget: scenario === "watchlist" ? "watchlist" : "chart", symbol: "BTCUSDT" });
+    const { getByRole } = render(<SymbolSearch />);
+    const input = getByRole("textbox", { name: "Search symbols" });
+    fireEvent.change(input, { target: { value: "bybit:ZXTEST" } });
+    await waitFor(() => expect(loadBybit).toHaveBeenCalled());
+    fireEvent.keyDown(input, { key: "Enter", repeat: scenario === "repeat" });
+    if (scenario === "edit") fireEvent.change(input, { target: { value: "bybit:ZX" } });
+    if (scenario === "blur") fireEvent.blur(input);
+    await act(async () => finish([{ category: "linear", ticker: { pair: "ZXTESTUSDT", turnover: 10, price: 1 } }]));
+    expect(useChartStore.getState()).toMatchObject(scenario === "submit"
+      ? { symbol: "BYBIT:LINEAR:ZXTESTUSDT", searchOpen: false }
+      : { symbol: "BTCUSDT", searchOpen: true });
+    expect(useWatchlistStore.getState().lists).toEqual(lists);
+  },
+);

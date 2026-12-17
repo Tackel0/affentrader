@@ -787,3 +787,37 @@ it.each(["identical", "different", "unauthorized", "paused", "hidden"] as const)
     expect(server.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
   },
 );
+
+it.each(["peek", "push", "pull", "comparison", "offline", "server"] as const)(
+  "provides a safe way back to account sync after %s fails", async scenario => {
+    const { checkRemote, pushWorkspace, pullWorkspace } = await import("@/lib/sync");
+    const download = vi.spyOn(await import("@/lib/files"), "downloadFile").mockImplementation(() => {});
+    useChartStore.setState({ syncOpen: true });
+    useWorkspaceStore.getState().setTheme("dark");
+    const unauthorized = scenario !== "offline" && scenario !== "server";
+    if (scenario === "comparison") server.mockResolvedValueOnce(Response.json({ revision: 3, updatedAt: 400 }));
+    if (scenario === "offline") server.mockRejectedValueOnce(new Error("offline"));
+    else server.mockResolvedValueOnce(Response.json({ error: "failed" }, { status: unauthorized ? 401 : 503 }));
+    if (scenario === "push") await pushWorkspace();
+    else if (scenario === "pull") await pullWorkspace();
+    else await checkRemote();
+    const dialog = render(createElement(SyncDialog));
+    const link = dialog.queryByRole("link", { name: "Erneut anmelden" });
+    if (unauthorized) {
+      expect(link?.getAttribute("href")).toBe("/login?mode=account");
+      expect(dialog.getByRole("status").textContent).toContain("demselben Konto");
+      expect(dialog.queryByRole("button", { name: "Kopie aus Konto laden" })).toBeNull();
+      expect(dialog.queryByRole("button", { name: "Jetzt speichern" })).toBeNull();
+    } else expect(link).toBeNull();
+    const calls = server.mock.calls.length;
+    act(() => dialog.getByRole("button", { name: "Lokale Kopie sichern" }).click());
+    expect(parseWorkspace(download.mock.calls[0][1]).premium?.state.theme).toBe("dark");
+    expect(server).toHaveBeenCalledTimes(calls);
+    const key = useAccountSyncStore.persist.getOptions().name!;
+    expect(localStorage.getItem(key)).not.toContain("failureStatus");
+    server.mockResolvedValueOnce(Response.json({ revision: 2, updatedAt: 400 }));
+    await act(async () => { await checkRemote(); });
+    expect(dialog.queryByRole("link", { name: "Erneut anmelden" })).toBeNull();
+    expect(dialog.getByRole("button", { name: "Jetzt speichern" })).toBeTruthy();
+  },
+);

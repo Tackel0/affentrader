@@ -38,6 +38,7 @@ function SyncDialogBody() {
   }, [s.revision, s.syncedFingerprint, s.status, s.lastSyncedAt]);
   const close = () => useChartStore.getState().set({ syncOpen: false });
   const dirty = Boolean((account || s.key) && fingerprint !== null && s.syncedFingerprint !== fingerprint);
+  const needsLogin = account && s.status === "error" && s.failureStatus === 401;
   const behind = s.remote && s.remote.revision > s.revision;
   const connect = (key: string, fresh: boolean) => {
     keys.set({ key, revision: 0, syncedFingerprint: "", device: keys.device || defaultDevice(), status: "idle", error: "", remote: null });
@@ -57,6 +58,7 @@ function SyncDialogBody() {
           <p className="form-help">Dein Konto speichert Watchlists, Chart-Layouts, Zeichnungen, Indikatorvorlagen, Pine-Entwürfe, Alerts und das Setup-Journal.</p>
           <div className={`sync-status ${s.status}`} role="status">{s.status === "conflict" ? "Es gibt Änderungen auf diesem Gerät und im Konto." : s.status === "syncing" ? "Workspace wird synchronisiert…" :
             s.status === "offline" ? "Keine Verbindung zum Konto." :
+            needsLogin ? "Melde dich erneut mit demselben Konto an, um lokale Änderungen zu synchronisieren." :
             s.status === "error" ? "Synchronisierung fehlgeschlagen." :
             behind ? "Im Konto liegt eine neuere Kopie." :
             dirty && !s.auto ? "Automatik pausiert. Lokale Änderungen sind noch nicht im Konto gespeichert." :
@@ -65,14 +67,15 @@ function SyncDialogBody() {
           {s.lastSyncedAt > 0 && <p className="form-help">Zuletzt synchronisiert {new Date(s.lastSyncedAt).toLocaleString("de-DE")}</p>}
           {s.status === "conflict" && <p className="form-help">Die Kontokopie ersetzt deine lokalen Änderungen. Du kannst sie vorher als Datei sichern.</p>}
           <div className="sync-actions">
-            {s.status === "conflict" && <button type="button" className="button small" onClick={() =>
+            {needsLogin && <a className="button small primary" href="/login?mode=account">Erneut anmelden</a>}
+            {(s.status === "conflict" || s.status === "error" || s.status === "offline") && <button type="button" className="button small" onClick={() =>
               downloadFile("affentrader-workspace-lokal.json", JSON.stringify(createWorkspaceBackup(), null, 2))
             }>Lokale Kopie sichern</button>}
             <button type="button" className="button small" disabled={s.status === "syncing"} onClick={() => void run(() => checkRemote().then(Boolean), "")}>Prüfen</button>
-            <button type="button" className="button small" disabled={s.status === "syncing" || Boolean(behind)} onClick={() => void run(pushWorkspace, "")}>Jetzt speichern</button>
-            <button type="button" className="button small" disabled={s.status === "syncing" || !s.remote?.revision} onClick={() => {
+            {!needsLogin && <button type="button" className="button small" disabled={s.status === "syncing" || Boolean(behind)} onClick={() => void run(pushWorkspace, "")}>Jetzt speichern</button>}
+            {!needsLogin && <button type="button" className="button small" disabled={s.status === "syncing" || !s.remote?.revision} onClick={() => {
               if (window.confirm("Den Workspace dieses Browsers durch die Kopie im Konto ersetzen?")) void pullWorkspace();
-            }}>Kopie aus Konto laden</button>
+            }}>Kopie aus Konto laden</button>}
           </div>
           {hasLegacyWorkspace() && <button type="button" className="button small" disabled={s.status === "syncing"} onClick={() => {
             if (window.confirm("Den bisherigen Workspace dieses Browsers in dein Konto übernehmen? Der aktuell geöffnete Workspace wird dabei ersetzt.")) {
@@ -196,7 +199,7 @@ function SyncDialogBody() {
             </div>
           </>
         )}
-        {s.error ? <p className="error-message">{s.error}</p> : null}
+        {s.error && !needsLogin ? <p className="error-message">{s.error}</p> : null}
         {message ? <p className="ticket-ok">{message}</p> : null}
       </div>
       <div className="modal-actions">

@@ -30,6 +30,8 @@ interface SyncState {
   error: string;
   /** Earliest foreground retry for a transient failure. Never persisted. */
   retryAt?: number;
+  /** Last HTTP failure while in error state, scoped to this tab. */
+  failureStatus?: number;
   set: (patch: Partial<Omit<SyncState, "set">>) => void;
 }
 
