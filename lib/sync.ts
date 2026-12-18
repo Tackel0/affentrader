@@ -47,8 +47,8 @@ function fail(target: NonNullable<ReturnType<typeof connection>>, message: strin
   });
 }
 
-/** Ask the server how new its copy is, without downloading it. */
-export async function checkRemote(): Promise<RemoteInfo | null> {
+/** Check the revision and compare possible account conflicts without applying the copy. */
+export async function checkRemote({ compareWhilePaused = false }: { compareWhilePaused?: boolean } = {}): Promise<RemoteInfo | null> {
   const target = connection();
   if (!target) return null;
   const state = target.store.getState();
@@ -84,7 +84,8 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
       remote.copyFingerprint = current.remote.copyFingerprint;
     // A hidden tab may receive shared watchlist edits across multiple revisions.
     // As with a lost keepalive response, acknowledge only identical bytes at this revision.
-    if (conflicting && target.store === useAccountSyncStore && current.auto && (current.revision || hadLocalAccountWorkspace()) &&
+    if (conflicting && target.store === useAccountSyncStore && (current.auto || compareWhilePaused) &&
+        (current.revision || hadLocalAccountWorkspace()) &&
         (!remote.copyFingerprint || remote.copyFingerprint === workspaceFingerprint())) {
       const copy = await call(target);
       const latest = target.store.getState();

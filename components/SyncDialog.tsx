@@ -5,7 +5,7 @@ import { useChartStore } from "@/stores/useChartStore";
 import { defaultDevice, newSyncKey, useAccountSyncStore, useSyncStore } from "@/stores/useSyncStore";
 import { checkRemote, deleteRemoteCopy, pullWorkspace, pushWorkspace } from "@/lib/sync";
 import { downloadFile } from "@/lib/files";
-import { createWorkspaceBackup, hasLegacyWorkspace, importLegacyWorkspace, workspaceFingerprint } from "@/lib/workspaceBackup";
+import { createWorkspaceBackup, hasLegacyWorkspace, importLegacyWorkspace, subscribeWorkspace, workspaceFingerprint } from "@/lib/workspaceBackup";
 import { workspaceProfile } from "@/lib/accountScope";
 import { Modal } from "./ui";
 
@@ -34,8 +34,11 @@ function SyncDialogBody() {
   const [message, setMessage] = useState("");
   const [fingerprint, setFingerprint] = useState<string | null>(null);
   useEffect(() => {
-    setFingerprint(workspaceFingerprint());
-  }, [s.revision, s.syncedFingerprint, s.status, s.lastSyncedAt]);
+    // Capturing a changed chart can update its layout cell. Keep that work out of render.
+    const refresh = () => setFingerprint(workspaceFingerprint());
+    refresh();
+    return subscribeWorkspace(refresh);
+  }, []);
   const close = () => useChartStore.getState().set({ syncOpen: false });
   const dirty = Boolean((account || s.key) && fingerprint !== null && s.syncedFingerprint !== fingerprint);
   const needsLogin = account && s.status === "error" && s.failureStatus === 401;
@@ -53,7 +56,6 @@ function SyncDialogBody() {
   const run = async (task: () => Promise<boolean>, success: string) => {
     setMessage("");
     const ok = await task();
-    setFingerprint(workspaceFingerprint());
     if (ok) setMessage(success);
   };
   return (
@@ -78,7 +80,7 @@ function SyncDialogBody() {
             {(s.status === "conflict" || s.status === "error" || s.status === "offline") && <button type="button" className="button small" onClick={() =>
               downloadFile("affentrader-workspace-lokal.json", JSON.stringify(createWorkspaceBackup(), null, 2))
             }>Lokale Kopie sichern</button>}
-            <button type="button" className="button small" disabled={s.status === "syncing"} onClick={() => void run(() => checkRemote().then(Boolean), "")}>Prüfen</button>
+            <button type="button" className="button small" disabled={s.status === "syncing"} onClick={() => void run(() => checkRemote({ compareWhilePaused: true }).then(Boolean), "")}>Prüfen</button>
             {!needsLogin && <button type="button" className="button small" disabled={s.status === "syncing" || Boolean(behind)} onClick={() => void run(pushWorkspace, "")}>Jetzt speichern</button>}
             {!needsLogin && <button type="button" className="button small" disabled={s.status === "syncing" || !s.remote?.revision} onClick={() => {
               if (s.remote && window.confirm(`Den lokalen Workspace durch diese Kontokopie ersetzen?\n\n${accountCopy}`)) {

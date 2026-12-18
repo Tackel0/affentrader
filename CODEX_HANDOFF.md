@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Manuell prüfen bei pausierter Kontosynchronisierung
+
+- Vorab alle vier Jobs für `3636208` grün. Azure bestätigte `affenterminal--r20261218035627-36362089`. Der bestehende Worker-Diff bleibt unverändert.
+- Der Button „Prüfen“ zeigte bei pausierter Automatik einen Konflikt selbst bei inzwischen identischen Einstellungen. Jetzt darf ausschließlich die ausdrücklich angeforderte Prüfung auch während der Pause mögliche Übereinstimmungen byteweise vergleichen. Kein Upload, keine Wiederherstellung, die Automatik bleibt aus.
+- Der offene Dialog meldete nach einer Watchlist-Änderung in einem zweiten Tab weiter „Workspace im Konto gespeichert“. Er verfolgt jetzt die gesicherten Einstellungen, solange er geöffnet ist. Bei Rücknahme verschwindet der Hinweis auf ungespeicherte Änderungen. Die Serverrevision blieb im Zwei-Tab-Test unverändert.
+- Chromium mit isolierten Konten bei 360×800, 390×844, 768×1024, 844×390 und 1440×900. Manuelle Prüfung identischer Kopien erfolgreich. Eine weitere Änderung auf dem zweiten Gerät während der Pause blieb auch nach Wiederaufnahme geschützt. Bei 64 simulierten Suchtreffern blieb Bild ab auf dem ersten Eintrag.
+- Produktionsbuild, Biome, 3.251 Tests in 308 Dateien und 98 Browser-Szenarien bestanden.
+
 ## Konflikt nach identischen Änderungen auf beiden Geräten
 
 - Vorab alle vier Jobs für `7b1c9a4` grün, live `affenterminal--r20261218024633-7b1c9a40`. Bereits vorhandene Änderung in `public/workers/session-profile.js` unverändert.

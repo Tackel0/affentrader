@@ -1004,3 +1004,55 @@ it.each(["poll", "upload"] as const)("rechecks a conflict after local edits conv
   expect(server).toHaveBeenCalledTimes(4);
   expect(server.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
 });
+
+it.each([true, false])("compares paused account copies on explicit request without restoring or saving (identical=%s)", async identical => {
+  const restore = vi.spyOn(await import("@/lib/workspaceBackup"), "restoreWorkspace").mockImplementation(successfulRestore);
+  const remote = { revision: 3, updatedAt: 123, device: "Tablet" };
+  useChartStore.setState({ syncOpen: true });
+  const original = JSON.stringify(createWorkspaceBackup());
+  useWorkspaceStore.getState().setTheme("dark");
+  const local = JSON.stringify(createWorkspaceBackup());
+  useAccountSyncStore.setState({ auto: false, status: "conflict", remote });
+  server.mockResolvedValueOnce(Response.json(remote))
+    .mockResolvedValueOnce(Response.json({ ...remote, data: identical ? local : original }));
+  const dialog = render(createElement(SyncDialog));
+  await act(async () => { fireEvent.click(dialog.getByRole("button", { name: "Prüfen" })); });
+  expect(server.mock.calls.map(([url, init]) => [url, init?.method ?? "GET"])).toEqual([
+    ["/api/sync?peek=1", "GET"], ["/api/sync", "GET"],
+  ]);
+  expect(restore).not.toHaveBeenCalled();
+  expect(JSON.stringify(createWorkspaceBackup())).toBe(local);
+  expect(useAccountSyncStore.getState()).toMatchObject(identical
+    ? { auto: false, revision: 3, status: "idle", syncedFingerprint: workspaceFingerprint(local) }
+    : { auto: false, revision: 2, status: "conflict" });
+  expect(dialog.getByRole("status").textContent).toContain(identical ? "gespeichert" : "Änderungen");
+});
+
+it("updates the open paused dialog when another tab edits or reverts a shared watchlist", async () => {
+  const { useWatchlistStore } = await import("@/stores/useWatchlistStore");
+  useChartStore.setState({ syncOpen: true });
+  useAccountSyncStore.setState({ auto: false });
+  const dialog = render(createElement(SyncDialog));
+  const status = dialog.getByRole("status");
+  expect(status.textContent).toContain("gespeichert");
+  const lists = useWatchlistStore.getState().lists;
+  try {
+    act(() => useWatchlistStore.setState({ lists: [...lists, { id: "second", name: "Tablet", symbols: ["YF:AAPL"] }] }));
+    expect(status.textContent).toContain("pausiert");
+  } finally {
+    act(() => useWatchlistStore.setState({ lists }));
+  }
+  expect(status.textContent).toContain("gespeichert");
+  expect(server).not.toHaveBeenCalled();
+});
+
+it("opens the sync dialog after a chart change without updating another component during render", () => {
+  const errors = vi.spyOn(console, "error");
+  function ActiveCell() {
+    return useWorkspaceStore(state => state.cells[0]?.symbol);
+  }
+  render(createElement(ActiveCell));
+  useChartStore.setState({ symbol: "YF:AAPL", syncOpen: true });
+  render(createElement(SyncDialog));
+  expect(errors.mock.calls.flat().map(String).join(" ")).not.toContain("Cannot update a component");
+});

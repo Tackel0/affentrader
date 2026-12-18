@@ -10,6 +10,13 @@ import { shallow } from "zustand/vanilla/shallow";
 import { useSetupJournal } from "@/stores/useSetupJournal";
 import { accountScopedName, readWorkspaceProfile, workspaceProfile } from "@/lib/accountScope";
 
+/** Observe changes only while the sync dialog is open. The snapshot filters market updates. */
+export function subscribeWorkspace(notify: () => void) {
+  const stores = [useChartStore, useWatchlistStore, useAlertStore, useWorkspaceStore, useStrategyStore, useSetupJournal];
+  const unsubscribe = stores.map(store => store.subscribe(notify));
+  return () => { for (const stop of unsubscribe) stop(); };
+}
+
 function readBackupState() {
   const chart = useChartStore.getState();
   const watchlists = useWatchlistStore.getState();
