@@ -672,7 +672,7 @@ it("recovers a lost foreground save response without duplicating a confirmed wri
   expect(useAccountSyncStore.getState()).toMatchObject({ revision: 3, status: "idle", pendingUpload: undefined });
 });
 
-it("recovers a newer account copy after a transient download failure without replacing edits", async () => {
+it.each([false, true])("compares edits after a transient account download failure (identical=%s)", async identical => {
   const backup = await import("@/lib/workspaceBackup");
   const restore = vi.spyOn(backup, "restoreWorkspace").mockImplementation(successfulRestore);
   const remote = { revision: 3, updatedAt: 300, device: "tablet" };
@@ -682,12 +682,17 @@ it("recovers a newer account copy after a transient download failure without rep
   renderHook(useSync);
   await act(async () => { await vi.advanceTimersByTimeAsync(150); });
   expect(useAccountSyncStore.getState().status).toBe("error");
+  const original = JSON.stringify(createWorkspaceBackup());
   useWorkspaceStore.getState().setTheme("dark");
+  const data = identical ? JSON.stringify(createWorkspaceBackup()) : original;
+  server.mockResolvedValueOnce(Response.json({ ...remote, data }));
   await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
   expect(restore).not.toHaveBeenCalled();
-  expect(useAccountSyncStore.getState()).toMatchObject({ status: "conflict", revision: 2 });
+  expect(useAccountSyncStore.getState()).toMatchObject(identical
+    ? { status: "idle", revision: 3, syncedFingerprint: workspaceFingerprint(data) }
+    : { status: "conflict", revision: 2 });
   expect(useWorkspaceStore.getState().theme).toBe("dark");
-  expect(server.mock.calls.map(([url]) => url)).toEqual(["/api/sync?peek=1", "/api/sync", "/api/sync?peek=1"]);
+  expect(server.mock.calls.map(([url]) => url)).toEqual(["/api/sync?peek=1", "/api/sync", "/api/sync?peek=1", "/api/sync"]);
 });
 
 it.each(["untouched", "edited", "paused", "existing"] as const)(
@@ -972,4 +977,30 @@ it("keeps the device label in this account's browser and includes it only on the
   fireEvent.blur(input);
   expect(useAccountSyncStore.getState().device).toBe("");
   expect(dialog.getByText(defaultDevice())).toBeTruthy();
+});
+
+it.each(["poll", "upload"] as const)("rechecks a conflict after local edits converge with the same remote revision (%s)", async source => {
+  const { pushWorkspace, checkRemote } = await import("@/lib/sync");
+  const meta = { revision: 3, updatedAt: 456, device: "tablet" };
+  useWorkspaceStore.getState().setTheme("dark");
+  useChartStore.setState({ symbol: "YF:AAPL" });
+  const data = JSON.stringify(createWorkspaceBackup());
+  useChartStore.setState({ symbol: "YF:MSFT" });
+  server.mockResolvedValueOnce(source === "upload" ? Response.json({ current: meta }, { status: 409 }) : Response.json(meta))
+    .mockResolvedValueOnce(Response.json({ ...meta, data }));
+  if (source === "upload") await pushWorkspace();
+  else await checkRemote();
+  expect(useAccountSyncStore.getState()).toMatchObject({ revision: 2, status: "conflict" });
+  server.mockClear();
+  for (let i = 0; i < 2; i++) {
+    server.mockResolvedValueOnce(Response.json(meta));
+    await checkRemote();
+  }
+  expect(server).toHaveBeenCalledTimes(2);
+  useChartStore.setState({ symbol: "YF:AAPL" });
+  server.mockResolvedValueOnce(Response.json(meta)).mockResolvedValueOnce(Response.json({ ...meta, data }));
+  await checkRemote();
+  expect(useAccountSyncStore.getState()).toMatchObject({ revision: 3, status: "idle", syncedFingerprint: workspaceFingerprint(data) });
+  expect(server).toHaveBeenCalledTimes(4);
+  expect(server.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
 });

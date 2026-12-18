@@ -1,5 +1,14 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Konflikt nach identischen Änderungen auf beiden Geräten
+
+- Vorab alle vier Jobs für `7b1c9a4` grün, live `affenterminal--r20261218024633-7b1c9a40`. Bereits vorhandene Änderung in `public/workers/session-profile.js` unverändert.
+- Reproduziert nach HTTP 409 und beim regulären Abruf. Nach einem echten Unterschied blieb der Konflikt bestehen, wenn lokal später dieselben Einstellungen wie auf dem anderen Gerät gewählt wurden. Das Konto hatte weiterhin dieselbe Revision. Auch nach einem fehlgeschlagenen Download mit HTTP 502 konnten identische Änderungen fälschlich als Konflikt gelten.
+- Die Synchronisierung merkt sich für die laufende Sitzung den Fingerabdruck der verglichenen Kontokopie. Bei möglicher Übereinstimmung lädt sie diese erneut und bestätigt die Revision nur bei bytegleichem Inhalt. Solange die Kopien nachweislich abweichen, reicht die Revisionsabfrage. Keine automatische Konfliktüberschreibung und keine Änderung am Speicherformat.
+- Mit isoliertem Testkonto erst dunkles Design, auf dem zweiten Gerät zusätzlich erweiterte Handelszeiten. Nach derselben lokalen Auswahl und Wiederverbindung beide auf Revision 2, nur der ursprüngliche Uploadversuch. Chromium bei 360×800, 390×844, 844×390, 768×1024 und 1440×900. Weitere Prüfungen mit getrennten Browserprofilen, pausierter Erstanmeldung, Tabwechsel und erneuter Anmeldung. Bei echten Unterschieden blieben lokal MSFT und im Konto AAPL erhalten.
+- Bei sofortigem Enter für Alphabet öffnete sich mit simulierten Marktdaten auf Handy, Tablet und Desktop Binance GOOGLBUSDT. Kein physischer Xiaomi-Test.
+- Produktionsbuild, Biome, 3.247 Tests in 308 Dateien und 98 Browser-Szenarien bestanden. Als Nächstes den manuellen Konfliktdialog bei Wechsel zwischen pausierter und aktiver Synchronisierung prüfen.
+
 ## Sitzungsablauf, Gerätenamen und lange Watchlists
 
 - Vorab alle vier Jobs für `79155da` grün, Azure bestätigte `affenterminal--r20261217220204-79155da8`. Der vorhandene Diff in `public/workers/session-profile.js` bleibt außen vor.

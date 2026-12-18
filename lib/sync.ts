@@ -78,11 +78,14 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
     const baseline = current.syncedFingerprint ||
       (target.store === useAccountSyncStore && current.revision === 0 ? current.initialFingerprint : undefined);
     const conflicting = remote.revision > current.revision && baseline !== workspaceFingerprint();
-    if (conflicting && target.store === useAccountSyncStore && !current.auto) remote.comparisonPending = true;
+    // The local workspace can converge later while the remote revision stays fixed.
+    // Skip downloading known differences, but verify possible matches byte for byte.
+    if (current.remote?.revision === remote.revision && current.remote.copyFingerprint)
+      remote.copyFingerprint = current.remote.copyFingerprint;
     // A hidden tab may receive shared watchlist edits across multiple revisions.
     // As with a lost keepalive response, acknowledge only identical bytes at this revision.
     if (conflicting && target.store === useAccountSyncStore && current.auto && (current.revision || hadLocalAccountWorkspace()) &&
-        (current.remote?.revision !== remote.revision || current.remote.comparisonPending)) {
+        (!remote.copyFingerprint || remote.copyFingerprint === workspaceFingerprint())) {
       const copy = await call(target);
       const latest = target.store.getState();
       if (!active(target) || latest.revision !== state.revision || latest.status === "syncing" || latest.adopt) return null;
@@ -92,10 +95,10 @@ export async function checkRemote(): Promise<RemoteInfo | null> {
         fail(target, copy.body.error ?? `Server responded with HTTP ${copy.status}`, "error", copy.status);
         return null;
       }
-      if (copy.body.revision !== remote.revision || typeof copy.body.data !== "string" || !copy.body.data) remote.comparisonPending = true;
-      if (copy.body.revision === remote.revision && copy.body.data &&
-          copy.body.data === JSON.stringify(createWorkspaceBackup())) {
-        latest.set({ remote, pendingUpload: undefined, revision: remote.revision, syncedFingerprint: workspaceFingerprint(copy.body.data),
+      const data = copy.body.revision === remote.revision && typeof copy.body.data === "string" ? copy.body.data : null;
+      remote.copyFingerprint = data ? workspaceFingerprint(data) : undefined;
+      if (data && data === JSON.stringify(createWorkspaceBackup())) {
+        latest.set({ remote, pendingUpload: undefined, revision: remote.revision, syncedFingerprint: remote.copyFingerprint,
           lastSyncedAt: remote.updatedAt, status: "idle", error: "" });
         return remote;
       }
@@ -157,7 +160,7 @@ export async function pushWorkspace(background = false): Promise<boolean> {
         // A failed or stale comparison is not evidence that the two copies differ.
         // Keep the newer revision visible and let the next check compare it again.
         if (copy?.status !== 200 || copy.body.revision !== body.current.revision || typeof copy.body.data !== "string" || !copy.body.data) {
-          current.set({ status: "conflict", remote: { ...body.current, comparisonPending: true } });
+          current.set({ status: "conflict", remote: body.current });
           if (copy?.status === 401) fail(target, "Die Anmeldung ist abgelaufen.", "error", 401);
           return false;
         }
@@ -166,6 +169,8 @@ export async function pushWorkspace(background = false): Promise<boolean> {
             syncedFingerprint: fingerprint, lastSyncedAt: body.current.updatedAt, error: "" });
           return true;
         }
+        current.set({ status: "conflict", remote: { ...body.current, copyFingerprint: workspaceFingerprint(copy.body.data) } });
+        return false;
       }
       target.store.getState().set({ status: "conflict", remote: body.current ?? null });
       return false;

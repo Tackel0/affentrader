@@ -4,8 +4,8 @@ import { persist } from "zustand/middleware";
 import { accountScopedName } from "@/lib/accountScope";
 
 export interface RemoteInfo {
-  /** Metadata was received but the account comparison is still outstanding. */
-  comparisonPending?: boolean;
+  /** Hint for rechecking a conflict. Only a full byte comparison confirms equality. */
+  copyFingerprint?: string;
   revision: number;
   updatedAt: number;
   device: string;
