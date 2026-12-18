@@ -1496,6 +1496,11 @@ button.dom-size:enabled:hover {
   min-width: 0;
   font-family: ui-monospace, monospace;
 }
+.sync-modal .device-name summary {
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.sync-modal .device-name label { margin-block: 8px; }
 .sync-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1507,6 +1512,7 @@ button.dom-size:enabled:hover {
   gap: 8px;
 }
 @media (pointer: coarse), (max-width: 900px) {
+  .sync-modal .device-name input,
   .sync-modal .check-row,
   .sync-modal .sync-actions .button {
     min-height: 44px;

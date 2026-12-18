@@ -261,7 +261,11 @@ export async function proxy(request: NextRequest) {
   }
   const response = NextResponse.next();
   const profile = request.cookies.get(ACCOUNT_SCOPE_COOKIE)?.value ?? "";
-  if (!path.startsWith("/api/") && profile !== (account?.id ?? "")) {
+  // A late worker or chunk response must not change the profile of an open tab.
+  const destination = request.headers.get("sec-fetch-dest");
+  const workspaceNavigation = request.method === "GET" && (path === "/" || path === "/terminal")
+    && (destination === null || destination === "document") && !request.headers.has("rsc");
+  if (workspaceNavigation && profile !== (account?.id ?? "")) {
     response.cookies.set(ACCOUNT_SCOPE_COOKIE, account?.id ?? "", { sameSite: "lax", secure, path: "/", maxAge: account ? SESSION_SECONDS : 0 });
   }
   const allowRouteCache = request.method === "GET" && CACHEABLE_GET_API_PATHS.has(path);

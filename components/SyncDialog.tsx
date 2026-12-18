@@ -86,6 +86,24 @@ function SyncDialogBody() {
               }
             }}>Kopie aus Konto laden</button>}
           </div>
+          <details className="device-name">
+            <summary>Dieses Gerät · <bdi>{s.device.trim() || defaultDevice()}</bdi></summary>
+            <label>
+              Gerätename für dieses Konto
+              <input
+                autoComplete="off"
+                placeholder={defaultDevice()}
+                maxLength={60}
+                value={s.device}
+                onChange={event => s.set({ device: event.target.value.trimStart() })}
+                onBlur={event => {
+                  const device = event.target.value.trim();
+                  if (device !== s.device) s.set({ device });
+                }}
+              />
+            </label>
+            <p className="form-help">Der Name kennzeichnet die nächste Kontokopie aus diesem Browser. Leer lassen für den Standardnamen.</p>
+          </details>
           {hasLegacyWorkspace() && <button type="button" className="button small" disabled={s.status === "syncing"} onClick={() => {
             if (window.confirm("Den bisherigen Workspace dieses Browsers in dein Konto übernehmen? Der aktuell geöffnete Workspace wird dabei ersetzt.")) {
               void importLegacyWorkspace().catch(error => setMessage(error instanceof Error ? error.message : "Der bisherige Workspace konnte nicht übernommen werden."));

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, renderHook } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { SyncDialog } from "@/components/SyncDialog";
@@ -943,4 +943,33 @@ it("keeps the last saved revision on disk until the workspace write lock is acqu
   expect(disk).toMatchObject({ revision: 2, adopt: false, lastSyncedAt: 123, pendingUpload });
   expect(status).toBe("syncing");
   expect(store.getState()).toMatchObject({ revision: 2, adopt: false, lastSyncedAt: 123, pendingUpload });
+});
+
+it("keeps the device label in this account's browser and includes it only on the next save", async () => {
+  const { pushWorkspace } = await import("@/lib/sync");
+  const { defaultDevice } = await import("@/stores/useSyncStore");
+  useChartStore.setState({ syncOpen: true });
+  const before = workspaceFingerprint();
+  const dialog = render(createElement(SyncDialog));
+  const input = dialog.getByLabelText("Gerätename für dieses Konto") as HTMLInputElement;
+  expect(input.placeholder).toBe(defaultDevice());
+  expect(input.maxLength).toBe(60);
+  act(() => {
+    fireEvent.change(input, { target: { value: "  Pad 7  " } });
+    fireEvent.blur(input);
+  });
+  expect(input.value).toBe("Pad 7");
+  const storageKey = useAccountSyncStore.persist.getOptions().name!;
+  expect(JSON.parse(localStorage.getItem(storageKey)!).state.device).toBe("Pad 7");
+  expect(workspaceFingerprint()).toBe(before);
+  expect(server).not.toHaveBeenCalled();
+  await act(async () => { await pushWorkspace(); });
+  const sent = JSON.parse(String(server.mock.calls[0][1]?.body));
+  expect(sent.device).toBe("Pad 7");
+  expect(sent.data).not.toContain("Pad 7");
+  expect(useAccountSyncStore.getState().remote?.device).toBe("Pad 7");
+  fireEvent.change(input, { target: { value: "   " } });
+  fireEvent.blur(input);
+  expect(useAccountSyncStore.getState().device).toBe("");
+  expect(dialog.getByText(defaultDevice())).toBeTruthy();
 });

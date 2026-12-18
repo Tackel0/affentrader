@@ -47,6 +47,22 @@ async function create(email: string) {
 }
 
 describe("personal workspaces", () => {
+  it("only reconciles the workspace cookie on document navigation, even after session expiry", async () => {
+    vi.stubEnv("AFFENTRADER_REQUIRE_SITE_PASSWORD", "");
+    const user = await create("scope@example.com");
+    const expired = `${ACCOUNT_SCOPE_COOKIE}=${user.profile}`;
+    const visit = async (path: string, cookie: string, headers: Record<string, string> = {}) =>
+      (await proxy(new NextRequest(origin + path, { headers: { cookie, ...headers } }))).cookies.get(ACCOUNT_SCOPE_COOKIE)?.value;
+    for (const cookie of [expired, `${ACCOUNT_COOKIE}=${user.token}`]) {
+      expect(await visit("/workers/fixed-profile.js", cookie)).toBeUndefined();
+      expect(await visit("/_next/static/chunks/chart.js", cookie, { "sec-fetch-dest": "script" })).toBeUndefined();
+      expect(await visit("/", cookie, { "sec-fetch-dest": "empty" })).toBeUndefined();
+      expect(await visit("/terminal", cookie, { rsc: "1" })).toBeUndefined();
+    }
+    expect(await visit("/", expired, { "sec-fetch-dest": "document" })).toBe("");
+    expect(await visit("/terminal", `${ACCOUNT_COOKIE}=${user.token}`)).toBe(user.profile);
+  });
+
   it("allows open signup without website password, enforces invite only when gated, and revokes sessions on logout", async () => {
     expect((await register(post("/api/account/register", { email: "test@example.com", password }, "https://other.example"))).status).toBe(403);
     vi.stubEnv("AFFENTRADER_REQUIRE_SITE_PASSWORD", "1");

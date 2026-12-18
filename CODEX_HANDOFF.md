@@ -1,5 +1,13 @@
 # CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
+## Sitzungsablauf, Gerätenamen und lange Watchlists
+
+- Vorab alle vier Jobs für `79155da` grün, Azure bestätigte `affenterminal--r20261217220204-79155da8`. Der vorhandene Diff in `public/workers/session-profile.js` bleibt außen vor.
+- Nach Ablauf der Anmeldung löschte ein Abruf von `/workers/fixed-profile.js` die Profilzuordnung. Eine Änderung des Designs löste dann weder einen Speicheraufruf noch den Anmeldehinweis aus. Der Proxy gleicht das Profil nur bei Dokumentaufrufen von / und /terminal ab. Im Chromium-Nachtest kam HTTP 401 mit Anmeldehinweis. Nach erneuter Anmeldung blieb die lokale Änderung beim Konflikt mit einer zweiten Kopie erhalten.
+- Optionaler Gerätename unter „Dieses Gerät“ im Kontodialog. Er gilt pro Browser und Konto und kennzeichnet erst die nächste Speicherung. Leeren stellt den Standard wieder her. Zwei isolierte Browser übernahmen Revision 3 beim Vordergrundwechsel und behielten Pad 7 bzw. Desktop. Kontowechsel im selben Browser, pausierte Erstanmeldung nach Neuladen und 60 Zeichen lange Namen geprüft.
+- `5f831d7` hält den Tastaturfokus bei Bild auf/ab in der virtualisierten Watchlist auf sichtbaren Symbolen. Eine Zeile bleibt zur Orientierung stehen. Überschriften werden übersprungen, Enter öffnet den Chart.
+- Produktionsbuild und 3.244 Tests in 308 Dateien bestanden, dazu 98 Chromium-Szenarien. Zusätzliche Kontoprüfungen von 320×568 bis 1440×900 einschließlich 768×1024 und 844×390. Simulierte Marktdaten, keine physische Xiaomi-Prüfung. Nächster Prüfpunkt ist der Ablauf der Sitzung bei mehreren offenen Tabs.
+
 ## Kontokopie erst nach dem Schreiben bestätigen
 
 - Vorab alle vier Jobs für `ccdbca0` erfolgreich. Azure bestätigte `affenterminal--r20261217215310-ccdbca09`. Der bereits vorhandene Worker-Diff bleibt unverändert.
