@@ -47,6 +47,7 @@ import { useSetupJournal } from "@/stores/useSetupJournal";
 import { CHANGELOG_RELEASES } from "@/lib/changelog";
 import { symbolLabel } from "@/lib/symbolId";
 import { isValidSymbolRoutePath, symbolToBookmarkPath } from "@/lib/market/symbolRoute";
+import { IosInstallPrompt } from "./IosInstallPrompt";
 import type { BottomTab, Timeframe } from "@/types/trading";
 
 const LazyTradeArchive = lazy(() => import("./TradeArchive").then(({ TradeArchive }) => ({ default: TradeArchive })));
@@ -118,6 +119,19 @@ export default function TradingWorkspace({ deployment, initialSidebar, initialSy
       }
     } catch {
       // ignore storage errors
+    }
+    const params = new URLSearchParams(window.location.search);
+    const installParam = params.get("install")?.toLowerCase();
+    if (installParam === "ios" || installParam === "pwa") {
+      useChartStore.getState().set({ pwaInstallOpen: true });
+      params.delete("install");
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+      try {
+        window.history.replaceState(window.history.state, "", nextUrl);
+      } catch {
+        // ignore history restrictions
+      }
     }
     setMounted(true);
   }, [initialSidebar, initialSymbol, initialTimeframe]);
@@ -582,6 +596,7 @@ function Workspace({ deployment, initialSidebar }: WorkspaceProps) {
         {deployment}
       </footer>
       <WorkspaceDialogs />
+      <IosInstallPrompt />
       <ToastManager />
     </main>
   );

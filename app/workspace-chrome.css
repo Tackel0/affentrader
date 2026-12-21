@@ -6422,4 +6422,176 @@ body {
   color: var(--accent);
 }
 
-
+/* ── iPhone / iOS Safari PWA Install Banner & Guide Modal ─────────── */
+.ios-install-banner {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  z-index: 140;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: 440px;
+  margin-inline: auto;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+}
+.ios-install-banner-lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ios-install-banner-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ios-install-banner-copy strong {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text);
+  line-height: 1.2;
+}
+.ios-install-banner-copy span {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ios-install-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.ios-install-cta {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.ios-install-dismiss {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+}
+.ios-install-modal {
+  max-width: 440px;
+}
+.ios-install-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px 16px;
+}
+.ios-install-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ios-install-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ios-install-hero-copy strong {
+  font-size: 15px;
+  color: var(--text);
+}
+.ios-install-hero-copy span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.ios-install-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.ios-install-notice.positive {
+  flex-direction: row;
+  align-items: center;
+  border-color: color-mix(in srgb, var(--green) 40%, var(--border));
+  background: color-mix(in srgb, var(--green) 12%, var(--surface2));
+  color: var(--green);
+}
+.ios-install-notice.warning {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface2));
+}
+.ios-install-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ios-install-notice .button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+}
+.ios-install-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ios-install-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface2);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+}
+.ios-step-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+.ios-install-steps strong {
+  display: block;
+  font-size: 13px;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.ios-install-steps p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.ios-install-footer {
+  padding-top: 2px;
+}
+.ios-install-footer .button {
+  min-height: 40px;
+}

@@ -393,6 +393,15 @@ function CommandPaletteModal() {
         run: () => useChartStore.getState().set({ changelogOpen: true }),
       },
       {
+        id: "app-install-ios",
+        group: "App",
+        label: "Auf iPhone installieren (Safari PWA)",
+        hint: "Home-Bildschirm Anleitung",
+        keywords: "iphone ios safari pwa app installieren home bildschirm add to home screen",
+        icon: Sparkles,
+        run: () => useChartStore.getState().set({ pwaInstallOpen: true }),
+      },
+      {
         id: "app-copy-bookmark",
         group: "App",
         label: `Bookmark-URL kopieren (${symbolToBookmarkPath(symbol)})`,

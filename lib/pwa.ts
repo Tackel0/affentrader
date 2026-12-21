@@ -9,6 +9,63 @@ interface InstallPromptEvent extends Event {
 let installEvent: InstallPromptEvent | null = null;
 const listeners = new Set<() => void>();
 
+export const IOS_INSTALL_DISMISS_KEY = "affentrader-ios-pwa-dismissed-at";
+const IOS_INSTALL_SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
+
+export function isStandalonePwa(): boolean {
+  if (typeof window === "undefined") return false;
+  const nav = navigator as Navigator & { standalone?: boolean };
+  if (nav.standalone === true) return true;
+  try {
+    return Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches);
+  } catch {
+    return false;
+  }
+}
+
+export function isIosDevice(
+  ua = typeof navigator !== "undefined" ? navigator.userAgent : "",
+  maxTouchPoints = typeof navigator !== "undefined" ? navigator.maxTouchPoints ?? 0 : 0,
+): boolean {
+  if (!ua) return false;
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  // iPadOS 13+ desktop-class Safari reports Macintosh with multi-touch points.
+  return /Macintosh/i.test(ua) && maxTouchPoints > 1;
+}
+
+export function isIosSafari(
+  ua = typeof navigator !== "undefined" ? navigator.userAgent : "",
+  maxTouchPoints = typeof navigator !== "undefined" ? navigator.maxTouchPoints ?? 0 : 0,
+): boolean {
+  if (!isIosDevice(ua, maxTouchPoints)) return false;
+  return /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|GSA|FBAN|FBAV|Instagram|Line\//i.test(ua);
+}
+
+export function isIosInstallDismissed(now = Date.now()): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const raw = window.localStorage.getItem(IOS_INSTALL_DISMISS_KEY);
+    if (!raw) return false;
+    const ts = Number(raw);
+    return Number.isFinite(ts) && now - ts < IOS_INSTALL_SNOOZE_MS;
+  } catch {
+    return false;
+  }
+}
+
+export function dismissIosInstall(now = Date.now()): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(IOS_INSTALL_DISMISS_KEY, String(now));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function shouldAutoPromptIosInstall(): boolean {
+  return isIosDevice() && !isStandalonePwa() && !isIosInstallDismissed();
+}
+
 export function canInstall(): boolean {
   return installEvent !== null;
 }

@@ -115,6 +115,7 @@ interface ChartState {
   chartExportOpen: boolean;
   changelogOpen: boolean;
   commandPaletteOpen: boolean;
+  pwaInstallOpen: boolean;
   settingsId: string | null;
   alertDraft: AlertDraft | null;
   sidebarTab: "watchlist" | "alerts" | "objects";
@@ -218,6 +219,7 @@ export const useChartStore = create<ChartState>()(
       chartExportOpen: false,
       changelogOpen: false,
       commandPaletteOpen: false,
+      pwaInstallOpen: false,
       settingsId: null,
       alertDraft: null,
       sidebarTab: "watchlist",

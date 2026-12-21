@@ -4,6 +4,9 @@ import {
   canInstall,
   disablePush,
   enablePush,
+  isIosDevice,
+  isIosSafari,
+  isStandalonePwa,
   onInstallAvailable,
   promptInstall,
   pushState,
@@ -19,6 +22,9 @@ let started = false;
 /** Registers the service worker once and exposes install / push controls. */
 export function usePwa() {
   const [installable, setInstallable] = useState(false);
+  const [standalone, setStandalone] = useState(false);
+  const [ios, setIos] = useState(false);
+  const [iosSafari, setIosSafari] = useState(false);
   const [push, setPush] = useState<PushState>("unsupported");
   const [busy, setBusy] = useState(false);
   const mountedRef = useRef(true);
@@ -34,8 +40,14 @@ export function usePwa() {
       });
     }
     setInstallable(canInstall());
+    setStandalone(isStandalonePwa());
+    setIos(isIosDevice());
+    setIosSafari(isIosSafari());
     const off = onInstallAvailable(() => {
-      if (mountedRef.current) setInstallable(canInstall());
+      if (mountedRef.current) {
+        setInstallable(canInstall());
+        setStandalone(isStandalonePwa());
+      }
     });
     void pushState()
       .then((next) => {
@@ -77,6 +89,9 @@ export function usePwa() {
   }, [key, push]);
   return {
     installable,
+    standalone,
+    ios,
+    iosSafari,
     install: async () => {
       if (await promptInstall()) useChartStore.getState().toast("Installed", "Affentrader can now open like an app.", "success");
     },

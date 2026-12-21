@@ -27,6 +27,7 @@ import {
   FileText,
   Sparkles,
   Command,
+  Smartphone,
 } from "lucide-react";
 import type { DrawingTypeKey } from "@luxalgo/vela";
 import { MAX_SAVED_LAYOUTS, MAX_STUDY_TEMPLATES } from "@/lib/templateLimits";
@@ -328,6 +329,17 @@ function MainMenuContent({
         >
           <Download size={16} />
           Install as an app
+        </button>
+      ) : !pwa.standalone ? (
+        <button
+          type="button"
+          onClick={() => {
+            useChartStore.getState().set({ pwaInstallOpen: true });
+            close();
+          }}
+        >
+          <Smartphone size={16} />
+          Auf iPhone installieren (PWA)
         </button>
       ) : null}
       <button
