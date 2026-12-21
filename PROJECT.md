@@ -35,8 +35,8 @@
 | 12 | Pane Resizer Dividers & Independent Scroll | Draggable splitters between panes with independent `overflow-y: auto` containers | M3 | Survey 2 |
 | 13 | Component Unit Test Suite | Vitest + React Testing Library tests for Command Bar, Layout, Window, and Tabs | M4 | Survey 3 |
 | 14 | E2E Integration & Interaction Coverage | Expanded tests for multi-pane switching, Alt+K, history, theme toggle, and URL params | M4 | Survey 3 |
-| 15 | Typecheck & Build Verification | 0 TypeScript errors (`tsc --noEmit`), clean Next.js 16 build (`pnpm build`), Netlify zip package | M5 | Survey 3 |
-| 16 | CODEX_HANDOFF Documentation | Comprehensive architecture, UI guidelines, and test instructions in `CODEX_HANDOFF.md` | M5 | Survey 3 |
+| 15 | Typecheck & Build Verification | 0 TypeScript errors (`tsc --noEmit`), clean Next.js 16 build (`pnpm build`), Azure Container Apps package | M5 | Survey 3 |
+| 16 | KI_HANDOFF Documentation | Comprehensive architecture, UI guidelines, and test instructions in `KI_HANDOFF.md` | M5 | Survey 3 |
 
 ## Milestones
 | # | Name | Scope | Dependencies | Status |
@@ -44,8 +44,8 @@
 | M1 | Bloomberg Design System & Shell Refactor | Clean institutional theme, remove pill chips & gradients, compact top ribbon, remove 1120px collapse | Survey | DONE (2596 tests pass, 0 TS errors, clean build) |
 | M2 | Bloomberg Command Bar & Function Keys | Parser extensions, autocomplete overlay, persistent history, F1–F12 hotkeys | M1 | IN_PROGRESS |
 | M3 | Dynamic Multi-Pane Workspace & Tile Headers | Tile headers, fix `view === 'fa'` bug, active pane border, pane resizers, scroll bounds | M1, M2 | IN_PROGRESS |
-| M4 | Automated UI Component & E2E Testing Suite | JSDOM Vitest setup, command bar tests, layout tests, window tests, verify 2552+ tests pass | M1, M2, M3 | DONE (TEST_READY.md published, 44 tests, 2596 total tests pass) |
-| M5 | Final Verification, Netlify Package & CODEX Handoff | Full build (`pnpm build`), typecheck, Netlify packaging, and update `CODEX_HANDOFF.md` | M1, M2, M3, M4 | PLANNED |
+| M4 | Automated UI Component & E2E Testing Suite | JSDOM Vitest setup, command bar tests, layout tests, window tests, verify 2552+ tests pass | M1, M2, M3 | DONE (`docs/TEST_READY.md` published, 44 tests, 2596 total tests pass) |
+| M5 | Final Verification, Azure Package & KI Handoff | Full build (`pnpm build`), typecheck, Azure Container Apps deployment, and update `KI_HANDOFF.md` | M1, M2, M3, M4 | DONE |
 
 ## Interface Contracts
 ### `lib/terminal/commands.ts` ↔ `components/ResearchTerminal.tsx`
@@ -80,4 +80,4 @@
 - `app/globals.css`: Base color variables, reset, typography, buttons, tabs.
 - `app/features.css`: Terminal grid styling, badges, panes, ribbons, command bar styles.
 - `tests/`: Automated Vitest test suite (`*.test.ts`, `*.test.tsx`).
-- `CODEX_HANDOFF.md`: Authoritative engineering handoff and architecture record.
+- `KI_HANDOFF.md`: Authoritative engineering handoff and architecture record.

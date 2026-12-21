@@ -6,13 +6,17 @@ A self-hosted charting workspace for crypto, stocks from 18 exchanges, tokenized
   <a href="https://affenterminal.livelydesert-dd29fc84.germanywestcentral.azurecontainerapps.io/?install=ios">
     <img src="https://img.shields.io/badge/iPhone%20%2F%20iPad-Als%20PWA%20installieren-007AFF?style=for-the-badge&logo=apple&logoColor=white" alt="Auf iPhone / iPad als PWA installieren" />
   </a>
+  <a href="https://github.com/Tackel0/affentrader/raw/refs/tags/android-apk-v1.0.1/affentrader-android-v1.0.1.apk">
+    <img src="https://img.shields.io/badge/Android%20App-APK%20v1.0.1%20laden-3DDC84?style=for-the-badge&logo=android&logoColor=111111" alt="Android App APK v1.0.1 herunterladen" />
+  </a>
   <a href="https://affenterminal.livelydesert-dd29fc84.germanywestcentral.azurecontainerapps.io/">
     <img src="https://img.shields.io/badge/Live%20Web%20App-%C3%96ffnen-089981?style=for-the-badge&logo=safari&logoColor=white" alt="Live Web App öffnen" />
   </a>
 </p>
 
-> **iPhone / iPad (Safari PWA):** Tippe oben auf **„Als PWA installieren“** (oder öffne die App einfach in **Safari** — es erscheint automatisch ein Installations-Popup):
-> **1.** Unten in Safari auf **Teilen** tippen · **2.** **„Zum Home-Bildschirm“** wählen · **3.** **„Hinzufügen“** tippen → Vollbild-App ohne Safari-Leiste (jederzeit auch über **Menü → Auf iPhone installieren (PWA)** erreichbar).
+> **Mobile Apps (iPhone &amp; Android):**
+> - **iPhone / iPad (Safari PWA):** Tippe oben auf **„Als PWA installieren“** (oder öffne die App einfach in **Safari** — es erscheint automatisch ein Installations-Popup): **1.** Unten auf **Teilen** tippen · **2.** **„Zum Home-Bildschirm“** wählen · **3.** **„Hinzufügen“** tippen → Vollbild-App ohne Safari-Leiste (jederzeit auch über **Menü → Auf iPhone installieren (PWA)**).
+> - **Android App (v1.0.1):** Lade die [**Android-APK direkt herunter**](https://github.com/Tackel0/affentrader/raw/refs/tags/android-apk-v1.0.1/affentrader-android-v1.0.1.apk) oder öffne die [**GitHub Releases**](https://github.com/Tackel0/affentrader/releases/latest) (inkl. integrierter App-Ansicht über **„In der App öffnen“** · SHA-256: `24c5ec33dc595ff24697857323b54046cce87b1164750c57f19a1e0b2149b3dc`).
 
 ![Affentrader Dark Charting Workspace](docs/screenshots/workspace-dark.png)
 
@@ -117,7 +121,7 @@ If you expose the app beyond your own machine, put it behind HTTPS and an authen
 - **Configurable Candle History Limit &amp; Focus Mode:** Default history raised to **1,500 bars** on desktop (`500` on phone), with a persistent **Kerzenlimit** picker (`600` to `20,000` bars) right in the Range Toolbar and Command Palette that immediately reloads chart depth. Toggle distraction-free **Focus Mode** anytime with `Alt+F`.
 - **German Timezone (`Europe/Berlin`) &amp; 30+ Zones:** Defaults to **`Europe/Berlin` (MEZ/MESZ)** with **`Deutschland (Berlin · MEZ/MESZ)`** pinned at the top of the timezone menu alongside local time, exchange time, UTC and 30 named zones.
 - **Watchlist Sections with Naming, Renaming &amp; Drag &amp; Drop:** Virtualized watchlists up to 1,000 symbols now support freely named **Sections** (`Watchlist options → Add section`), inline section renaming, a section-level **+** button that opens symbol search directly targeting that section (`Add symbols to “<Section>”`), and **Drag &amp; Drop** of symbols onto any section header.
-- **iPhone / iPad Safari PWA Experience:** Installable PWA with an automatic non-intrusive **Safari install popup** on iPhone/iPad, a dedicated `?install=ios` deep link (clickable straight from this GitHub README), and an on-demand **„Auf iPhone installieren (PWA)“** entry in the Main Menu &amp; Command Palette.
+- **Android App &amp; iPhone / iPad Safari PWA:** Native [Android APK (`v1.0.1`)](https://github.com/Tackel0/affentrader/releases/latest) mit direktem Vollbild-Start und integrierter Fallback-Ansicht sowie eine installierbare iPhone/iPad-PWA mit automatischem **Safari-Install-Popup**, `?install=ios`-Deep-Link und **„Auf iPhone installieren (PWA)“** im Hauptmenü &amp; in der Command Palette.
 - **Intervals and history:** any second, minute, hour, day, week, month or tick interval (`45s`, `7m`, `3D`, `2W`, `1M`, `100T`), favourites, up to 20,000 bars of history, and session and dividend-adjustment settings for stocks.
 - **Chart styles:** bars, candles, hollow, volume candles, line variants, area, HLC area, baseline, columns, high-low, Heikin Ashi, Renko, line break, range bars, Kagi, Point & Figure, footprint and TPO.
 - **Analysis:** compare overlays with formulas and spreads (`{YF:AAPL}/BTCUSDT`), indicators on indicators, candlestick and chart-pattern detection (`Alt+P`), an object tree with groups, strategy analytics and retrospective intrabar audit. Optional **Bar magnifier** feeds real lower-candle paths into the broker during execution, with up to 200,000 candles and explicit coverage/fallback reporting. See [execution and reproducible runtime details](docs/strategy-tester.md#bar-magnifier).

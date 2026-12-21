@@ -1,4 +1,4 @@
-# CODEX_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
+# KI_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
 ## Manuell prüfen bei pausierter Kontosynchronisierung
 
