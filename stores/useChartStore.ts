@@ -108,6 +108,7 @@ interface ChartState {
   searchSeed?: string;
   searchSubmitAt?: number;
   searchTarget: "chart" | "watchlist";
+  searchSectionIndex?: number;
   indicatorsOpen: boolean;
   indicatorsSmartTab: "options" | "ai" | "patterns" | null;
   drawingFavoritesOpen: boolean;

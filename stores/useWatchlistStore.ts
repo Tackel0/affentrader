@@ -35,9 +35,11 @@ interface WatchlistState {
   duplicate: (id: string) => void;
   clear: (id: string) => void;
   addSymbol: (symbol: string) => void;
-  /** Add many symbols to the active list; returns how many were new. */
-  addSymbols: (symbols: string[], listId?: string) => number;
+  /** Add many symbols to the active list (or end of a specific section); returns how many were new. */
+  addSymbols: (symbols: string[], listId?: string, sectionIndex?: number) => number;
   addSection: (name: string) => void;
+  renameSection: (index: number, heading: string, name: string) => void;
+  moveSymbolToSection: (symbol: string, sectionIndex: number) => void;
   removeSymbol: (symbol: string) => void;
   removeSymbols: (symbols: ReadonlySet<string>) => void;
   removeSection: (index: number, heading: string) => void;
@@ -58,6 +60,15 @@ const countSymbols = (entries: readonly string[]) =>
   entries.filter((e) => !isSection(e)).length;
 export function remainingWatchlistSlots(entries: readonly string[]) {
   return Math.max(0, Math.min(MAX_LIST_ROWS - entries.length, MAX_LIST_SYMBOLS - countSymbols(entries)));
+}
+
+function sectionEndIndex(entries: readonly string[], sectionIndex: number): number | null {
+  if (!Number.isInteger(sectionIndex) || sectionIndex < 0 || sectionIndex >= entries.length) return null;
+  if (!isSection(entries[sectionIndex])) return null;
+  for (let i = sectionIndex + 1; i < entries.length; i++) {
+    if (isSection(entries[i])) return i;
+  }
+  return entries.length;
 }
 
 export const useWatchlistStore = create<WatchlistState>()(
@@ -175,7 +186,7 @@ export const useWatchlistStore = create<WatchlistState>()(
       addSymbol: (symbol) => {
         get().addSymbols([symbol]);
       },
-      addSymbols: (symbols, listId) => {
+      addSymbols: (symbols, listId, sectionIndex) => {
         const { lists, activeId } = get();
         const target = lists.find(list => list.id === (listId ?? activeId));
         if (!target) return 0;
@@ -184,7 +195,16 @@ export const useWatchlistStore = create<WatchlistState>()(
         const have = new Set(target.symbols);
         const fresh = [...new Set(symbols)].filter(symbol => !have.has(symbol)).slice(0, room);
         if (!fresh.length) return 0;
-        set({ lists: lists.map(list => list === target ? { ...list, symbols: [...list.symbols, ...fresh] } : list) });
+        const insertAt = sectionIndex !== undefined ? sectionEndIndex(target.symbols, sectionIndex) : null;
+        set({
+          lists: lists.map(list => {
+            if (list !== target) return list;
+            if (insertAt === null) return { ...list, symbols: [...list.symbols, ...fresh] };
+            const next = [...list.symbols];
+            next.splice(insertAt, 0, ...fresh);
+            return { ...list, symbols: next };
+          }),
+        });
         return fresh.length;
       },
       addSection: (name) =>
@@ -194,6 +214,30 @@ export const useWatchlistStore = create<WatchlistState>()(
               ? { ...l, symbols: [...l.symbols, makeSection(name)] }
               : l,
           ),
+        })),
+      renameSection: (index, heading, name) =>
+        set((s) => ({
+          lists: s.lists.map((list) => {
+            if (list.id !== s.activeId || !isSection(heading) || list.symbols[index] !== heading) return list;
+            const next = [...list.symbols];
+            next[index] = makeSection(name);
+            return { ...list, symbols: next };
+          }),
+        })),
+      moveSymbolToSection: (symbol, sectionIndex) =>
+        set((s) => ({
+          lists: s.lists.map((list) => {
+            if (list.id !== s.activeId || !symbol || isSection(symbol)) return list;
+            const from = list.symbols.indexOf(symbol);
+            const end = sectionEndIndex(list.symbols, sectionIndex);
+            if (from < 0 || end === null) return list;
+            if (from > sectionIndex && from < end) return list;
+            const next = [...list.symbols];
+            next.splice(from, 1);
+            const insertAt = from < end ? end - 1 : end;
+            next.splice(insertAt, 0, symbol);
+            return { ...list, symbols: next };
+          }),
         })),
       removeSection: (index, heading) =>
         set((s) => ({

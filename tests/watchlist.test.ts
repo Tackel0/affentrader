@@ -362,3 +362,89 @@ it("keeps copies of long watchlist names distinguishable within the workspace li
   const names = useWatchlistStore.getState().lists.map(list => list.name);
   expect(names).toEqual([name, "A".repeat(35) + " copy", "A".repeat(33) + " copy 2"]);
 });
+
+describe("watchlist section management", () => {
+  beforeEach(() => {
+    useWatchlistStore.setState({
+      lists: [
+        {
+          id: "sec",
+          name: "Sections",
+          symbols: ["BTCUSDT", "###Tech", "YF:NVDA", "###Crypto", "ETHUSDT"],
+        },
+      ],
+      activeId: "sec",
+      sort: null,
+    });
+  });
+
+  it("inserts new symbols at the end of the targeted section and falls back to list end on invalid index", () => {
+    const store = useWatchlistStore.getState();
+    expect(store.addSymbols(["YF:AMD", "YF:NVDA"], undefined, 1)).toBe(1);
+    expect(useWatchlistStore.getState().lists[0].symbols).toEqual([
+      "BTCUSDT",
+      "###Tech",
+      "YF:NVDA",
+      "YF:AMD",
+      "###Crypto",
+      "ETHUSDT",
+    ]);
+
+    // Invalid sectionIndex (points at symbol or out-of-bounds) appends at end
+    expect(useWatchlistStore.getState().addSymbols(["SOLUSDT"], undefined, 2)).toBe(1);
+    expect(useWatchlistStore.getState().addSymbols(["AVAXUSDT"], undefined, 99)).toBe(1);
+    expect(useWatchlistStore.getState().lists[0].symbols.slice(-2)).toEqual(["SOLUSDT", "AVAXUSDT"]);
+  });
+
+  it("renames a section by validated index + heading even when duplicate section names exist", () => {
+    useWatchlistStore.setState({
+      lists: [{ id: "sec", name: "Dupes", symbols: ["###Watch", "BTCUSDT", "###Watch", "ETHUSDT"] }],
+      activeId: "sec",
+    });
+    const store = useWatchlistStore.getState();
+    store.renameSection(2, "###Watch", "Altcoins");
+    expect(useWatchlistStore.getState().lists[0].symbols).toEqual([
+      "###Watch",
+      "BTCUSDT",
+      "###Altcoins",
+      "ETHUSDT",
+    ]);
+
+    // Mismatched heading or non-section index is a no-op
+    const before = useWatchlistStore.getState().lists[0].symbols;
+    useWatchlistStore.getState().renameSection(0, "###Wrong", "Nope");
+    useWatchlistStore.getState().renameSection(1, "BTCUSDT", "Nope");
+    expect(useWatchlistStore.getState().lists[0].symbols).toBe(before);
+  });
+
+  it("moves a symbol to the end of a target section and no-ops when already inside or invalid", () => {
+    const store = useWatchlistStore.getState();
+    // Move from before the section into ###Tech
+    store.moveSymbolToSection("BTCUSDT", 1);
+    expect(useWatchlistStore.getState().lists[0].symbols).toEqual([
+      "###Tech",
+      "YF:NVDA",
+      "BTCUSDT",
+      "###Crypto",
+      "ETHUSDT",
+    ]);
+
+    // Move from after the section into ###Tech
+    useWatchlistStore.getState().moveSymbolToSection("ETHUSDT", 0);
+    expect(useWatchlistStore.getState().lists[0].symbols).toEqual([
+      "###Tech",
+      "YF:NVDA",
+      "BTCUSDT",
+      "ETHUSDT",
+      "###Crypto",
+    ]);
+
+    // No-op when already inside target section or invalid target
+    const snapshot = useWatchlistStore.getState().lists[0].symbols;
+    useWatchlistStore.getState().moveSymbolToSection("BTCUSDT", 0);
+    useWatchlistStore.getState().moveSymbolToSection("BTCUSDT", 1);
+    useWatchlistStore.getState().moveSymbolToSection("###Tech", 4);
+    expect(useWatchlistStore.getState().lists[0].symbols).toBe(snapshot);
+  });
+});
+

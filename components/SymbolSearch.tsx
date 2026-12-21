@@ -4,6 +4,7 @@ import { Search, Plus, Check, SlidersHorizontal, ArrowUp, ArrowDown, RotateCcw, 
 import { useChartStore } from "@/stores/useChartStore";
 import { remainingWatchlistSlots, useWatchlistStore } from "@/stores/useWatchlistStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
+import { isSection, sectionName } from "@/lib/watchlist";
 import { SYMBOLS, formatPrice } from "@/lib/symbols";
 import { binanceEquity } from "@/lib/market/binanceEquities";
 import { loadSymbolCatalog } from "@/hooks/useSymbolCatalog";
@@ -96,11 +97,12 @@ function yahooRow(hit: YahooSearchHit): Row {
 export function SymbolSearch() {
   const open = useChartStore((s) => s.searchOpen);
   const target = useChartStore((s) => s.searchTarget);
+  const sectionIndex = useChartStore((s) => s.searchSectionIndex);
   if (!open) return null;
-  return <SymbolSearchModal key={target} target={target} />;
+  return <SymbolSearchModal key={`${target}:${sectionIndex ?? ""}`} target={target} sectionIndex={sectionIndex} />;
 }
 
-function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
+function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchlist"; sectionIndex?: number }) {
   const [equityFeed, setEquityFeed] = useState<"yahoo" | "iex" | "sip">("yahoo");
   const [venueControlsOpen, setVenueControlsOpen] = useState(false);
   const [recents, setRecents] = useState<string[]>(() => readRecentSymbols());
@@ -113,6 +115,15 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   const watchSymbols = useWatchlistStore((state) => target === "watchlist"
     ? state.lists.find((list) => list.id === state.activeId)?.symbols
     : undefined);
+  const validSection = target === "watchlist"
+    && sectionIndex !== undefined
+    && watchSymbols !== undefined
+    && Number.isInteger(sectionIndex)
+    && sectionIndex >= 0
+    && sectionIndex < watchSymbols.length
+    && isSection(watchSymbols[sectionIndex]);
+  const addSectionIndex = validSection ? sectionIndex : undefined;
+  const addSectionName = validSection ? sectionName(watchSymbols[sectionIndex]) : undefined;
   const pendingList = useRef<{ id: string; symbols: string[] } | null>(null);
   const watchMembers = useMemo(() => watchSymbols && new Set(watchSymbols), [watchSymbols]);
   const watchFull = useMemo(() => watchSymbols !== undefined && remainingWatchlistSlots(watchSymbols) === 0, [watchSymbols]);
@@ -162,7 +173,12 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const close = useCallback(
-    () => useChartStore.getState().set({ searchOpen: false, searchSeed: undefined, searchSubmitAt: undefined }),
+    () => useChartStore.getState().set({
+      searchOpen: false,
+      searchSeed: undefined,
+      searchSubmitAt: undefined,
+      searchSectionIndex: undefined,
+    }),
     [],
   );
   useEffect(() => {
@@ -496,7 +512,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
         delayed: false,
       });
     setRecents(recordRecentSymbol(row.symbol));
-    if (target === "watchlist") useWatchlistStore.getState().addSymbol(row.symbol);
+    if (target === "watchlist") useWatchlistStore.getState().addSymbols([row.symbol], undefined, addSectionIndex);
     else {
       useChartStore.getState().set({ symbol: row.symbol });
       close();
@@ -552,7 +568,11 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   return (
     <Modal
       title={
-        target === "watchlist" ? "Add symbols to watchlist" : "Symbol search"
+        target === "watchlist"
+          ? addSectionName
+            ? `Add symbols to “${addSectionName}”`
+            : "Add symbols to watchlist"
+          : "Symbol search"
       }
       onClose={close}
       className="search-modal"
@@ -669,7 +689,9 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
                 onClick={() => {
                   setRecents(recordRecentSymbol(sym));
                   if (target === "watchlist") {
-                    if (!watchFull && !watchMembers?.has(sym)) useWatchlistStore.getState().addSymbol(sym);
+                    if (!watchFull && !watchMembers?.has(sym)) {
+                      useWatchlistStore.getState().addSymbols([sym], undefined, addSectionIndex);
+                    }
                   } else {
                     useChartStore.getState().set({ symbol: sym });
                     close();

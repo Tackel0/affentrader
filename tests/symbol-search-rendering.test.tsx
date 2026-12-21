@@ -21,7 +21,12 @@ vi.mock("@/lib/market/bybitClient", () => ({ loadBybitCatalog: loadBybit }));
 vi.mock("@/lib/market/yahooClient", () => ({ yahooSearch }));
 vi.mock("@/lib/market/searchMarketSnapshots", () => ({ searchMarketSnapshots: snapshot }));
 vi.mock("@/components/ui", () => ({
-  Modal: ({ children, title }: { children: ReactNode; title: string }) => <section aria-label={title}>{children}</section>,
+  Modal: ({ children, title, onClose }: { children: ReactNode; title: string; onClose?: () => void }) => (
+    <section aria-label={title}>
+      {onClose ? <button type="button" aria-label="Close modal" onClick={onClose} /> : null}
+      {children}
+    </section>
+  ),
   AssetBadge: ({ symbol }: { symbol: string }) => {
     renderBadge(symbol);
     return null;
@@ -669,3 +674,45 @@ it("finds all NVDA / NVIDIA stocks across Binance (*B), Hyperliquid, Bybit (*X &
   });
 });
 
+it("adds symbols directly into the targeted watchlist section and resets searchSectionIndex on close", async () => {
+  loadCatalog.mockResolvedValue([
+    { symbol: "BTCUSDT", base: "BTC", name: "Bitcoin", category: "Layer 1", seedPrice: 90000, color: "#f7931a" },
+    { symbol: "SOLUSDT", base: "SOL", name: "Solana", category: "Layer 1", seedPrice: 200, color: "#14f195" },
+    { symbol: "ETHUSDT", base: "ETH", name: "Ethereum", category: "Layer 1", seedPrice: 3200, color: "#627eea" },
+  ]);
+  useWatchlistStore.setState({
+    activeId: "sec-search",
+    lists: [
+      {
+        id: "sec-search",
+        name: "My List",
+        symbols: ["###Technologie", "BTCUSDT", "###Krypto 2", "ETHUSDT"],
+      },
+    ],
+  });
+  useChartStore.setState({ searchOpen: true, searchTarget: "watchlist", searchSectionIndex: 0 });
+  const { getByRole } = render(<SymbolSearch />);
+
+  expect(getByRole("region", { name: "Add symbols to “Technologie”" })).toBeTruthy();
+
+  const input = getByRole("textbox", { name: "Search symbols" });
+  fireEvent.change(input, { target: { value: "SOL" } });
+  await waitFor(() => {
+    const solButton = document.querySelector<HTMLButtonElement>(".symbol-result");
+    expect(solButton?.textContent).toContain("SOL");
+  });
+  fireEvent.click(document.querySelector<HTMLButtonElement>(".symbol-result")!);
+
+  expect(useWatchlistStore.getState().lists[0].symbols).toEqual([
+    "###Technologie",
+    "BTCUSDT",
+    "SOLUSDT",
+    "###Krypto 2",
+    "ETHUSDT",
+  ]);
+
+  // Closing resets searchSectionIndex
+  fireEvent.click(getByRole("button", { name: "Close modal" }));
+  expect(useChartStore.getState().searchOpen).toBe(false);
+  expect(useChartStore.getState().searchSectionIndex).toBeUndefined();
+});

@@ -430,3 +430,66 @@ it("pages through watchlist symbols with one row of overlap and skips headings a
   }
   expect(fireEvent.keyDown(document.activeElement!, { key: "PageDown", ctrlKey: true })).toBe(true);
 });
+
+it("creates, renames, populates, and drops symbols into named watchlist sections", () => {
+  useWatchlistStore.setState({
+    activeId: "sec-ui",
+    lists: [{ id: "sec-ui", name: "My List", symbols: ["BTCUSDT", "ETHUSDT"] }],
+    sort: null,
+  });
+  useChartStore.setState({ symbol: "BTCUSDT", searchOpen: false, searchSectionIndex: undefined });
+  render(<Watchlist />);
+
+  // Open Watchlist options -> Add section opens modal with default suggestion
+  fireEvent.click(screen.getByRole("button", { name: "Watchlist options" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add section" }));
+  const input = screen.getByRole("textbox", { name: "Section name" }) as HTMLInputElement;
+  expect(input.value).toBe("Section 1");
+
+  // Empty name disables submit; cancel closes without adding
+  fireEvent.change(input, { target: { value: "   " } });
+  const submit = screen.getByRole("button", { name: "Add section" }) as HTMLButtonElement;
+  expect(submit.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(useWatchlistStore.getState().lists[0].symbols).toEqual(["BTCUSDT", "ETHUSDT"]);
+
+  // Add named section "Halbleiter"
+  fireEvent.click(screen.getByRole("button", { name: "Watchlist options" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add section" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Section name" }), { target: { value: "Halbleiter" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add section" }));
+  expect(useWatchlistStore.getState().lists[0].symbols).toEqual(["BTCUSDT", "ETHUSDT", "###Halbleiter"]);
+
+  // Rename section "Halbleiter" -> "Technologie"
+  fireEvent.click(screen.getByRole("button", { name: "Rename section Halbleiter" }));
+  const renameInput = screen.getByRole("textbox", { name: "Section name" }) as HTMLInputElement;
+  expect(renameInput.value).toBe("Halbleiter");
+  fireEvent.change(renameInput, { target: { value: "Technologie" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+  expect(useWatchlistStore.getState().lists[0].symbols).toEqual(["BTCUSDT", "ETHUSDT", "###Technologie"]);
+
+  // Section + button opens watchlist search targeted at section index 2
+  fireEvent.click(screen.getByRole("button", { name: "Add symbol to section Technologie" }));
+  expect(useChartStore.getState()).toMatchObject({
+    searchOpen: true,
+    searchTarget: "watchlist",
+    searchSectionIndex: 2,
+  });
+
+  // Regular + Add symbol button clears searchSectionIndex
+  fireEvent.click(screen.getByRole("button", { name: "Add symbol" }));
+  expect(useChartStore.getState()).toMatchObject({
+    searchOpen: true,
+    searchTarget: "watchlist",
+    searchSectionIndex: undefined,
+  });
+
+  // Drag & drop BTCUSDT onto section Technologie moves it to the end of that section
+  const sectionRow = screen.getByText("Technologie").closest(".watchlist-section")!;
+  fireEvent.dragOver(sectionRow, { dataTransfer: { getData: () => "BTCUSDT" } });
+  expect(sectionRow.className).toContain("drag-over");
+  fireEvent.drop(sectionRow, { dataTransfer: { getData: () => "BTCUSDT" } });
+  expect(screen.getByText("Technologie").closest(".watchlist-section")!.className).not.toContain("drag-over");
+  expect(useWatchlistStore.getState().lists[0].symbols).toEqual(["ETHUSDT", "###Technologie", "BTCUSDT"]);
+});
+

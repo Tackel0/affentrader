@@ -189,6 +189,7 @@ interface RowProps {
   onFlag: (symbol: string, anchor: HTMLElement) => void;
   onRemove: (symbol: string) => void;
   onDrop: (from: string, to: string) => void;
+  onDragEnd?: () => void;
 }
 
 const SymbolRow = memo(function SymbolRow({
@@ -210,6 +211,7 @@ const SymbolRow = memo(function SymbolRow({
   onFlag,
   onRemove,
   onDrop,
+  onDragEnd,
 }: RowProps) {
   const quote = useChartStore((s) => s.quotes[symbol]);
   const asset = getSymbol(symbol);
@@ -227,6 +229,7 @@ const SymbolRow = memo(function SymbolRow({
         borderLeftColor: !showActions && flag ? FLAG_COLORS[flag] : undefined }}
       draggable={draggable}
       onDragStart={(e) => e.dataTransfer.setData("text/plain", symbol)}
+      onDragEnd={onDragEnd}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -296,7 +299,19 @@ function useWatchlistMenu(open: boolean, close: () => void) {
   return ref;
 }
 
-function ListMenu({ onImport, onRename, onCreate, onSyncVenues }: { onImport: () => void; onRename: () => void; onCreate: () => void; onSyncVenues: () => void }) {
+function ListMenu({
+  onImport,
+  onRename,
+  onCreate,
+  onAddSection,
+  onSyncVenues,
+}: {
+  onImport: () => void;
+  onRename: () => void;
+  onCreate: () => void;
+  onAddSection: () => void;
+  onSyncVenues: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useWatchlistMenu(open, () => setOpen(false));
   return (
@@ -310,6 +325,7 @@ function ListMenu({ onImport, onRename, onCreate, onSyncVenues }: { onImport: ()
           onImport={onImport}
           onRename={onRename}
           onCreate={onCreate}
+          onAddSection={onAddSection}
           onSyncVenues={onSyncVenues}
         />
       ) : null}
@@ -322,12 +338,14 @@ function ListMenuBody({
   onImport,
   onRename,
   onCreate,
+  onAddSection,
   onSyncVenues,
 }: {
   onClose: () => void;
   onImport: () => void;
   onRename: () => void;
   onCreate: () => void;
+  onAddSection: () => void;
   onSyncVenues: () => void;
 }) {
   const store = useWatchlistStore();
@@ -390,7 +408,7 @@ function ListMenuBody({
         <RefreshCw size={14} />
         Kurse abgleichen (Binance / HL / Bybit)
       </button>
-      <button type="button" onClick={close(() => store.addSection(`Section ${active.symbols.filter(isSection).length + 1}`))}>
+      <button type="button" onClick={close(onAddSection)}>
         <Heading size={14} />
         Add section
       </button>
@@ -661,8 +679,10 @@ export function Watchlist({
   const store = useWatchlistStore();
   const symbol = useChartStore((s) => s.symbol);
   const [menu, setMenu] = useState(false),
-    [form, setForm] = useState<"create" | "rename" | "import" | null>(null),
+    [form, setForm] = useState<"create" | "rename" | "import" | "add-section" | "rename-section" | null>(null),
     [name, setName] = useState(""),
+    [sectionTarget, setSectionTarget] = useState<{ index: number; heading: string } | null>(null),
+    [dragSection, setDragSection] = useState<number | null>(null),
     [filter, setFilter] = useState(""),
     [flagFilter, setFlagFilter] = useState<WatchFlag | null>(null),
     [selected, setSelected] = useState<Set<string>>(new Set()),
@@ -767,6 +787,7 @@ export function Watchlist({
     setSelected(new Set());
     setEditing(false);
     setFlagMenu(null);
+    setDragSection(null);
     setScroll(0);
     rowsRef.current?.scrollTo?.(0, 0);
   }, [active.id]);
@@ -910,8 +931,23 @@ export function Watchlist({
     setFlagMenu({ symbol, anchor });
   }, []);
   const reorder = useCallback((from: string, to: string) => {
+    setDragSection(null);
     if (from !== to) useWatchlistStore.getState().reorder(from, to);
   }, []);
+  const clearDragSection = useCallback(() => setDragSection(null), []);
+  const openWatchlistSearch = useCallback((sectionIndex?: number) => {
+    useChartStore.getState().set({
+      searchOpen: true,
+      searchTarget: "watchlist",
+      searchSectionIndex: sectionIndex,
+    });
+  }, []);
+  const nextSectionSuggestion = (symbols: readonly string[]) => {
+    const used = new Set(symbols.filter(isSection).map((entry) => sectionName(entry).toLowerCase()));
+    let n = symbols.filter(isSection).length + 1;
+    while (used.has(`section ${n}`)) n += 1;
+    return `Section ${n}`;
+  };
   const resetScroll = () => {
     setScroll(0);
     if (rowsRef.current) rowsRef.current.scrollTop = 0;
@@ -1007,7 +1043,7 @@ export function Watchlist({
           ) : null}
           <IconButton
             label="Add symbol"
-            onClick={() => useChartStore.getState().set({ searchOpen: true, searchTarget: "watchlist" })}
+            onClick={() => openWatchlistSearch()}
           >
             <Plus size={18} />
           </IconButton>
@@ -1021,6 +1057,11 @@ export function Watchlist({
             onCreate={() => {
               setName("");
               setForm("create");
+            }}
+            onAddSection={() => {
+              setSectionTarget(null);
+              setName(nextSectionSuggestion(active.symbols));
+              setForm("add-section");
             }}
             onSyncVenues={() => void syncListVenues(active.id, true)}
           />
@@ -1167,17 +1208,59 @@ export function Watchlist({
               isSection(entry) ? (
                 <div
                   key={`section-${first + i}-${entry}`}
-                  className="watchlist-section"
+                  className={`watchlist-section${dragSection === first + i ? " drag-over" : ""}`}
                   style={{ position: "absolute", top: (first + i) * rowHeight, height: rowHeight, left: 0, right: 0 }}
+                  onDragOver={(e) => {
+                    if (store.sort || filter || flagFilter) return;
+                    e.preventDefault();
+                    if (dragSection !== first + i) setDragSection(first + i);
+                  }}
+                  onDragLeave={(e) => {
+                    if (dragSection === first + i && !e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                      setDragSection(null);
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragSection(null);
+                    if (store.sort || filter || flagFilter) return;
+                    const dropped = e.dataTransfer.getData("text/plain");
+                    if (dropped) store.moveSymbolToSection(dropped, first + i);
+                  }}
                 >
-                  {sectionName(entry)}
-                  {showActions && <button
-                    type="button"
-                    aria-label={`Remove section ${sectionName(entry)}`}
-                    onClick={() => store.removeSection(first + i, entry)}
-                  >
-                    <X size={11} />
-                  </button>}
+                  <span className="watchlist-section-label" title={sectionName(entry)}>{sectionName(entry)}</span>
+                  {showActions && (
+                    <span className="watchlist-section-actions">
+                      <button
+                        type="button"
+                        aria-label={`Add symbol to section ${sectionName(entry)}`}
+                        title="Add symbol to section"
+                        onClick={() => openWatchlistSearch(first + i)}
+                      >
+                        <Plus size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Rename section ${sectionName(entry)}`}
+                        title="Rename section"
+                        onClick={() => {
+                          setSectionTarget({ index: first + i, heading: entry });
+                          setName(sectionName(entry));
+                          setForm("rename-section");
+                        }}
+                      >
+                        <Pencil size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Remove section ${sectionName(entry)}`}
+                        title="Remove section"
+                        onClick={() => store.removeSection(first + i, entry)}
+                      >
+                        <X size={11} />
+                      </button>
+                    </span>
+                  )}
                 </div>
               ) : (
                 <div key={entry} data-watch-index={first + i} style={{ position: "absolute", top: (first + i) * rowHeight, left: 0, right: 0 }}>
@@ -1201,6 +1284,7 @@ export function Watchlist({
                     onFlag={showFlag}
                     onRemove={store.removeSymbol}
                     onDrop={reorder}
+                    onDragEnd={clearDragSection}
                   />
                 </div>
               ),
@@ -1228,7 +1312,7 @@ export function Watchlist({
               <button
                 type="button"
                 className="text-accent"
-                onClick={() => useChartStore.getState().set({ searchOpen: true, searchTarget: "watchlist" })}
+                onClick={() => openWatchlistSearch()}
               >
                 Add your first symbol
               </button>
@@ -1239,7 +1323,7 @@ export function Watchlist({
       {!phone && <button
         type="button"
         className="add-symbol-row"
-        onClick={() => useChartStore.getState().set({ searchOpen: true, searchTarget: "watchlist" })}
+        onClick={() => openWatchlistSearch()}
       >
         <Plus size={14} />
         Add symbol
@@ -1294,10 +1378,21 @@ export function Watchlist({
         <ImportDialog onClose={() => setForm(null)} />,
         document.getElementById("native-chart-dialog-host") ?? document.body,
       ) : null}
-      {form === "create" || form === "rename" ? createPortal(
+      {form === "create" || form === "rename" || form === "add-section" || form === "rename-section" ? createPortal(
         <Modal
-          title={form === "create" ? "Create watchlist" : "Rename watchlist"}
-          onClose={() => setForm(null)}
+          title={
+            form === "create"
+              ? "Create watchlist"
+              : form === "rename"
+                ? "Rename watchlist"
+                : form === "add-section"
+                  ? "Add section"
+                  : "Rename section"
+          }
+          onClose={() => {
+            setForm(null);
+            setSectionTarget(null);
+          }}
           className="small-modal watchlist-name-dialog"
           initialFocusSelector="input"
         >
@@ -1306,15 +1401,18 @@ export function Watchlist({
               e.preventDefault();
               if (!canSaveName) return;
               if (form === "create") store.create(name);
-              else store.rename(active.id, name);
+              else if (form === "rename") store.rename(active.id, name);
+              else if (form === "add-section") store.addSection(name);
+              else if (sectionTarget) store.renameSection(sectionTarget.index, sectionTarget.heading, name);
               setForm(null);
+              setSectionTarget(null);
             }}
           >
             <div className="form-body">
               <label>
-                Watchlist name
+                {form === "add-section" || form === "rename-section" ? "Section name" : "Watchlist name"}
                 <input
-                  aria-label="Watchlist name"
+                  aria-label={form === "add-section" || form === "rename-section" ? "Section name" : "Watchlist name"}
                   value={name}
                   maxLength={40}
                   required
@@ -1324,11 +1422,22 @@ export function Watchlist({
               </label>
             </div>
             <div className="modal-actions">
-              <button type="button" className="button" onClick={() => setForm(null)}>
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  setForm(null);
+                  setSectionTarget(null);
+                }}
+              >
                 Cancel
               </button>
               <button className="button primary" disabled={!canSaveName}>
-                {form === "create" ? "Create watchlist" : "Save name"}
+                {form === "create"
+                  ? "Create watchlist"
+                  : form === "add-section"
+                    ? "Add section"
+                    : "Save name"}
               </button>
             </div>
           </form>
