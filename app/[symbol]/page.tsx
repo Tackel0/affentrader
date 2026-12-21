@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import TradingWorkspace from "@/components/TradingWorkspace";
 import { DeploymentDate } from "../DeploymentDate";
 import { resolveUrlSymbol, resolveUrlTimeframe } from "@/lib/market/symbolRoute";
+import { readToolbarNotice } from "@/lib/server/toolbarNotice";
 import { symbolLabel } from "@/lib/symbolId";
 
 interface SymbolPageProps {
@@ -29,6 +30,7 @@ export default async function SymbolPage({ params, searchParams }: SymbolPagePro
   const panel = Array.isArray(query.panel) ? query.panel[0] : query.panel;
   const initialSidebar = panel === "watchlist" || panel === "alerts" ? panel : undefined;
   const initialTimeframe = resolveUrlTimeframe(query.tf ?? query.interval);
+  const toolbarNotice = readToolbarNotice();
 
   return (
     <TradingWorkspace
@@ -36,6 +38,7 @@ export default async function SymbolPage({ params, searchParams }: SymbolPagePro
       initialSidebar={initialSidebar}
       initialSymbol={resolved}
       initialTimeframe={initialTimeframe}
+      toolbarNotice={toolbarNotice}
     />
   );
 }

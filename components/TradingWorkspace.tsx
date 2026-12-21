@@ -66,15 +66,18 @@ const LazySymbolSearch = lazy(() => import("./SymbolSearch").then(({ SymbolSearc
 const LazyChangelogDialog = lazy(() => import("./ChangelogDialog").then(({ ChangelogDialog }) => ({ default: ChangelogDialog })));
 const LazyCommandPalette = lazy(() => import("./CommandPalette").then(({ CommandPalette }) => ({ default: CommandPalette })));
 
+import type { ToolbarNoticeConfig } from "@/lib/server/toolbarNotice";
+
 interface WorkspaceProps {
   deployment?: ReactNode;
   initialSidebar?: "watchlist" | "alerts";
   initialSymbol?: string;
   initialTimeframe?: Timeframe;
+  toolbarNotice?: ToolbarNoticeConfig | null;
 }
 const PHONE_CHART_QUERY = "(max-width: 600px), (max-width: 1024px) and (max-height: 520px) and (pointer: coarse)";
 
-export default function TradingWorkspace({ deployment, initialSidebar, initialSymbol, initialTimeframe }: WorkspaceProps) {
+export default function TradingWorkspace({ deployment, initialSidebar, initialSymbol, initialTimeframe, toolbarNotice }: WorkspaceProps) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     const isPhone = window.matchMedia(PHONE_CHART_QUERY).matches;
@@ -144,7 +147,7 @@ export default function TradingWorkspace({ deployment, initialSidebar, initialSy
         {deployment}
       </div>
     );
-  return <Workspace deployment={deployment} initialSidebar={initialSidebar} />;
+  return <Workspace deployment={deployment} initialSidebar={initialSidebar} toolbarNotice={toolbarNotice} />;
 }
 function WorkspaceRuntime({
   phoneMode,
@@ -159,7 +162,7 @@ function WorkspaceRuntime({
   return null;
 }
 
-function Workspace({ deployment, initialSidebar }: WorkspaceProps) {
+function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps) {
   const recordingTrades = useTradeArchiveStore(state => state.enabled);
   const recordingFailed = useTradeArchiveStore(state => Boolean(state.status.error));
   const iexStatus = useAlpacaStore(s => s.status);
@@ -396,6 +399,7 @@ function Workspace({ deployment, initialSidebar }: WorkspaceProps) {
           toggleSidebar={toggleSidebar}
           tabletStatus={isTablet ? feedBadge : undefined}
           tabletDeployment={isTablet ? deployment : undefined}
+          toolbarNotice={toolbarNotice}
         />
       ) : null}
       <input
