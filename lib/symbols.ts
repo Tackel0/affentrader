@@ -1,6 +1,8 @@
 import type { MarketSymbol, Timeframe } from "@/types/trading";
 import { intervalMs, PRESET_INTERVALS } from "@/lib/market/intervals";
 import { bybitMarket, displayTicker, providerOf, symbolInfo, spotQuoteCurrency, tickerOf } from "@/lib/symbolId";
+import { resolveTokenizedEquityTicker } from "@/lib/assetIcon";
+import { canonicalAssetDisplayName } from "@/lib/market/symbolAliases";
 /** Intervals that are always aggregated for every symbol. */
 export const TIMEFRAMES: Timeframe[] = [...PRESET_INTERVALS];
 /**
@@ -150,24 +152,35 @@ export function getSymbol(symbol: string): MarketSymbol {
     const asset = getSymbol(bybit.pair);
     return { ...asset, symbol };
   }
-  if (providerOf(symbol) !== "binance") {
+  const provider = providerOf(symbol);
+  if (provider !== "binance") {
     const info = symbolInfo(symbol);
     const ticker = displayTicker(symbol);
+    const venue = provider === "hyperliquid" ? "hyperliquid" : provider === "kraken" ? "kraken" : provider === "bybit" ? "bybit" : null;
+    const tokenizedEq = venue ? resolveTokenizedEquityTicker(ticker, venue) : null;
+    const canonName = tokenizedEq
+      ? canonicalAssetDisplayName(tokenizedEq)
+      : canonicalAssetDisplayName(ticker.replace(/\.[A-Z]{1,4}$/i, ""));
+    const friendlyName = info?.name ?? (tokenizedEq && canonName ? `${canonName} · ${provider === "hyperliquid" ? "Perp" : "Tokenized"}` : canonName ?? ticker);
     const hash = [...symbol].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
     return {
       symbol,
       base: ticker,
-      name: info?.name ?? ticker,
+      name: friendlyName,
       category: "All",
       // Never used to synthesise prices for non-crypto markets.
       seedPrice: 1,
       color: PALETTE[hash % PALETTE.length],
     };
   }
+  const quote = spotQuoteCurrency(symbol);
+  const base = quote ? symbol.slice(0, -quote.length) : symbol;
+  const tokenizedEq = resolveTokenizedEquityTicker(base, "binance");
+  const canonName = tokenizedEq ? canonicalAssetDisplayName(tokenizedEq) : canonicalAssetDisplayName(base);
   return {
     symbol,
-    base: spotQuoteCurrency(symbol) ? symbol.slice(0, -spotQuoteCurrency(symbol).length) : symbol,
-    name: spotQuoteCurrency(symbol) ? symbol.slice(0, -spotQuoteCurrency(symbol).length) : symbol,
+    base,
+    name: tokenizedEq && canonName ? `${canonName} · Tokenized` : canonName ?? base,
     category: "All",
     seedPrice: 1,
     color: "#98a2b3",

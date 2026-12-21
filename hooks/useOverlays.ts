@@ -29,6 +29,7 @@ import { fetchOptionsChain } from "@/hooks/useOptionsChain";
 import {
   analyzeChart,
   buildAiAnalysisOverlays,
+  higherTimeframeFor,
 } from "@/lib/analysis/aiChartAnalysis";
 
 /** Cell id the active chart paints under (see `bindCellContext`). */
@@ -398,6 +399,7 @@ export function useOverlays(chart: Vela | null) {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let cachedOpt: import("@/lib/market/optionsAnalytics").OptionsAnalytics | null = null;
+    let cachedHtf: { timeframe: string; bars: OHLCV[] } | null = null;
 
     const runAnalysis = () => {
       timer = null;
@@ -417,6 +419,7 @@ export function useOverlays(chart: Vela | null) {
         bars,
         options: cachedOpt,
         optionsScale: optScale,
+        htf: cachedHtf,
       });
       state.set({ aiAnalysisReport: report });
       setOverlay(PRIMARY_CELL, "ai-analysis", buildAiAnalysisOverlays(report, aiLayersRef.current));
@@ -429,6 +432,22 @@ export function useOverlays(chart: Vela | null) {
 
     // Run immediately on loaded candles for instant visual feedback
     runAnalysis();
+
+    // Enrich asynchronously with Higher-Timeframe (HTF) trend confluence
+    const htfTf = higherTimeframeFor(timeframe);
+    if (htfTf) {
+      marketService
+        .history(symbol, htfTf, 120)
+        .then((htfBars) => {
+          if (!cancelled && htfBars.length >= 30) {
+            cachedHtf = { timeframe: htfTf, bars: htfBars };
+            runAnalysis();
+          }
+        })
+        .catch(() => {
+          // Chart analysis works standalone without HTF data
+        });
+    }
 
     // Optionally enrich with live Options Walls confluence when symbol supports options
     const optTarget = resolveOptionsTarget(symbol);

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { Search, Plus, Check, SlidersHorizontal, ArrowUp, ArrowDown, RotateCcw, X } from "lucide-react";
+import { Search, Plus, Check, SlidersHorizontal, ArrowUp, ArrowDown, RotateCcw, X, Clock } from "lucide-react";
 import { useChartStore } from "@/stores/useChartStore";
 import { remainingWatchlistSlots, useWatchlistStore } from "@/stores/useWatchlistStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
@@ -16,7 +16,7 @@ import {
   TYPE_FOR_TAB,
   type MarketTab,
 } from "@/lib/markets";
-import { providerOf, bybitSymbol, displayTicker, isYahooTicker, registerSymbolInfo, symbolInfo, spotQuoteCurrency, tickerOf, yahooSymbol, iexSymbol, sipSymbol, IEX_TICKER } from "@/lib/symbolId";
+import { providerOf, bybitSymbol, displayTicker, isYahooTicker, registerSymbolInfo, symbolInfo, symbolLabel, spotQuoteCurrency, tickerOf, yahooSymbol, iexSymbol, sipSymbol, IEX_TICKER } from "@/lib/symbolId";
 import { useAlpacaStore } from "@/stores/useAlpacaStore";
 import { hyperliquidCatalog } from "@/hooks/useHyperliquidCatalog";
 import type { HyperliquidAsset } from "@/lib/market/hyperliquid";
@@ -32,7 +32,7 @@ import {
   type SearchRow as Row,
 } from "@/lib/market/symbolSearch";
 import { resolveTokenizedEquityTicker } from "@/lib/assetIcon";
-import { aliasesForCanonicalTicker, canonicalAssetDisplayName } from "@/lib/market/symbolAliases";
+import { aliasesForCanonicalTicker, canonicalAssetDisplayName, resolveSearchAliasQuery } from "@/lib/market/symbolAliases";
 import type { YahooSearchHit } from "@/lib/market/yahoo";
 import type { AssetCategory, MarketSymbol } from "@/types/trading";
 import { Modal, AssetBadge } from "./ui";
@@ -42,6 +42,44 @@ const SEARCH_TABS = [{ id: "all", label: "All markets" } as const, ...MARKET_TAB
 const STABLE_QUOTE = /(?:USDT|USDC)$/;
 const DEFAULT_KRAKEN_PAIRS = ["BTC/USD", "ETH/USD", "SOL/USD"];
 const BYBIT_PERPS = "bybit-linear";
+const RECENT_SYMBOLS_KEY = "affentrader-recent-symbols";
+const MAX_RECENT_SYMBOLS = 6;
+
+function readRecentSymbols(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_SYMBOLS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === "string" && item.trim().length > 0).slice(0, MAX_RECENT_SYMBOLS)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordRecentSymbol(symbol: string): string[] {
+  const next = [symbol, ...readRecentSymbols().filter((s) => s !== symbol)].slice(0, MAX_RECENT_SYMBOLS);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(RECENT_SYMBOLS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore quota / privacy errors
+    }
+  }
+  return next;
+}
+
+function clearRecentSymbols(): void {
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(RECENT_SYMBOLS_KEY);
+    } catch {
+      // ignore
+    }
+  }
+}
 
 function yahooRow(hit: YahooSearchHit): Row {
   return {
@@ -65,6 +103,7 @@ export function SymbolSearch() {
 function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   const [equityFeed, setEquityFeed] = useState<"yahoo" | "iex" | "sip">("yahoo");
   const [venueControlsOpen, setVenueControlsOpen] = useState(false);
+  const [recents, setRecents] = useState<string[]>(() => readRecentSymbols());
   const searchPreferences = useWorkspaceStore((s) => s.searchPreferences);
   const enabledExchanges = useMemo(
     () => new Set(searchPreferences.enabledExchanges),
@@ -194,22 +233,31 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     const abort = new AbortController();
     const abortableFetch: typeof fetch = (input, init) => fetch(input, { ...init, signal: init?.signal
       ? AbortSignal.any([init.signal, abort.signal]) : abort.signal });
-    // If user searches a known ticker (e.g. "NVDA"), also query its company name ("NVIDIA") so
-    // international/regional listings with different tickers (e.g. Xetra NVD.DE) are discovered too.
-    const rawAliasName = canonicalAssetDisplayName(text)?.replace(/\s*\(.*?\)\s*/g, "").trim();
-    const altQuery =
+    // If user searches a known ticker (e.g. "NVDA"), WKN ("703000"), ISIN ("US67066G1040"),
+    // or typo ("nividia"), also query its canonical company name / ticker so international listings
+    // (e.g. Xetra NVD.DE, RHM.DE) are discovered too.
+    const aliasHint = resolveSearchAliasQuery(text);
+    const rawAliasName = (canonicalAssetDisplayName(text) ?? aliasHint?.name)?.replace(/\s*\(.*?\)\s*/g, "").trim();
+    const extraQueries = new Set<string>();
+    if (
       rawAliasName &&
       rawAliasName.length >= 3 &&
       rawAliasName.toUpperCase() !== text.toUpperCase() &&
       !text.includes(" ")
-        ? rawAliasName
-        : null;
-    const requests = altQuery
-      ? [
-          yahooSearch(text, abortableFetch),
-          yahooSearch(altQuery, abortableFetch).catch(() => [] as YahooSearchHit[]),
-        ]
-      : [yahooSearch(text, abortableFetch)];
+    ) {
+      extraQueries.add(rawAliasName);
+    }
+    if (
+      aliasHint?.ticker &&
+      aliasHint.ticker.toUpperCase() !== text.toUpperCase() &&
+      aliasHint.ticker.toUpperCase() !== rawAliasName?.toUpperCase()
+    ) {
+      extraQueries.add(aliasHint.ticker);
+    }
+    const requests = [
+      yahooSearch(text, abortableFetch),
+      ...[...extraQueries].slice(0, 2).map((q) => yahooSearch(q, abortableFetch).catch(() => [] as YahooSearchHit[])),
+    ];
     void Promise.all(requests)
       .then((groups) => {
         if (abort.signal.aborted) return;
@@ -447,6 +495,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
         type: "future",
         delayed: false,
       });
+    setRecents(recordRecentSymbol(row.symbol));
     if (target === "watchlist") useWatchlistStore.getState().addSymbol(row.symbol);
     else {
       useChartStore.getState().set({ symbol: row.symbol });
@@ -605,6 +654,47 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
           </button>
         ) : null}
       </div>
+      {!term && recents.length > 0 ? (
+        <div className="search-recents" role="region" aria-label="Zuletzt gesucht">
+          <span className="search-recents-label">
+            <Clock size={12} aria-hidden="true" />
+            <span>Zuletzt</span>
+          </span>
+          <div className="search-recents-chips">
+            {recents.map((sym) => (
+              <button
+                key={sym}
+                type="button"
+                className="search-recent-chip"
+                onClick={() => {
+                  setRecents(recordRecentSymbol(sym));
+                  if (target === "watchlist") {
+                    if (!watchFull && !watchMembers?.has(sym)) useWatchlistStore.getState().addSymbol(sym);
+                  } else {
+                    useChartStore.getState().set({ symbol: sym });
+                    close();
+                  }
+                }}
+              >
+                <AssetBadge symbol={sym} size="xs" />
+                <span>{symbolLabel(sym)}</span>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="icon-button search-recents-clear"
+            aria-label="Verlauf leeren"
+            title="Verlauf leeren"
+            onClick={() => {
+              clearRecentSymbols();
+              setRecents([]);
+            }}
+          >
+            <X size={12} />
+          </button>
+        </div>
+      ) : null}
       {venueControlsOpen ? (
         <div className="search-venue-panel" role="region" aria-label="Börsenfilter und Priorität">
           <div className="search-venue-section">
@@ -812,7 +902,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
             : market === "perps"
               ? "Perpetual markets from Hyperliquid and Bybit. Equity perpetuals are separate from listed shares."
               : noEquitySource ? null : alpaca(market) ? feed === "sip" ? "Consolidated US stock history with a 16-minute cutoff. Alpaca credentials are required." : "Real-time IEX trades and minute bars. Account key required in Market data connections. 30-symbol stream limit." : "Stocks, ETFs, indices and forex come from Yahoo Finance and are typically delayed 15 minutes for US exchanges."}
-        {needsBybit && bybitUnavailable ? (
+        {needsBybit && bybitUnavailable && (venue === "bybit" || market === "perps" || dex === BYBIT_PERPS || !results.length) ? (
           <span role="status">
             {" "}Bybit data is temporarily unavailable.{" "}
             <button type="button" className="link-button" onClick={() => setBybitRetry((n) => n + 1)}>

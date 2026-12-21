@@ -91,6 +91,7 @@ function CommandPaletteModal() {
   const patternsOn = useChartStore((s) => s.patternsOn);
   const theme = useWorkspaceStore((s) => s.theme);
   const replay = useWorkspaceStore((s) => s.replay.active);
+  const focusMode = useWorkspaceStore((s) => s.focusMode);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -391,6 +392,16 @@ function CommandPaletteModal() {
         run: () => useChartStore.getState().set({ changelogOpen: true }),
       },
       {
+        id: "app-focus-mode",
+        group: "App",
+        label: focusMode ? "Focus Mode beenden (alle Panels zeigen)" : "Focus Mode aktivieren (Clean Chart)",
+        hint: "Nur Chart, Suche & Pro-Overlays",
+        shortcut: "Alt+F",
+        keywords: "focus mode clean zen minimal ablenkungsfrei vollbild",
+        icon: Sparkles,
+        run: () => useWorkspaceStore.getState().toggleFocusMode(),
+      },
+      {
         id: "app-sync",
         group: "App",
         label: "Geräte-Sync öffnen",
@@ -409,7 +420,7 @@ function CommandPaletteModal() {
       `${a.label} ${a.hint ?? ""} ${a.group} ${a.keywords}`.toLowerCase().includes(qLower),
     );
     return [...items, ...filteredStatic, ...fallbackItems].slice(0, 24);
-  }, [query, symbol, timeframe, aiAnalysisOn, optionsWallsOn, patternsOn, theme, replay]);
+  }, [query, symbol, timeframe, aiAnalysisOn, optionsWallsOn, patternsOn, theme, replay, focusMode]);
 
   const clampedIndex = Math.min(activeIndex, Math.max(0, actions.length - 1));
   const runAction = (action: PaletteAction) => {

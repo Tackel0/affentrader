@@ -11,6 +11,7 @@ import {
   Redo2,
   SlidersHorizontal,
   Maximize,
+  Focus,
   Camera,
   PanelRightClose,
   PanelRightOpen,
@@ -25,7 +26,8 @@ import { useLinkStore } from "@/stores/useLinkStore";
 import { openAffenTerminalWindow } from "@/lib/windowScope";
 
 import { AssetBadge, IconButton, Modal } from "./ui";
-import {ChartToolbarOverflow} from "./ChartToolbarOverflow";
+import { ChartToolbarOverflow } from "./ChartToolbarOverflow";
+import { SymbolVenueSwitcher } from "./SymbolVenueSwitcher";
 import {
   ChartTypeMenu,
   CompareButton,
@@ -65,6 +67,7 @@ export function WorkspaceToolbar({
 }) {
   const symbol = useChartStore((s) => s.symbol),
     replay = useWorkspaceStore((s) => s.replay.active),
+    focusMode = useWorkspaceStore((s) => s.focusMode),
     linkGroup = useLinkStore((s) => s.group),
     setLinkGroup = useLinkStore((s) => s.setGroup);
   const command = (kind: "undo" | "redo" | "settings" | "snapshot") =>
@@ -128,6 +131,7 @@ export function WorkspaceToolbar({
         </button>
       ) : null}
       {search}
+      <SymbolVenueSwitcher />
       <CompareButton />
       <span className="toolbar-divider" />
       <IntervalPicker />
@@ -210,6 +214,14 @@ export function WorkspaceToolbar({
       </IconButton>
       <IconButton label="Chart settings" className="tablet-header-tool" onClick={() => command("settings")}>
         <SlidersHorizontal size={19} />
+      </IconButton>
+      <IconButton
+        label={focusMode ? "Focus Mode beenden (Alt+F)" : "Focus Mode (Alt+F)"}
+        className={`focus-mode-toggle${focusMode ? " active" : ""}`}
+        aria-pressed={focusMode}
+        onClick={() => useWorkspaceStore.getState().toggleFocusMode()}
+      >
+        <Focus size={18} />
       </IconButton>
       <IconButton
         label="Full screen"

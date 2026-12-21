@@ -10,6 +10,7 @@ import {
 } from "@/lib/analysis/aiChartAnalysis";
 import { backtestAiChartAnalysis } from "@/lib/analysis/aiBacktest";
 import { stageAiTradeTicket } from "@/lib/analysis/stageAiTradeTicket";
+import { createQuickLevelAlert } from "@/lib/alerts/quickLevelAlert";
 import { setOverlay } from "@/lib/chart/overlays";
 import { PRIMARY_CELL } from "@/hooks/useOverlays";
 import { symbolLabel } from "@/lib/symbolId";
@@ -106,18 +107,40 @@ export function AiChartAnalysisButton() {
     }
   };
 
-  const createEntryAlert = () => {
+  const [alertSet, setAlertSet] = useState(false);
+  const createPlanAlerts = () => {
     if (!report?.tradePlan) return;
     const plan = report.tradePlan;
-    useChartStore.getState().set({
-      alertDraft: {
-        symbol,
-        name: `AI ${report.setupQuality} ${plan.direction === "long" ? "Long" : "Short"} (${fmtPrice(plan.entryMid)})`,
-        price: plan.entryMid,
-        source: "manual",
-      },
+    const dir = plan.direction === "long" ? "Long" : "Short";
+    const createdEntry = createQuickLevelAlert({
+      symbol,
+      price: plan.entryMid,
+      currentPrice: report.lastPrice,
+      label: `AI ${report.setupQuality} ${dir} Entry`,
+      silentToast: true,
     });
-    setOpen(false);
+    const createdSl = createQuickLevelAlert({
+      symbol,
+      price: plan.stopLoss,
+      currentPrice: report.lastPrice,
+      label: `AI ${dir} Stop-Loss`,
+      silentToast: true,
+    });
+    const createdTp = createQuickLevelAlert({
+      symbol,
+      price: plan.target1,
+      currentPrice: report.lastPrice,
+      label: `AI ${dir} TP1`,
+      silentToast: true,
+    });
+    const count = [createdEntry, createdSl, createdTp].filter((r) => r.created).length;
+    useChartStore.getState().toast(
+      count > 0 ? `${count} AI-Alarme aktiv` : "AI-Alarme bereits aktiv",
+      `Entry ${fmtPrice(plan.entryMid)} · SL ${fmtPrice(plan.stopLoss)} · TP1 ${fmtPrice(plan.target1)}`,
+      count > 0 ? "success" : "info",
+    );
+    setAlertSet(true);
+    setTimeout(() => setAlertSet(false), 2200);
   };
 
   const openPaperTrade = () => {
@@ -231,6 +254,20 @@ export function AiChartAnalysisButton() {
             <>
               <p className="ai-analysis-headline">{report.headline}</p>
 
+              {report.htfContext ? (
+                <div
+                  className={`ai-htf-banner ${
+                    report.htfContext.bias === "neutral"
+                      ? "neutral"
+                      : report.htfContext.alignedWithPrimary
+                        ? "aligned"
+                        : "counter"
+                  }`}
+                >
+                  <span>{report.htfContext.summary}</span>
+                </div>
+              ) : null}
+
               <div className="ai-metrics-strip">
                 <div>
                   <span>ADX(14)</span>
@@ -306,9 +343,9 @@ export function AiChartAnalysisButton() {
                   </div>
                   <p className="form-help">{report.tradePlan.rationale}</p>
                   <div className="ai-plan-actions">
-                    <button type="button" className="button" onClick={createEntryAlert}>
-                      <BellPlus size={13} />
-                      <span>Alarm auf Entry</span>
+                    <button type="button" className="button" onClick={createPlanAlerts}>
+                      {alertSet ? <Check size={13} /> : <BellPlus size={13} />}
+                      <span>{alertSet ? "Alarme aktiv ✓" : "1-Klick Alarme (Entry/SL/TP)"}</span>
                     </button>
                     <button type="button" className="button primary" onClick={openPaperTrade}>
                       <span>Ticket vorbefüllen (1%)</span>

@@ -18,23 +18,23 @@ export interface AssetAliasEntry {
 
 const RAW_EQUITY_ALIASES: readonly AssetAliasEntry[] = [
   // Mega-Cap Tech & AI
-  { ticker: "NVDA", name: "NVIDIA", aliases: ["NVIDIA Corporation", "NVD"] },
-  { ticker: "AAPL", name: "Apple", aliases: ["Apple Inc", "APC"] },
-  { ticker: "MSFT", name: "Microsoft", aliases: ["Microsoft Corporation", "MSF"] },
-  { ticker: "AMZN", name: "Amazon", aliases: ["Amazon.com", "AMZ"] },
-  { ticker: "GOOGL", name: "Alphabet (Google)", aliases: ["Google", "Alphabet", "GOOG", "ABEA", "ABEC"] },
-  { ticker: "GOOG", name: "Alphabet (Google)", aliases: ["Google", "Alphabet", "GOOGL"] },
-  { ticker: "META", name: "Meta Platforms", aliases: ["Facebook", "Meta", "FB", "FB2A"] },
-  { ticker: "TSLA", name: "Tesla", aliases: ["Tesla Inc", "TL0"] },
+  { ticker: "NVDA", name: "NVIDIA", aliases: ["NVIDIA Corporation", "NVD", "US67066G1040", "918422"] },
+  { ticker: "AAPL", name: "Apple", aliases: ["Apple Inc", "APC", "US0378331005", "865985"] },
+  { ticker: "MSFT", name: "Microsoft", aliases: ["Microsoft Corporation", "MSF", "US5949181045", "870747"] },
+  { ticker: "AMZN", name: "Amazon", aliases: ["Amazon.com", "AMZ", "US0231351067", "906866"] },
+  { ticker: "GOOGL", name: "Alphabet (Google)", aliases: ["Google", "Alphabet", "GOOG", "ABEA", "ABEC", "US02079K3059", "A14Y6F"] },
+  { ticker: "GOOG", name: "Alphabet (Google)", aliases: ["Google", "Alphabet", "GOOGL", "US02079K1079", "A14Y6H"] },
+  { ticker: "META", name: "Meta Platforms", aliases: ["Facebook", "Meta", "FB", "FB2A", "US30303M1027", "A1JWVX"] },
+  { ticker: "TSLA", name: "Tesla", aliases: ["Tesla Inc", "TL0", "US88160R1014", "A1CX3T"] },
   // Semiconductors & Hardware
-  { ticker: "AVGO", name: "Broadcom", aliases: ["Broadcom Inc", "1YD"] },
-  { ticker: "AMD", name: "AMD", aliases: ["Advanced Micro Devices"] },
-  { ticker: "TSM", name: "TSMC", aliases: ["Taiwan Semiconductor", "TSMC"] },
-  { ticker: "MU", name: "Micron Technology", aliases: ["Micron", "MUU"] },
-  { ticker: "INTC", name: "Intel", aliases: ["Intel Corporation", "INL"] },
-  { ticker: "QCOM", name: "Qualcomm", aliases: ["Qualcomm Inc"] },
-  { ticker: "ASML", name: "ASML", aliases: ["ASML Holding"] },
-  { ticker: "ARM", name: "Arm Holdings", aliases: ["ARM"] },
+  { ticker: "AVGO", name: "Broadcom", aliases: ["Broadcom Inc", "1YD", "US11135F1012", "A2JG9Z"] },
+  { ticker: "AMD", name: "AMD", aliases: ["Advanced Micro Devices", "US0079031078", "863186"] },
+  { ticker: "TSM", name: "TSMC", aliases: ["Taiwan Semiconductor", "TSMC", "US8740391003", "909800"] },
+  { ticker: "MU", name: "Micron Technology", aliases: ["Micron", "MUU", "US5951121038", "869020"] },
+  { ticker: "INTC", name: "Intel", aliases: ["Intel Corporation", "INL", "US4581401001", "855681"] },
+  { ticker: "QCOM", name: "Qualcomm", aliases: ["Qualcomm Inc", "US7475251036", "883121"] },
+  { ticker: "ASML", name: "ASML", aliases: ["ASML Holding", "NL0010273215", "A1J4U4"] },
+  { ticker: "ARM", name: "Arm Holdings", aliases: ["ARM", "US0420682058", "A3EUCD"] },
   { ticker: "AMAT", name: "Applied Materials" },
   { ticker: "LRCX", name: "Lam Research" },
   { ticker: "KLAC", name: "KLA Corporation", aliases: ["KLA"] },
@@ -49,7 +49,7 @@ const RAW_EQUITY_ALIASES: readonly AssetAliasEntry[] = [
   { ticker: "STX", name: "Seagate Technology", aliases: ["Seagate"] },
   { ticker: "DELL", name: "Dell Technologies", aliases: ["Dell"] },
   { ticker: "HPE", name: "Hewlett Packard Enterprise", aliases: ["HP Enterprise"] },
-  { ticker: "IBM", name: "IBM", aliases: ["International Business Machines"] },
+  { ticker: "IBM", name: "IBM", aliases: ["International Business Machines", "US4592001014", "851399"] },
   { ticker: "COHR", name: "Coherent", aliases: ["Coherent Corp"] },
   { ticker: "LITE", name: "Lumentum", aliases: ["Lumentum Holdings"] },
   { ticker: "GLW", name: "Corning", aliases: ["Corning Inc"] },
@@ -62,15 +62,15 @@ const RAW_EQUITY_ALIASES: readonly AssetAliasEntry[] = [
   { ticker: "SKHX", name: "SK hynix", aliases: ["SK Hynix", "SKHY", "000660"] },
   { ticker: "SMSN", name: "Samsung Electronics", aliases: ["Samsung", "005930"] },
   // Software, Cloud, Crypto-Proxies & Internet
-  { ticker: "PLTR", name: "Palantir", aliases: ["Palantir Technologies", "PTX"] },
-  { ticker: "NFLX", name: "Netflix", aliases: ["NFC"] },
-  { ticker: "ORCL", name: "Oracle", aliases: ["Oracle Corporation"] },
-  { ticker: "CRM", name: "Salesforce", aliases: ["Salesforce Inc"] },
+  { ticker: "PLTR", name: "Palantir", aliases: ["Palantir Technologies", "PTX", "US69608A1088", "A2QA4J"] },
+  { ticker: "NFLX", name: "Netflix", aliases: ["NFC", "US64110L1061", "552484"] },
+  { ticker: "ORCL", name: "Oracle", aliases: ["Oracle Corporation", "US68389X1054", "871460"] },
+  { ticker: "CRM", name: "Salesforce", aliases: ["Salesforce Inc", "US79466L3024", "A0B87V"] },
   { ticker: "NOW", name: "ServiceNow" },
-  { ticker: "UBER", name: "Uber", aliases: ["Uber Technologies"] },
+  { ticker: "UBER", name: "Uber", aliases: ["Uber Technologies", "US90353T1007", "A2PHHG"] },
   { ticker: "ABNB", name: "Airbnb" },
-  { ticker: "ADBE", name: "Adobe", aliases: ["Adobe Inc"] },
-  { ticker: "CRWD", name: "CrowdStrike", aliases: ["Crowdstrike Holdings"] },
+  { ticker: "ADBE", name: "Adobe", aliases: ["Adobe Inc", "US00724F1012", "871981"] },
+  { ticker: "CRWD", name: "CrowdStrike", aliases: ["Crowdstrike Holdings", "US22788C1053", "A2PK2R"] },
   { ticker: "PANW", name: "Palo Alto Networks", aliases: ["Palo Alto"] },
   { ticker: "DDOG", name: "Datadog" },
   { ticker: "NET", name: "Cloudflare" },
@@ -79,13 +79,13 @@ const RAW_EQUITY_ALIASES: readonly AssetAliasEntry[] = [
   { ticker: "SNOW", name: "Snowflake" },
   { ticker: "SHOP", name: "Shopify" },
   { ticker: "SPOT", name: "Spotify", aliases: ["Spotify Technology"] },
-  { ticker: "PYPL", name: "PayPal", aliases: ["PayPal Holdings"] },
+  { ticker: "PYPL", name: "PayPal", aliases: ["PayPal Holdings", "US70450Y1038", "A14R7U"] },
   { ticker: "SQ", name: "Block (Square)", aliases: ["Square", "Block Inc", "XYZ"] },
   { ticker: "SOFI", name: "SoFi Technologies", aliases: ["SoFi"] },
   { ticker: "ZM", name: "Zoom Communications", aliases: ["Zoom"] },
-  { ticker: "COIN", name: "Coinbase", aliases: ["Coinbase Global", "1QZ"] },
-  { ticker: "HOOD", name: "Robinhood", aliases: ["Robinhood Markets"] },
-  { ticker: "MSTR", name: "Strategy (MicroStrategy)", aliases: ["MicroStrategy", "Strategy Inc"] },
+  { ticker: "COIN", name: "Coinbase", aliases: ["Coinbase Global", "1QZ", "US19260Q1076", "A2QP7J"] },
+  { ticker: "HOOD", name: "Robinhood", aliases: ["Robinhood Markets", "US7707001027", "A3CVQC"] },
+  { ticker: "MSTR", name: "Strategy (MicroStrategy)", aliases: ["MicroStrategy", "Strategy Inc", "US5949724083", "722713"] },
   { ticker: "CRCL", name: "Circle Internet", aliases: ["Circle", "USDC"] },
   { ticker: "NBIS", name: "Nebius Group", aliases: ["Nebius"] },
   { ticker: "CRWV", name: "CoreWeave", aliases: ["Coreweave"] },
@@ -125,15 +125,15 @@ const RAW_EQUITY_ALIASES: readonly AssetAliasEntry[] = [
   { ticker: "OPENAI", name: "OpenAI", aliases: ["OAI", "ChatGPT"] },
   { ticker: "ANTHROPIC", name: "Anthropic", aliases: ["ANTH", "Claude"] },
   // Financials
-  { ticker: "JPM", name: "JPMorgan Chase", aliases: ["JP Morgan", "JPMorgan"] },
-  { ticker: "BRK.B", name: "Berkshire Hathaway", aliases: ["Berkshire", "BRK-B", "BRKB", "BRK.A", "BRK-A"] },
+  { ticker: "JPM", name: "JPMorgan Chase", aliases: ["JP Morgan", "JPMorgan", "US46625H1005", "850628"] },
+  { ticker: "BRK.B", name: "Berkshire Hathaway", aliases: ["Berkshire", "BRK-B", "BRKB", "BRK.A", "BRK-A", "US0846707026", "A0YJQ2"] },
   { ticker: "BAC", name: "Bank of America" },
   { ticker: "WFC", name: "Wells Fargo" },
   { ticker: "C", name: "Citigroup", aliases: ["Citi"] },
   { ticker: "GS", name: "Goldman Sachs" },
   { ticker: "MS", name: "Morgan Stanley" },
-  { ticker: "V", name: "Visa", aliases: ["Visa Inc"] },
-  { ticker: "MA", name: "Mastercard" },
+  { ticker: "V", name: "Visa", aliases: ["Visa Inc", "US92826C8394", "A0NC7B"] },
+  { ticker: "MA", name: "Mastercard", aliases: ["US57636Q1040", "A0F602"] },
   { ticker: "AXP", name: "American Express", aliases: ["Amex"] },
   { ticker: "BLK", name: "BlackRock" },
   { ticker: "SCHW", name: "Charles Schwab", aliases: ["Schwab"] },
@@ -144,17 +144,17 @@ const RAW_EQUITY_ALIASES: readonly AssetAliasEntry[] = [
   { ticker: "LOW", name: "Lowe's" },
   { ticker: "MCD", name: "McDonald's", aliases: ["McDonalds"] },
   { ticker: "SBUX", name: "Starbucks" },
-  { ticker: "KO", name: "Coca-Cola", aliases: ["Coke"] },
+  { ticker: "KO", name: "Coca-Cola", aliases: ["Coke", "US1912161007", "850663"] },
   { ticker: "PEP", name: "PepsiCo", aliases: ["Pepsi"] },
   { ticker: "NKE", name: "Nike" },
   { ticker: "DIS", name: "Walt Disney", aliases: ["Disney"] },
-  { ticker: "LLY", name: "Eli Lilly", aliases: ["Lilly"] },
+  { ticker: "LLY", name: "Eli Lilly", aliases: ["Lilly", "US5324571083", "858560"] },
   { ticker: "UNH", name: "UnitedHealth" },
   { ticker: "JNJ", name: "Johnson & Johnson" },
   { ticker: "ABBV", name: "AbbVie" },
   { ticker: "MRK", name: "Merck", aliases: ["Merck & Co"] },
   { ticker: "PFE", name: "Pfizer" },
-  { ticker: "NVO", name: "Novo Nordisk", aliases: ["Novo"] },
+  { ticker: "NVO", name: "Novo Nordisk", aliases: ["Novo", "DK0062498333", "A3EU6F"] },
   { ticker: "MRNA", name: "Moderna" },
   { ticker: "HIMS", name: "Hims & Hers", aliases: ["Hims"] },
   { ticker: "GME", name: "GameStop", aliases: ["Gamestop"] },
@@ -174,8 +174,8 @@ const RAW_EQUITY_ALIASES: readonly AssetAliasEntry[] = [
   { ticker: "LMT", name: "Lockheed Martin", aliases: ["Lockheed"] },
   { ticker: "RTX", name: "RTX (Raytheon)", aliases: ["Raytheon"] },
   { ticker: "HON", name: "Honeywell" },
-  // Global / China / Europe
-  { ticker: "BABA", name: "Alibaba", aliases: ["Alibaba Group", "9988"] },
+  // Global / China / Europe (inkl. DACH ISIN & WKN)
+  { ticker: "BABA", name: "Alibaba", aliases: ["Alibaba Group", "9988", "US01609W1027", "A117ME"] },
   { ticker: "PDD", name: "PDD Holdings (Temu)", aliases: ["Pinduoduo", "Temu"] },
   { ticker: "JD", name: "JD.com" },
   { ticker: "BIDU", name: "Baidu" },
@@ -186,33 +186,34 @@ const RAW_EQUITY_ALIASES: readonly AssetAliasEntry[] = [
   { ticker: "LCID", name: "Lucid Motors", aliases: ["Lucid"] },
   { ticker: "F", name: "Ford Motor", aliases: ["Ford"] },
   { ticker: "GM", name: "General Motors" },
-  { ticker: "TENCENT", name: "Tencent", aliases: ["Tencent Holdings", "0700", "TCNT", "TCEHY"] },
-  { ticker: "XIAOMI", name: "Xiaomi", aliases: ["Xiaomi Corp", "1810", "XIACY"] },
-  { ticker: "BYD", name: "BYD", aliases: ["BYD Company", "1211", "BYDDY"] },
+  { ticker: "TENCENT", name: "Tencent", aliases: ["Tencent Holdings", "0700", "TCNT", "TCEHY", "KYG875721634", "A1138D"] },
+  { ticker: "XIAOMI", name: "Xiaomi", aliases: ["Xiaomi Corp", "1810", "XIACY", "KYG9830T1067", "A2JNY1"] },
+  { ticker: "BYD", name: "BYD", aliases: ["BYD Company", "1211", "BYDDY", "CNE100000296", "A0M4W9"] },
   { ticker: "POPMART", name: "Pop Mart", aliases: ["9992"] },
   { ticker: "NOK", name: "Nokia" },
-  { ticker: "SAP", name: "SAP", aliases: ["SAP SE"] },
-  { ticker: "SIE", name: "Siemens", aliases: ["Siemens AG"] },
-  { ticker: "ALV", name: "Allianz", aliases: ["Allianz SE"] },
-  { ticker: "AIR", name: "Airbus", aliases: ["Airbus SE"] },
-  { ticker: "RHM", name: "Rheinmetall", aliases: ["Rheinmetall AG"] },
-  { ticker: "BMW", name: "BMW", aliases: ["Bayerische Motoren Werke"] },
-  { ticker: "VOW3", name: "Volkswagen", aliases: ["VW"] },
-  { ticker: "MBG", name: "Mercedes-Benz", aliases: ["Mercedes", "Daimler"] },
-  { ticker: "DTE", name: "Deutsche Telekom", aliases: ["Telekom"] },
-  { ticker: "ADS", name: "Adidas" },
-  { ticker: "DBK", name: "Deutsche Bank" },
-  { ticker: "IFX", name: "Infineon", aliases: ["Infineon Technologies"] },
-  { ticker: "BAS", name: "BASF" },
-  { ticker: "MUV2", name: "Munich Re", aliases: ["Münchener Rück"] },
+  { ticker: "SAP", name: "SAP", aliases: ["SAP SE", "DE0007164600", "716460"] },
+  { ticker: "SIE", name: "Siemens", aliases: ["Siemens AG", "DE0007236101", "723610"] },
+  { ticker: "ALV", name: "Allianz", aliases: ["Allianz SE", "DE0008404005", "840400"] },
+  { ticker: "AIR", name: "Airbus", aliases: ["Airbus SE", "NL0000235190", "938914"] },
+  { ticker: "RHM", name: "Rheinmetall", aliases: ["Rheinmetall AG", "DE0007030009", "703000"] },
+  { ticker: "BMW", name: "BMW", aliases: ["Bayerische Motoren Werke", "DE0005190003", "519000"] },
+  { ticker: "VOW3", name: "Volkswagen", aliases: ["VW", "DE0007664039", "766403"] },
+  { ticker: "MBG", name: "Mercedes-Benz", aliases: ["Mercedes", "Daimler", "DE0007100000", "710000"] },
+  { ticker: "DTE", name: "Deutsche Telekom", aliases: ["Telekom", "DE0005557508", "555750"] },
+  { ticker: "ADS", name: "Adidas", aliases: ["DE000A1EWWW0", "A1EWWW"] },
+  { ticker: "DBK", name: "Deutsche Bank", aliases: ["DE0005140008", "514000"] },
+  { ticker: "IFX", name: "Infineon", aliases: ["Infineon Technologies", "DE0006231004", "623100"] },
+  { ticker: "BAS", name: "BASF", aliases: ["DE000BASF111", "BASF11"] },
+  { ticker: "MUV2", name: "Munich Re", aliases: ["Münchener Rück", "DE0008430026", "843002"] },
   // ETFs & ETPs
-  { ticker: "SPY", name: "SPDR S&P 500 ETF", aliases: ["S&P 500", "SP500", "US500", "USA500", "SPX"] },
-  { ticker: "QQQ", name: "Invesco QQQ (Nasdaq 100)", aliases: ["Nasdaq", "Nasdaq 100", "NDX", "US100", "USTEC", "XYZ100"] },
+  { ticker: "SPY", name: "SPDR S&P 500 ETF", aliases: ["S&P 500", "SP500", "US500", "USA500", "SPX", "US78462F1030", "898706"] },
+  { ticker: "QQQ", name: "Invesco QQQ (Nasdaq 100)", aliases: ["Nasdaq", "Nasdaq 100", "NDX", "US100", "USTEC", "XYZ100", "US46090E1038"] },
   { ticker: "TQQQ", name: "ProShares UltraPro QQQ 3x", aliases: ["Nasdaq 3x", "QQQ 3x"], isDerivative: true },
   { ticker: "SQQQ", name: "ProShares UltraPro Short QQQ", aliases: ["Short Nasdaq", "QQQ Short"], isDerivative: true },
   { ticker: "IWM", name: "iShares Russell 2000 ETF", aliases: ["Russell 2000", "US2000", "SMALL2000"] },
   { ticker: "DIA", name: "SPDR Dow Jones ETF", aliases: ["Dow Jones", "US30", "DJI"] },
-  { ticker: "VOO", name: "Vanguard S&P 500 ETF", aliases: ["S&P 500"] },
+  { ticker: "VOO", name: "Vanguard S&P 500 ETF", aliases: ["S&P 500", "US9229083632"] },
+  { ticker: "EUNL", name: "iShares Core MSCI World UCITS ETF", aliases: ["MSCI World", "IWDA", "IE00B4L5Y983", "A0RPWH"] },
   { ticker: "VTI", name: "Vanguard Total Stock Market" },
   { ticker: "SMH", name: "VanEck Semiconductor ETF", aliases: ["Semiconductors", "Chips"] },
   { ticker: "SOXX", name: "iShares Semiconductor ETF", aliases: ["Semiconductors"] },
@@ -350,11 +351,42 @@ export function aliasesForCanonicalTicker(ticker: string): string[] {
   return set ? [...set] : [];
 }
 
+/** Bounded Damerau-Levenshtein distance for fast typo tolerance (e.g. "nividia" -> "NVIDIA", "palntir" -> "PALANTIR"). */
+function editDistanceWithin(a: string, b: string, maxDist: number): boolean {
+  const al = a.length;
+  const bl = b.length;
+  if (Math.abs(al - bl) > maxDist) return false;
+  if (a === b) return true;
+  // Quick first-character or transposition check keeps candidate scanning sub-millisecond
+  if (al >= 4 && bl >= 4 && a[0] !== b[0] && a[0] !== b[1] && a[1] !== b[0]) return false;
+
+  const dp: number[][] = Array.from({ length: al + 1 }, () => new Array<number>(bl + 1).fill(0));
+  for (let i = 0; i <= al; i++) dp[i][0] = i;
+  for (let j = 0; j <= bl; j++) dp[0][j] = j;
+  for (let i = 1; i <= al; i++) {
+    let rowMin = maxDist + 1;
+    for (let j = 1; j <= bl; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let val = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        val = Math.min(val, dp[i - 2][j - 2] + 1);
+      }
+      dp[i][j] = val;
+      if (val < rowMin) rowMin = val;
+    }
+    if (rowMin > maxDist) return false;
+  }
+  return dp[al][bl] <= maxDist;
+}
+
+const PURE_ALPHANUM_CODE = /^(?:[A-Z]{2}[A-Z0-9]{9}\d|\d{5,6}|[A-Z0-9]{6})$/;
+
 /**
  * Expand a user search query bidirectionally:
- * - Company name -> canonical tickers (e.g. "nvidia" -> ["NVDA", "NVDL"], "apple" -> ["AAPL"])
- * - Ticker -> company name + alternate tickers (e.g. "nvda" -> ["NVIDIA", "NVD", "NVDL"])
+ * - Company name / ISIN / WKN -> canonical tickers (e.g. "nvidia" / "US67066G1040" / "918422" -> ["NVDA"])
+ * - Ticker -> company name + alternate tickers (e.g. "nvda" -> ["NVIDIA", "NVD"])
  * - Prefix match on company names (e.g. "nvid" -> ["NVDA"])
+ * - Typo tolerance on company names (e.g. "nividia" -> ["NVDA"], "palntir" -> ["PLTR"], "microsft" -> ["MSFT"])
  * - Plus any dynamically discovered tickers from live Yahoo Finance search hits.
  */
 export function expandSearchAliases(
@@ -372,34 +404,51 @@ export function expandSearchAliases(
   const canonicalTickers = new Set<string>();
   const aliasTerms = new Set<string>();
 
-  // 1. Direct reverse-lookup (e.g. "NVIDIA" -> "NVDA", "NVDA" -> "NVDA", "GOOGLE" -> "GOOGL")
-  const direct = TICKERS_BY_ALIAS.get(q);
-  if (direct) {
-    for (const t of direct) {
-      canonicalTickers.add(t);
-      const fwd = ALIASES_BY_TICKER.get(t);
-      if (fwd) {
-        for (const a of fwd) {
-          const na = normKey(a);
-          if (na.length >= 2 && na !== q) aliasTerms.add(na);
-        }
+  const addTickerAndForwardAliases = (t: string) => {
+    canonicalTickers.add(t);
+    const fwd = ALIASES_BY_TICKER.get(t);
+    if (fwd) {
+      for (const a of fwd) {
+        const na = normKey(a);
+        if (na.length >= 2 && na !== q) aliasTerms.add(na);
       }
     }
+  };
+
+  // 1. Direct reverse-lookup (e.g. "NVIDIA" -> "NVDA", "US67066G1040" -> "NVDA", "703000" -> "RHM")
+  const direct = TICKERS_BY_ALIAS.get(q);
+  if (direct) {
+    for (const t of direct) addTickerAndForwardAliases(t);
   }
 
-  // 2. Prefix match against indexed company/alias keys for >= 3-char queries when no exact match exists (e.g. "nvid" -> "NVDA", "micros" -> "MSFT")
+  // 2. Prefix match against indexed company/alias keys for >= 3-char queries when no exact match exists
   if (q.length >= 3 && canonicalTickers.size === 0) {
     for (const [aliasKey, tickers] of TICKERS_BY_ALIAS.entries()) {
       if (aliasKey.startsWith(q) && aliasKey !== q) {
         for (const t of tickers) {
-          canonicalTickers.add(t);
+          addTickerAndForwardAliases(t);
           aliasTerms.add(aliasKey);
         }
       }
     }
   }
 
-  // 3. Forward aliases if the query itself is a canonical ticker (e.g. "NVDA" -> "NVIDIA")
+  // 3. Typo-tolerant fuzzy match for >= 4-char alphabetic company names (e.g. "nividia", "palntir", "microsft")
+  if (q.length >= 4 && /^[A-Z]+$/.test(q) && canonicalTickers.size === 0) {
+    const maxDist = q.length >= 7 ? 2 : 1;
+    for (const [aliasKey, tickers] of TICKERS_BY_ALIAS.entries()) {
+      if (aliasKey.length < 4 || PURE_ALPHANUM_CODE.test(aliasKey) && /\d/.test(aliasKey)) continue;
+      if (!/^[A-Z]+$/.test(aliasKey)) continue;
+      if (editDistanceWithin(q, aliasKey, maxDist)) {
+        for (const t of tickers) {
+          addTickerAndForwardAliases(t);
+          aliasTerms.add(aliasKey);
+        }
+      }
+    }
+  }
+
+  // 4. Forward aliases if the query itself is a canonical ticker (e.g. "NVDA" -> "NVIDIA")
   const directForward = ALIASES_BY_TICKER.get(q);
   if (directForward) {
     canonicalTickers.add(q);
@@ -409,7 +458,7 @@ export function expandSearchAliases(
     }
   }
 
-  // 4. Dynamically discovered tickers from live Yahoo Finance search hits (works for ANY stock worldwide!)
+  // 5. Dynamically discovered tickers from live Yahoo Finance search hits (works for ANY stock worldwide!)
   for (const ext of extraCrossTickers) {
     const clean = ext.trim().toUpperCase().replace(/\.[A-Z]{1,4}$/i, "");
     const ne = normKey(clean);
@@ -423,4 +472,19 @@ export function expandSearchAliases(
     canonicalTickers: [...canonicalTickers],
     aliasTerms: [...aliasTerms],
   };
+}
+
+/**
+ * If a query is a WKN, ISIN, or misspelled company name (e.g. "918422", "US67066G1040", "nividia", "palntir"),
+ * resolve the best canonical ticker & clean name so remote Yahoo search can also discover all regional listings.
+ */
+export function resolveSearchAliasQuery(rawQuery: string): { ticker: string; name: string } | null {
+  const q = normKey(rawQuery);
+  if (q.length < 3) return null;
+  const { canonicalTickers } = expandSearchAliases(rawQuery);
+  if (!canonicalTickers.length) return null;
+  const primary = canonicalTickers[0];
+  const name = DISPLAY_NAME_BY_TICKER.get(primary);
+  if (!name) return null;
+  return { ticker: primary, name: name.replace(/\s*\(.*?\)\s*/g, "").trim() };
 }

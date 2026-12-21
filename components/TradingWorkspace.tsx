@@ -87,6 +87,13 @@ export default function TradingWorkspace({ deployment, initialSidebar }: Workspa
     if (initialSidebar && useChartStore.getState().sidebarTab !== initialSidebar) {
       useChartStore.getState().set({ sidebarTab: initialSidebar });
     }
+    try {
+      if (window.localStorage.getItem("affentrader-focus-mode") === "1") {
+        useWorkspaceStore.getState().setFocusMode(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
     setMounted(true);
   }, [initialSidebar]);
   if (!mounted)
@@ -285,6 +292,9 @@ function Workspace({ deployment, initialSidebar }: WorkspaceProps) {
         } else if (keyLower === "p") {
           e.preventDefault();
           store.set({ patternsOn: !store.patternsOn });
+        } else if (keyLower === "f") {
+          e.preventDefault();
+          useWorkspaceStore.getState().toggleFocusMode();
         }
       }
     };
@@ -293,6 +303,7 @@ function Workspace({ deployment, initialSidebar }: WorkspaceProps) {
       window.removeEventListener("keydown", keyboard);
     };
   }, []);
+  const focusMode = useWorkspaceStore((s) => s.focusMode);
   const save = () => {
     downloadFile(
       "affentrader-workspace.json",
@@ -320,7 +331,7 @@ function Workspace({ deployment, initialSidebar }: WorkspaceProps) {
   const isTablet = tabletLayout && !phoneChart;
   const feedBadge = { label: dataLabel, description: `${market.feed} · ${dataLabel}`, connected: status === "live" && !requiresAlpaca };
   return (
-    <main className={`trading-app theme-${theme}${phoneChart ? " phone-workspace" : ""}${isTablet ? " tablet-workspace" : ""}`}>
+    <main className={`trading-app theme-${theme}${phoneChart ? " phone-workspace" : ""}${isTablet ? " tablet-workspace" : ""}${focusMode ? " focus-mode" : ""}`}>
       <WorkspaceRuntime phoneMode={phoneChart} watchQuotesActive={watchQuotesActive} />
       <NativeChartDialogs/>
       <MarketConnections/>
@@ -347,7 +358,7 @@ function Workspace({ deployment, initialSidebar }: WorkspaceProps) {
         }}
       />
       <div className={`workspace-main${phoneChart ? " phone-chart" : ""}${phoneChart && drawingToolsOpen ? " drawing-rail-open" : ""}${isTablet ? " tablet-chart" : ""}`}>
-        {(!phoneChart || drawingToolsOpen) && (
+        {((!phoneChart && !focusMode) || drawingToolsOpen) && (
           <DrawingRail
             id="workspace-drawing-tools"
             phone={phoneChart}
@@ -402,10 +413,12 @@ function Workspace({ deployment, initialSidebar }: WorkspaceProps) {
               deployment={deployment}
               phoneStatus={feedBadge}
             />
-          ) : <RangeToolbar />}
-          <ModuleErrorBoundary moduleName="Bottom Panel" resetKey={bottomTab} compact>
-            <BottomPanel phone={phoneChart} />
-          </ModuleErrorBoundary>
+          ) : !focusMode ? <RangeToolbar /> : null}
+          {!focusMode ? (
+            <ModuleErrorBoundary moduleName="Bottom Panel" resetKey={bottomTab} compact>
+              <BottomPanel phone={phoneChart} />
+            </ModuleErrorBoundary>
+          ) : null}
         </div>
         {sidebarOpen ? (
           <aside

@@ -155,6 +155,9 @@ interface WorkspaceState {
   saveStudies: (name: string) => boolean;
   loadStudies: (id: string) => void;
   deleteStudies: (id: string) => void;
+  focusMode: boolean;
+  setFocusMode: (value: boolean) => void;
+  toggleFocusMode: () => void;
   setReplay: (patch: Partial<ReplayInfo>) => void;
   commandReplay: (
     action: ReplayCommand["action"],
@@ -333,6 +336,26 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       },
       deleteStudies: (id) =>
         set((s) => ({ studies: s.studies.filter((t) => t.id !== id) })),
+      focusMode: false,
+      setFocusMode: (value) => {
+        set({ focusMode: value });
+        if (typeof window !== "undefined") {
+          try {
+            window.localStorage.setItem("affentrader-focus-mode", value ? "1" : "0");
+          } catch {
+            // ignore storage errors
+          }
+        }
+      },
+      toggleFocusMode: () => {
+        const next = !get().focusMode;
+        get().setFocusMode(next);
+        useChartStore.getState().toast(
+          next ? "Focus Mode aktiv" : "Focus Mode beendet",
+          next ? "Ablenkungen ausgeblendet — Chart & Pro-Overlays im Fokus (Alt+F zum Beenden)." : "Alle Workspace-Leisten wieder sichtbar.",
+          "info",
+        );
+      },
       setReplay: (patch) => set((s) => ({ replay: { ...s.replay, ...patch } })),
       commandReplay: (action, options) =>
         set({

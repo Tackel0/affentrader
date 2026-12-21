@@ -1,12 +1,13 @@
 "use client";
 import { useState } from "react";
-import { BellPlus, Layers, ExternalLink, EyeOff, RefreshCw } from "lucide-react";
+import { BellPlus, Check, Layers, ExternalLink, EyeOff, RefreshCw } from "lucide-react";
 import { useDismiss } from "./WorkspaceMenus";
 import { useChartStore } from "@/stores/useChartStore";
 import { useLinkStore } from "@/stores/useLinkStore";
 import { useOptionsChain } from "@/hooks/useOptionsChain";
 import { PRIMARY_CELL } from "@/hooks/useOverlays";
 import { setOverlay } from "@/lib/chart/overlays";
+import { createQuickLevelAlert } from "@/lib/alerts/quickLevelAlert";
 import {
   computeOptionsPriceScale,
   formatCompactCount,
@@ -41,6 +42,7 @@ export function OptionsWallsButton() {
   const liveQuotePrice = useChartStore((s) => s.quotes[s.symbol]?.price);
   const lastCandleClose = useChartStore((s) => s.candles[s.candles.length - 1]?.close);
   const [open, setOpen] = useState(false);
+  const [alertedKey, setAlertedKey] = useState<string | null>(null);
   const ref = useDismiss(open, () => setOpen(false));
   const target = resolveOptionsTarget(symbol);
   const expiry = config.expiryMode === "nearest" ? "nearest" : "near";
@@ -56,15 +58,16 @@ export function OptionsWallsButton() {
     useChartStore.getState().set({ optionsWallsConfig: { ...config, ...patch } });
 
   const createWallAlert = (label: string, level: number) => {
-    useChartStore.getState().set({
-      alertDraft: {
-        symbol,
-        name: `${data?.display ?? target?.display ?? symbol} ${label} (${fmtStrike(level)})`,
-        price: level,
-        source: "manual",
-      },
+    const res = createQuickLevelAlert({
+      symbol,
+      price: level,
+      currentPrice: spotRef,
+      label,
     });
-    setOpen(false);
+    if (res.alert) {
+      setAlertedKey(label);
+      setTimeout(() => setAlertedKey((prev) => (prev === label ? null : prev)), 2000);
+    }
   };
 
   const openDashboard = () => {
@@ -208,12 +211,12 @@ export function OptionsWallsButton() {
                         </small>
                         <button
                           type="button"
-                          className="icon-button options-mini-alert"
-                          aria-label="Alarm auf Call Wall erstellen"
-                          title="Preis-Alarm auf Call Wall"
+                          className={`icon-button options-mini-alert${alertedKey === "Call Wall" ? " alerted" : ""}`}
+                          aria-label="1-Klick-Alarm auf Call Wall"
+                          title="1-Klick Preis-Alarm auf Call Wall"
                           onClick={() => createWallAlert("Call Wall", data.callWall!.strike * scale)}
                         >
-                          <BellPlus size={12} />
+                          {alertedKey === "Call Wall" ? <Check size={12} /> : <BellPlus size={12} />}
                         </button>
                       </>
                     ) : null}
@@ -234,12 +237,12 @@ export function OptionsWallsButton() {
                         </small>
                         <button
                           type="button"
-                          className="icon-button options-mini-alert"
-                          aria-label="Alarm auf Put Wall erstellen"
-                          title="Preis-Alarm auf Put Wall"
+                          className={`icon-button options-mini-alert${alertedKey === "Put Wall" ? " alerted" : ""}`}
+                          aria-label="1-Klick-Alarm auf Put Wall"
+                          title="1-Klick Preis-Alarm auf Put Wall"
                           onClick={() => createWallAlert("Put Wall", data.putWall!.strike * scale)}
                         >
-                          <BellPlus size={12} />
+                          {alertedKey === "Put Wall" ? <Check size={12} /> : <BellPlus size={12} />}
                         </button>
                       </>
                     ) : null}
@@ -256,12 +259,12 @@ export function OptionsWallsButton() {
                         </small>
                         <button
                           type="button"
-                          className="icon-button options-mini-alert"
-                          aria-label="Alarm auf Gamma Flip erstellen"
-                          title="Preis-Alarm auf Gamma Flip"
+                          className={`icon-button options-mini-alert${alertedKey === "Gamma Flip" ? " alerted" : ""}`}
+                          aria-label="1-Klick-Alarm auf Gamma Flip"
+                          title="1-Klick Preis-Alarm auf Gamma Flip"
                           onClick={() => createWallAlert("Gamma Flip", data.gammaFlip! * scale)}
                         >
-                          <BellPlus size={12} />
+                          {alertedKey === "Gamma Flip" ? <Check size={12} /> : <BellPlus size={12} />}
                         </button>
                       </>
                     ) : null}
@@ -278,12 +281,12 @@ export function OptionsWallsButton() {
                         </small>
                         <button
                           type="button"
-                          className="icon-button options-mini-alert"
-                          aria-label="Alarm auf Max Pain erstellen"
-                          title="Preis-Alarm auf Max Pain"
+                          className={`icon-button options-mini-alert${alertedKey === "Max Pain" ? " alerted" : ""}`}
+                          aria-label="1-Klick-Alarm auf Max Pain"
+                          title="1-Klick Preis-Alarm auf Max Pain"
                           onClick={() => createWallAlert("Max Pain", data.maxPain! * scale)}
                         >
-                          <BellPlus size={12} />
+                          {alertedKey === "Max Pain" ? <Check size={12} /> : <BellPlus size={12} />}
                         </button>
                       </>
                     ) : null}

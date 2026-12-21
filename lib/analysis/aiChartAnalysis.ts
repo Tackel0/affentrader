@@ -88,6 +88,15 @@ export interface AiTradePlan {
   rationale: string;
 }
 
+export interface HtfContext {
+  timeframe: string;
+  bias: AnalysisBias;
+  ema20: number;
+  ema50: number;
+  alignedWithPrimary: boolean;
+  summary: string;
+}
+
 export interface AiChartAnalysisReport {
   symbol: string;
   timeframe: string;
@@ -122,7 +131,54 @@ export interface AiChartAnalysisReport {
   headline: string;
   bullets: string[];
   optionsConfluence: string | null;
+  htfContext?: HtfContext | null;
   tradePlan: AiTradePlan | null;
+}
+
+/** Map a chart timeframe to its natural higher-timeframe trend anchor for multi-timeframe confluence. */
+export function higherTimeframeFor(timeframe: string): "1h" | "4h" | "1D" | "1W" | null {
+  const tf = timeframe.trim();
+  if (tf === "1m" || tf === "3m" || tf === "5m") return "1h";
+  if (tf === "15m" || tf === "30m") return "4h";
+  if (tf === "1h" || tf === "2h" || tf === "4h") return "1D";
+  if (tf === "1D") return "1W";
+  return null;
+}
+
+function evaluateHtfContext(
+  htf: { timeframe: string; bars: readonly OHLCV[] } | null | undefined,
+  primaryBias: AnalysisBias,
+): HtfContext | null {
+  if (!htf || !htf.bars || htf.bars.length < 30) return null;
+  const clean = htf.bars
+    .slice(-140)
+    .filter((b) => b && Number.isFinite(b.close) && b.close > 0 && Number.isFinite(b.high) && Number.isFinite(b.low));
+  if (clean.length < 30) return null;
+  const closes = clean.map((b) => b.close);
+  const e20 = emaSeries(closes, 20);
+  const e50 = emaSeries(closes, 50);
+  const n = closes.length;
+  const lastClose = closes[n - 1];
+  const ema20 = e20[n - 1];
+  const ema50 = e50[n - 1];
+  const slope = ema50 - e50[Math.max(0, n - 8)];
+
+  let bias: AnalysisBias = "neutral";
+  if (lastClose > ema50 && ema20 > ema50 && slope >= 0) bias = "bullish";
+  else if (lastClose < ema50 && ema20 < ema50 && slope <= 0) bias = "bearish";
+  else if (lastClose > ema20 && lastClose > ema50) bias = "bullish";
+  else if (lastClose < ema20 && lastClose < ema50) bias = "bearish";
+
+  const alignedWithPrimary = bias === "neutral" || primaryBias === "neutral" || bias === primaryBias;
+  const dirDe = bias === "bullish" ? "Bullisch" : bias === "bearish" ? "Bärisch" : "Neutral";
+  const summary =
+    bias === "neutral"
+      ? `HTF ${htf.timeframe}: Neutral (Seitwärts-Struktur um EMA50 $${fmtPrice(ema50)})`
+      : alignedWithPrimary
+        ? `HTF ${htf.timeframe}: ${dirDe} ✓ — übergeordneter Trend bestätigt Richtung`
+        : `HTF ${htf.timeframe}: ${dirDe} ⚠ — Gegentrend-Setup, engeres Risikomanagement`;
+
+  return { timeframe: htf.timeframe, bias, ema20, ema50, alignedWithPrimary, summary };
 }
 
 function fmtPrice(p: number): string {
@@ -664,6 +720,7 @@ export function analyzeChart(params: {
   bars: readonly OHLCV[];
   options?: OptionsAnalytics | null;
   optionsScale?: number;
+  htf?: { timeframe: string; bars: readonly OHLCV[] } | null;
   now?: number;
 }): AiChartAnalysisReport {
   const now = params.now ?? Date.now();
@@ -714,6 +771,7 @@ export function analyzeChart(params: {
       headline: "Mindestens 20 Kerzen für die AI Chartanalyse erforderlich.",
       bullets: ["Wechsle den Timeframe oder warte, bis die Kurshistorie geladen ist."],
       optionsConfluence: null,
+      htfContext: null,
       tradePlan: null,
     };
   }
@@ -981,6 +1039,16 @@ export function analyzeChart(params: {
     confidence = Math.min(78, Math.max(64, Math.round(58 + Math.abs(clampedScore) * 0.18)));
   }
 
+  // Higher-Timeframe (HTF) Multi-Timeframe Confluence
+  const htfContext = evaluateHtfContext(params.htf, bias);
+  if (htfContext && htfContext.bias !== "neutral" && bias !== "neutral") {
+    if (htfContext.alignedWithPrimary) {
+      confidence = Math.min(96, confidence + 6);
+    } else {
+      confidence = Math.max(28, confidence - 10);
+    }
+  }
+
   const regimeLabel =
     setupQuality === "A+"
       ? bias === "bullish"
@@ -1141,6 +1209,9 @@ export function analyzeChart(params: {
     const pNames = [...new Set(patterns.map((p) => p.name))].slice(0, 3).join(", ");
     bullets.push(`Erkannte Muster: ${pNames}.`);
   }
+  if (htfContext) {
+    bullets.push(`${htfContext.summary}.`);
+  }
   if (optionsConfluence) {
     bullets.push(optionsConfluence);
   }
@@ -1194,6 +1265,7 @@ export function analyzeChart(params: {
     headline,
     bullets,
     optionsConfluence,
+    htfContext,
     tradePlan,
   };
 }
