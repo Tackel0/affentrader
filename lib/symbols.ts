@@ -175,8 +175,8 @@ export function getSymbol(symbol: string): MarketSymbol {
   }
   const quote = spotQuoteCurrency(symbol);
   const base = quote ? symbol.slice(0, -quote.length) : symbol;
-  const tokenizedEq = resolveTokenizedEquityTicker(base, "binance");
-  const canonName = tokenizedEq ? canonicalAssetDisplayName(tokenizedEq) : canonicalAssetDisplayName(base);
+  const tokenizedEq = quote === "USDT" ? resolveTokenizedEquityTicker(base, "binance") : null;
+  const canonName = tokenizedEq ? canonicalAssetDisplayName(tokenizedEq) : quote === "USDT" ? canonicalAssetDisplayName(base) : null;
   return {
     symbol,
     base,
