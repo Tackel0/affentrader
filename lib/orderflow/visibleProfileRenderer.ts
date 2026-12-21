@@ -42,16 +42,34 @@ export function paintVisibleProfile(ctx: CanvasRenderingContext2D, args: Rendere
         ? fixedProfileRaster(profile, edges, bounds, transform) : undefined;
       const histogram = raster?.profile ?? profile;
       const maximum = raster?.profile.maxTotal ?? visibleMax;
-      histogram.rows.forEach((row, index) => {
-        const band = raster ? profileBand(raster.yEdges[index], raster.yEdges[index + 1], bounds) : bands[index];
-        const total = row.up + row.down;
-        if (!band || !(total > 0)) return;
-        const { top, height } = band;
-        const size = total / maximum * width, up = row.up / total * size, x = coords.width - size;
-        ctx.globalAlpha = index >= histogram.vaFrom && index <= histogram.vaTo ? .62 : .28;
-        if (up > 0) { ctx.fillStyle = style.upColor; ctx.fillRect(x, top, up, height); }
-        if (size > up) { ctx.fillStyle = style.downColor; ctx.fillRect(x + up, top, size - up, height); }
-      });
+      if (style.showHistogram) {
+        histogram.rows.forEach((row, index) => {
+          const band = raster ? profileBand(raster.yEdges[index], raster.yEdges[index + 1], bounds) : bands[index];
+          const total = row.up + row.down;
+          if (!band || !(total > 0)) return;
+          const { top, height } = band;
+          const size = total / maximum * width, up = row.up / total * size, x = coords.width - size;
+          ctx.globalAlpha = !style.showValueArea ? .52 : index >= histogram.vaFrom && index <= histogram.vaTo ? .62 : .28;
+          if (up > 0) { ctx.fillStyle = style.upColor; ctx.fillRect(x, top, up, height); }
+          if (size > up) { ctx.fillStyle = style.downColor; ctx.fillRect(x + up, top, size - up, height); }
+        });
+      }
+      if (style.showValueAreaLines && profile.edges.length > profile.vaTo + 1) {
+        ctx.save?.();
+        ctx.strokeStyle = theme.textColor;
+        ctx.globalAlpha = .45;
+        ctx.lineWidth = 1;
+        ctx.setLineDash?.([4, 4]);
+        for (const edgePrice of [profile.edges[profile.vaFrom], profile.edges[profile.vaTo + 1]]) {
+          const y = project(edgePrice);
+          if (!Number.isFinite(y) || y < bounds.top || y > bounds.top + bounds.height) continue;
+          ctx.beginPath?.();
+          ctx.moveTo?.(coords.width - width, Math.floor(y) + .5);
+          ctx.lineTo?.(coords.width, Math.floor(y) + .5);
+          ctx.stroke?.();
+        }
+        ctx.restore?.();
+      }
       if (style.showPoc) {
         ctx.globalAlpha = .9; ctx.strokeStyle = theme.textColor; ctx.lineWidth = 1;
         const band = bands[profile.poc];
@@ -62,7 +80,7 @@ export function paintVisibleProfile(ctx: CanvasRenderingContext2D, args: Rendere
           ctx.fillRect(coords.width - width, band.top, width, band.height);
         }
       }
-      if (profile.rows.length >= 8 && profile.nodes?.length) {
+      if ((style.showHvn || style.showLvn) && profile.rows.length >= 8 && profile.nodes?.length) {
         ctx.save();
         ctx.font = "600 9px ui-monospace, monospace";
         ctx.textAlign = "right";
@@ -70,9 +88,10 @@ export function paintVisibleProfile(ctx: CanvasRenderingContext2D, args: Rendere
         ctx.setLineDash([4, 3]);
         const nodeLabels: Array<{ y: number; color: string; kind: string }> = [];
         for (const node of profile.nodes.slice(0, 6)) {
+          if (node.kind === "HVN" ? !style.showHvn : !style.showLvn) continue;
           const y = project(profileNodeCenter(profile, node.price));
           if (!Number.isFinite(y) || y < bounds.top + 8 || y > bounds.top + bounds.height - 8) continue;
-          const color = node.kind === "HVN" ? "#38bdf8" : "#f59e0b";
+          const color = node.kind === "HVN" ? style.hvnColor : style.lvnColor;
           ctx.globalAlpha = node.kind === "HVN" ? .55 : .65;
           ctx.strokeStyle = color;
           ctx.lineWidth = 1;
@@ -82,12 +101,14 @@ export function paintVisibleProfile(ctx: CanvasRenderingContext2D, args: Rendere
           ctx.stroke();
           nodeLabels.push({ y: y - 6, color, kind: node.kind });
         }
-        placeProfileLabels(nodeLabels, bounds, 13);
-        ctx.globalAlpha = .9;
-        for (const nl of nodeLabels) {
-          if (ctx.measureText(nl.kind).width + 6 > width) continue;
-          ctx.fillStyle = nl.color;
-          ctx.fillText(nl.kind, coords.width - 3, nl.y);
+        if (style.showNodeLabels && nodeLabels.length) {
+          placeProfileLabels(nodeLabels, bounds, 13);
+          ctx.globalAlpha = .9;
+          for (const nl of nodeLabels) {
+            if (ctx.measureText(nl.kind).width + 6 > width) continue;
+            ctx.fillStyle = nl.color;
+            ctx.fillText(nl.kind, coords.width - 3, nl.y);
+          }
         }
         ctx.restore();
       }

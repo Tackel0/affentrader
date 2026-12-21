@@ -61,7 +61,12 @@ describe("fixed and visible OHLCV range profiles", () => {
   it("retains native schema and suppresses payloads while suspended or stopped", () => {
     const descriptor = visibleProfileDescriptor(), native = descriptor.create(), pushData = vi.fn();
     const context = { id: "native-vrvp", pushData, emit: vi.fn() } as unknown as NativeIndicatorContext;
-    expect(descriptor.inputsSchema().map(row => row.key)).toEqual(["rows", "widthPct", "upColor", "downColor", "showPoc", "valueAreaPct", "volumeSource"]);
+    expect(descriptor.inputsSchema().map(row => row.key)).toEqual([
+      "rows", "widthPct", "valueAreaPct", "volumeSource",
+      "showHistogram", "showPoc", "showValueArea", "showValueAreaLines",
+      "showHvn", "showLvn", "showNodeLabels",
+      "upColor", "downColor", "hvnColor", "lvnColor",
+    ]);
     native.setInputs({ rows: 4 }); expect(pushData).not.toHaveBeenCalled();
     native.start(context, { rows: 8 }); expect(pushData).toHaveBeenLastCalledWith({ rows: 8, __afProfileId: "native-vrvp" });
     native.suspend(); expect(pushData).toHaveBeenLastCalledWith(null); native.setInputs({ rows: 12 }); expect(pushData).toHaveBeenCalledTimes(2);
@@ -116,7 +121,7 @@ it.each([320, 768, 1440])("centers volume nodes on their bands and contains labe
       measureText: () => ({ width: 18 }),
     } as unknown as CanvasRenderingContext2D;
     const priceToY = (p: number) => top + (inverted ? p : 10 - p) * height / 10;
-    const view = { data: { rows: 10, widthPct }, bars, bounds: { top, height },
+    const view = { data: { rows: 10, widthPct, showHvn: true, showLvn: true }, bars, bounds: { top, height },
       coords: { width, visibleLogicalRange: () => ({ from: 0, to: 2 }), priceToY },
       scale: {}, theme: { textColor: "#fff" } } as unknown as RendererLayerArgs;
     const snapshot = paintVisibleProfile(ctx, view, new VisibleProfileCache(), undefined, undefined, () => true);
@@ -128,6 +133,47 @@ it.each([320, 768, 1440])("centers volume nodes on their bands and contains labe
     expect(labels).toHaveLength(width * widthPct / 100 < 24 ? 0 : height === 400 ? 3 : 2);
     expect(labels.every(y => y >= top + 8 && y <= top + height - 8)).toBe(true);
   }
+});
+
+it("lets VPVR toggle HVN, LVN, node labels, histogram, and value area lines independently", () => {
+  const bars = [bar(0, 0, 10), bar(60000, 2.5, 2.5, 100), bar(120000, 7.5, 7.5, 90)];
+  const paint = (data: Record<string, unknown>) => {
+    const lines: number[] = [], labels: string[] = [], rects: number[][] = [];
+    const ctx = {
+      save() {}, restore() {}, setLineDash() {}, beginPath() {}, stroke() {}, lineTo() {}, strokeRect() {},
+      fillRect: (...r: number[]) => rects.push(r),
+      moveTo: (_x: number, y: number) => lines.push(y),
+      fillText: (text: string) => labels.push(text),
+      measureText: () => ({ width: 18 }),
+    } as unknown as CanvasRenderingContext2D;
+    const view = { data: { rows: 10, widthPct: 30, ...data }, bars, bounds: { top: 0, height: 400 },
+      coords: { width: 800, visibleLogicalRange: () => ({ from: 0, to: 2 }), priceToY: (p: number) => (10 - p) * 40 },
+      scale: {}, theme: { textColor: "#fff" } } as unknown as RendererLayerArgs;
+    paintVisibleProfile(ctx, view, new VisibleProfileCache(), undefined, undefined, () => true);
+    return { lines, labels, rects };
+  };
+
+  // Defaults keep HVN & LVN off for a clean chart
+  expect(paint({}).lines).toHaveLength(0);
+  expect(paint({}).labels).toHaveLength(0);
+
+  // HVN-only vs LVN-only vs labels off
+  const hvnOnly = paint({ showHvn: true, showLvn: false });
+  expect(hvnOnly.labels.every(l => l === "HVN")).toBe(true);
+  expect(hvnOnly.labels.length).toBeGreaterThan(0);
+
+  const lvnOnly = paint({ showHvn: false, showLvn: true });
+  expect(lvnOnly.labels.every(l => l === "LVN")).toBe(true);
+  expect(lvnOnly.labels.length).toBeGreaterThan(0);
+
+  const noLabels = paint({ showHvn: true, showLvn: true, showNodeLabels: false });
+  expect(noLabels.lines).toHaveLength(3);
+  expect(noLabels.labels).toHaveLength(0);
+
+  // Value area lines & histogram toggle
+  const vaLines = paint({ showHistogram: false, showValueAreaLines: true });
+  expect(vaLines.rects).toHaveLength(0);
+  expect(vaLines.lines).toHaveLength(2);
 });
 
 it.each([360, 390, 768, 1440])("scales visible price bands without moving the actual POC at %ipx", width => {

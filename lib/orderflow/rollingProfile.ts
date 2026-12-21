@@ -49,7 +49,8 @@ export class RollingProfileCache {
       model.sessions.push({ start: from, end: to, date: new Date(from).toISOString().slice(0, 10), step: p.rowH, rows,
         rowGrid: p.centers.map((center, index) => ({ index, lower: p.edges[index], upper: p.edges[index + 1], center })),
         valueArea: { poc: p.poc, low: p.vaFrom, high: p.vaTo, total: result.total, volume: rows.slice(p.vaFrom, p.vaTo + 1).reduce((sum, row) => sum + row.total, 0) },
-        firstTrade: result.firstTrade!, lastTrade: result.lastTrade!, tradeCount: result.executions! });
+        firstTrade: result.firstTrade!, lastTrade: result.lastTrade!, tradeCount: result.executions!,
+        ...(p.nodes?.length ? { nodes: p.nodes } : {}) });
     }
     return { model, bars: selected.length, requested: style.bars, from, to };
   }

@@ -14,17 +14,19 @@ export interface VolumeProfilePreferences extends SessionClock {
   volumeMode: "Buy/Sell" | "Total" | "Delta";
   showHistogram: boolean; showPoc: boolean; showValueArea: boolean; showLabels: boolean;
   showNodes?: boolean;
+  showHvn?: boolean; showLvn?: boolean;
   buyColor: string; sellColor: string; outsideBuyColor: string; outsideSellColor: string; pocColor: string; valueLineColor: string;
+  hvnColor?: string; lvnColor?: string;
 }
 export const defaultVolumeProfile = (): VolumeProfilePreferences => ({
   sessionPeriod: "Day", tradingHours: "Full day", customStart: 0, customEnd: 0, sessionZone: "UTC", sessionStartMinutes: 0, sessionMinutes: 1440, weekdaysOnly: false,
   rows: 24, rowSize: 0, valueAreaPercent: 70, widthPercent: 30, placement: "Session start", volumeMode: "Buy/Sell",
-  showHistogram: true, showPoc: true, showValueArea: true, showLabels: true, showNodes: false, extendPoc: false, showDevelopingPoc: false, showDevelopingValueArea: false,
-  buyColor: "#2962ff", sellColor: "#f7b955", outsideBuyColor: "#434651", outsideSellColor: "#787b86", pocColor: "#f23645", valueLineColor: "#9598a1",
+  showHistogram: true, showPoc: true, showValueArea: true, showLabels: true, showNodes: false, showHvn: false, showLvn: false, extendPoc: false, showDevelopingPoc: false, showDevelopingValueArea: false,
+  buyColor: "#2962ff", sellColor: "#f7b955", outsideBuyColor: "#434651", outsideSellColor: "#787b86", pocColor: "#f23645", valueLineColor: "#9598a1", hvnColor: "#38bdf8", lvnColor: "#f59e0b",
 });
 const numeric = { rows: [2, 500], rowSize: [0, 1e9], valueAreaPercent: [1, 100], widthPercent: [5, 100], sessionStartMinutes: [0, 1439], sessionMinutes: [1, 1440] } as const;
-const flags = ["weekdaysOnly", "showHistogram", "showPoc", "showValueArea", "showLabels", "showNodes", "extendPoc", "showDevelopingPoc", "showDevelopingValueArea"] as const;
-const colors = ["buyColor", "sellColor", "outsideBuyColor", "outsideSellColor", "pocColor", "valueLineColor"] as const;
+const flags = ["weekdaysOnly", "showHistogram", "showPoc", "showValueArea", "showLabels", "showNodes", "showHvn", "showLvn", "extendPoc", "showDevelopingPoc", "showDevelopingValueArea"] as const;
+const colors = ["buyColor", "sellColor", "outsideBuyColor", "outsideSellColor", "pocColor", "valueLineColor", "hvnColor", "lvnColor"] as const;
 export function resolveVolumeProfile(values: Record<string, unknown>): VolumeProfilePreferences {
   const result = defaultVolumeProfile();
   if (values.tradingHours !== undefined) {
@@ -46,6 +48,11 @@ export function resolveVolumeProfile(values: Record<string, unknown>): VolumePro
     result[key] = value;
   }
   for (const key of flags) if (typeof values[key] === "boolean") result[key] = values[key];
+  // Backward compatibility: legacy workspaces with showNodes: true enable both HVN & LVN unless explicitly overridden.
+  if (values.showNodes === true) {
+    if (values.showHvn === undefined) result.showHvn = true;
+    if (values.showLvn === undefined) result.showLvn = true;
+  }
   for (const key of colors) if (typeof values[key] === "string" && /^#[0-9a-f]{6}$/i.test(values[key])) result[key] = values[key];
   if (typeof values.sessionZone === "string") {
     if (!isValidZone(values.sessionZone) || values.sessionZone.length > 64) throw new Error("Choose a valid session time zone.");
@@ -76,10 +83,11 @@ export function volumeProfileInputs(): InputSchema[] {
     input("widthPercent", "Profile width (%)", "int", { min: 5, max: 100, tab: "Style" }),
     ...(["showHistogram", "showPoc", "showValueArea", "showLabels"] as const).map((key, i) => input(key, ["Histogram", "Point of control", "Value area lines", "Labels"][i], "bool", { tab: "Style" })),
     input("extendPoc", "Extend POC until broken", "bool", { tab: "Style" }),
-    input("showNodes", "HVN / LVN nodes", "bool", { tab: "Style" }),
+    input("showHvn", "High Volume Nodes (HVN)", "bool", { tab: "Style" }),
+    input("showLvn", "Low Volume Nodes (LVN)", "bool", { tab: "Style" }),
     input("showDevelopingPoc", "Developing POC", "bool", { tab: "Style" }),
     input("showDevelopingValueArea", "Developing VA", "bool", { tab: "Style" }),
-    ...colors.map((key, i) => input(key, ["Value area buy", "Value area sell", "Outside buy", "Outside sell", "POC color", "Value area line color"][i], "color", { tab: "Style" })),
+    ...colors.map((key, i) => input(key, ["Value area buy", "Value area sell", "Outside buy", "Outside sell", "POC color", "Value area line color", "HVN color", "LVN color"][i], "color", { tab: "Style" })),
   ];
 }
 export function volumeProfileInputVisible(key: string, values: Record<string, unknown>): boolean {

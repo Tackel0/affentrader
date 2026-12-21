@@ -6,8 +6,40 @@ import { ExecutionRangeProfileCache } from "./executionRangeProfile";
 import { BackgroundProfile } from "./backgroundProfile";
 import type { RangeVolumeSource } from "./executionRangeSource";
 
-export interface VisibleProfileSettings { rows: number; widthPct: number; valueAreaPct: number; upColor: string; downColor: string; showPoc: boolean; volumeSource: RangeVolumeSource }
-export const defaultVisibleProfile = (): VisibleProfileSettings => ({ rows: 24, widthPct: 30, valueAreaPct: 70, upColor: "#2962ff", downColor: "#f23645", showPoc: true, volumeSource: "OHLCV estimate" });
+export interface VisibleProfileSettings {
+  rows: number;
+  widthPct: number;
+  valueAreaPct: number;
+  upColor: string;
+  downColor: string;
+  showHistogram: boolean;
+  showPoc: boolean;
+  showValueArea: boolean;
+  showValueAreaLines: boolean;
+  showHvn: boolean;
+  showLvn: boolean;
+  showNodeLabels: boolean;
+  hvnColor: string;
+  lvnColor: string;
+  volumeSource: RangeVolumeSource;
+}
+export const defaultVisibleProfile = (): VisibleProfileSettings => ({
+  rows: 24,
+  widthPct: 30,
+  valueAreaPct: 70,
+  upColor: "#2962ff",
+  downColor: "#f23645",
+  showHistogram: true,
+  showPoc: true,
+  showValueArea: true,
+  showValueAreaLines: false,
+  showHvn: false,
+  showLvn: false,
+  showNodeLabels: true,
+  hvnColor: "#38bdf8",
+  lvnColor: "#f59e0b",
+  volumeSource: "OHLCV estimate",
+});
 export function visibleProfileSettings(values: Record<string, unknown>): VisibleProfileSettings {
   const result = defaultVisibleProfile();
   for (const [key, min, max] of [["rows", 2, 400], ["widthPct", 5, 90], ["valueAreaPct", 0, 100]] as const) {
@@ -15,8 +47,10 @@ export function visibleProfileSettings(values: Record<string, unknown>): Visible
     if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(value) || value < min || value > max) throw new Error(`Choose ${key} between ${min} and ${max}.`);
     result[key] = value;
   }
-  for (const key of ["upColor", "downColor"] as const) if (validChartColor(values[key])) result[key] = values[key];
-  if (typeof values.showPoc === "boolean") result.showPoc = values.showPoc;
+  for (const key of ["upColor", "downColor", "hvnColor", "lvnColor"] as const) if (validChartColor(values[key])) result[key] = values[key];
+  for (const key of ["showHistogram", "showPoc", "showValueArea", "showValueAreaLines", "showHvn", "showLvn", "showNodeLabels"] as const) {
+    if (typeof values[key] === "boolean") result[key] = values[key];
+  }
   if (values.volumeSource !== undefined && values.volumeSource !== "OHLCV estimate" && values.volumeSource !== "Classified executions") throw new Error("Choose an available range-profile volume source.");
   if (values.volumeSource === "Classified executions") result.volumeSource = values.volumeSource;
   return result;

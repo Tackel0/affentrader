@@ -98,16 +98,19 @@ export function paintVolumeProfiles(ctx: CanvasRenderingContext2D, args: Rendere
       line(session.rows[session.valueArea.low].price, style.valueLineColor, "VAL");
       line(session.rowGrid?.[session.valueArea.high]?.upper ?? session.rows[session.valueArea.high].price + session.step, style.valueLineColor, "VAH");
     }
-    if (style.showNodes && session.nodes?.length) {
+    const drawHvn = style.showHvn ?? style.showNodes ?? false;
+    const drawLvn = style.showLvn ?? style.showNodes ?? false;
+    if ((drawHvn || drawLvn) && session.nodes?.length) {
       ctx.save();
       ctx.setLineDash([3, 3]);
       ctx.lineWidth = 1;
       for (const node of session.nodes.slice(0, 6)) {
+        if (node.kind === "HVN" ? !drawHvn : !drawLvn) continue;
         const nodePrice = node.price + session.step / 2;
         if (primaryPrices.some(p => Math.abs(p - nodePrice) <= session.step * 0.75)) continue;
         const y = coords.priceToY(nodePrice, scale, bounds);
         if (!Number.isFinite(y) || y < bounds.top + 8 || y > bounds.top + bounds.height - 8) continue;
-        const color = node.kind === "HVN" ? "#38bdf8" : "#f59e0b";
+        const color = node.kind === "HVN" ? (style.hvnColor ?? "#38bdf8") : (style.lvnColor ?? "#f59e0b");
         ctx.strokeStyle = color;
         ctx.globalAlpha = node.kind === "HVN" ? .55 : .65;
         ctx.beginPath();
