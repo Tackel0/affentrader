@@ -31,6 +31,8 @@ import {
   searchVenue,
   type SearchRow as Row,
 } from "@/lib/market/symbolSearch";
+import { resolveTokenizedEquityTicker } from "@/lib/assetIcon";
+import { aliasesForCanonicalTicker, canonicalAssetDisplayName } from "@/lib/market/symbolAliases";
 import type { YahooSearchHit } from "@/lib/market/yahoo";
 import type { AssetCategory, MarketSymbol } from "@/types/trading";
 import { Modal, AssetBadge } from "./ui";
@@ -144,7 +146,8 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
   }, []);
   // Enter starts the relevant catalogs immediately instead of waiting for debounce.
   const hasQuery = Boolean(debounced || venue || pendingEnter || (seed && query === seed));
-  const needsPerps = sources.includes("hyperliquid") && (market === "perps" || (market === "all" && hasQuery));
+  const crossStockSearch = Boolean(debounced.trim()) && market === "stock" && !alpaca(market) && !noEquitySource && !venue && exchange === "all";
+  const needsPerps = sources.includes("hyperliquid") && (market === "perps" || ((market === "all" || crossStockSearch) && hasQuery));
   useEffect(() => {
     if (!needsPerps) return;
     let cancelled = false;
@@ -157,7 +160,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     return () => { cancelled = true; };
   }, [needsPerps, perpsRetry]);
   const needsSnapshots = (sources.includes("binance") || sources.includes("kraken"))
-    && (market === "all" || market === "crypto");
+    && (market === "all" || market === "crypto" || crossStockSearch);
   useEffect(() => {
     if (!needsSnapshots) return;
     let cancelled = false;
@@ -168,7 +171,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     });
     return () => { cancelled = true; };
   }, [needsSnapshots]);
-  const needsBybit = sources.includes("bybit") && (hasQuery && (market === "all" || market === "crypto") || market === "perps");
+  const needsBybit = sources.includes("bybit") && (hasQuery && (market === "all" || market === "crypto" || crossStockSearch) || market === "perps");
   useEffect(() => {
     if (!needsBybit) return;
     let cancelled = false;
@@ -189,63 +192,173 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
     const text = debounced.trim();
     if (!searchYahoo || !text) return;
     const abort = new AbortController();
-    void yahooSearch(text, (input, init) => fetch(input, { ...init, signal: init?.signal
-      ? AbortSignal.any([init.signal, abort.signal]) : abort.signal }))
-      .then(hits => { if (!abort.signal.aborted) setRemote({ query: text, hits }); })
+    const abortableFetch: typeof fetch = (input, init) => fetch(input, { ...init, signal: init?.signal
+      ? AbortSignal.any([init.signal, abort.signal]) : abort.signal });
+    // If user searches a known ticker (e.g. "NVDA"), also query its company name ("NVIDIA") so
+    // international/regional listings with different tickers (e.g. Xetra NVD.DE) are discovered too.
+    const rawAliasName = canonicalAssetDisplayName(text)?.replace(/\s*\(.*?\)\s*/g, "").trim();
+    const altQuery =
+      rawAliasName &&
+      rawAliasName.length >= 3 &&
+      rawAliasName.toUpperCase() !== text.toUpperCase() &&
+      !text.includes(" ")
+        ? rawAliasName
+        : null;
+    const requests = altQuery
+      ? [
+          yahooSearch(text, abortableFetch),
+          yahooSearch(altQuery, abortableFetch).catch(() => [] as YahooSearchHit[]),
+        ]
+      : [yahooSearch(text, abortableFetch)];
+    void Promise.all(requests)
+      .then((groups) => {
+        if (abort.signal.aborted) return;
+        const merged = new Map<string, YahooSearchHit>();
+        for (const hits of groups) {
+          for (const hit of hits) {
+            if (!merged.has(hit.symbol)) merged.set(hit.symbol, hit);
+          }
+        }
+        setRemote({ query: text, hits: [...merged.values()] });
+      })
       .catch(() => { if (!abort.signal.aborted) setRemote({ query: text, hits: [] }); });
     return () => abort.abort();
   }, [searchYahoo, debounced]);
 
   const perpRows = useMemo<Row[]>(() => perps
     .filter(a => market !== "perps" || dex === "all" || (dex === "main" ? !a.dex : a.dex === dex))
-    .map(a => ({
-      symbol: a.symbol, base: a.name, name: `${a.name} perpetual`,
-      venue: a.dex ? `Hyperliquid · ${a.dexName} · Perp` : "Hyperliquid · Perp",
-      quote: "USD", type: "future", realTime: true, price: a.mark, turnover: a.volume,
-    })), [perps, dex, market]);
+    .map(a => {
+      const tokenizedEq = resolveTokenizedEquityTicker(a.name, "hyperliquid");
+      const canon = tokenizedEq ?? a.name.toUpperCase();
+      const displayName = canonicalAssetDisplayName(canon);
+      return {
+        symbol: a.symbol,
+        base: a.name,
+        canonicalBase: tokenizedEq ?? undefined,
+        aliases: aliasesForCanonicalTicker(canon),
+        name: displayName ? `${displayName} · Perpetual` : `${a.name} perpetual`,
+        venue: a.dex ? `Hyperliquid · ${a.dexName} · Perp` : "Hyperliquid · Perp",
+        quote: "USD",
+        type: tokenizedEq ? "stock" : "future",
+        realTime: true,
+        price: a.mark,
+        turnover: a.volume,
+      };
+    }), [perps, dex, market]);
   const dexes = useMemo(() => [...new Map(perps.filter(a => a.dex).map(a => [a.dex, a.dexName])).entries()], [perps]);
   const crypto = useMemo<Row[]>(() => catalog
     .filter(s => market !== "crypto" || category === "All" || s.category === category)
     .map(s => {
       const token = binanceEquity(s.base);
+      const tokenizedEq = resolveTokenizedEquityTicker(s.base, "binance") ?? token?.ticker ?? null;
+      if (tokenizedEq) {
+        const displayName = canonicalAssetDisplayName(tokenizedEq) ?? token?.name;
+        const aliasList = [...new Set([...aliasesForCanonicalTicker(tokenizedEq), ...(token?.aliases ?? [])])];
+        return {
+          symbol: s.symbol,
+          base: s.base,
+          canonicalBase: tokenizedEq,
+          aliases: aliasList,
+          name: displayName ? `${displayName} · Tokenized Stock` : `${tokenizedEq} · Tokenized Stock`,
+          venue: "Binance · Tokenized",
+          quote: "USDT",
+          type: "stock",
+          realTime: true,
+          ...snapshots?.binance.get(s.symbol),
+        };
+      }
       return {
-        symbol: s.symbol, base: s.base, name: token?.name ?? s.name, aliases: token?.aliases,
-        venue: token ? "Binance · Spot · Token" : "Binance · Spot", quote: "USDT",
-        realTime: true, ...snapshots?.binance.get(s.symbol),
+        symbol: s.symbol,
+        base: s.base,
+        aliases: aliasesForCanonicalTicker(s.base),
+        name: s.name,
+        venue: "Binance · Spot",
+        quote: "USDT",
+        realTime: true,
+        ...snapshots?.binance.get(s.symbol),
       };
     }), [catalog, category, market, snapshots]);
   const krakenRows = useMemo<Row[]>(() => (market !== "crypto" || category === "All" ? [
     ...new Set([...DEFAULT_KRAKEN_PAIRS, ...(snapshots?.kraken.keys() ?? [])]),
   ].map(pair => {
     const [base, quote] = pair.split("/");
-    return { symbol: `KRK:${pair}`, base, name: `${base} / ${quote}`, venue: "Kraken · Spot", quote,
-      realTime: true, ...snapshots?.kraken.get(pair) };
+    const tokenizedEq = resolveTokenizedEquityTicker(base, "kraken");
+    const displayName = tokenizedEq ? canonicalAssetDisplayName(tokenizedEq) : null;
+    return {
+      symbol: `KRK:${pair}`,
+      base,
+      canonicalBase: tokenizedEq ?? undefined,
+      aliases: tokenizedEq ? aliasesForCanonicalTicker(tokenizedEq) : aliasesForCanonicalTicker(base),
+      name: displayName ? `${displayName} · Tokenized Stock` : `${base} / ${quote}`,
+      venue: tokenizedEq ? "Kraken · Tokenized" : "Kraken · Spot",
+      quote,
+      type: tokenizedEq ? "stock" : "crypto",
+      realTime: true,
+      ...snapshots?.kraken.get(pair),
+    };
   }) : []), [category, market, snapshots]);
   const bybitRows = useMemo<Row[]>(() => bybit
-    .filter(({ category: kind }) => market === "all" || (market === "crypto" && kind === "spot" && category === "All")
+    .filter(({ category: kind }) => market === "all" || crossStockSearch || (market === "crypto" && kind === "spot" && category === "All")
       || (market === "perps" && kind === "linear" && (dex === "all" || dex === BYBIT_PERPS)))
-    .map(({ ticker, category: kind }) => ({
-      symbol: bybitSymbol(kind, ticker.pair), base: ticker.pair.replace(STABLE_QUOTE, ""),
-      name: ticker.pair, venue: kind === "spot" ? "Bybit · Spot" : "Bybit · Perp",
-      quote: spotQuoteCurrency(ticker.pair), type: kind === "spot" ? "crypto" : "future",
-      price: ticker.price, turnover: ticker.turnover, realTime: true,
-    })), [bybit, category, dex, market]);
+    .map(({ ticker, category: kind }) => {
+      const base = ticker.pair.replace(STABLE_QUOTE, "");
+      const tokenizedEq = resolveTokenizedEquityTicker(base, "bybit");
+      const canon = tokenizedEq ?? base;
+      const displayName = tokenizedEq ? canonicalAssetDisplayName(tokenizedEq) : null;
+      return {
+        symbol: bybitSymbol(kind, ticker.pair),
+        base,
+        canonicalBase: tokenizedEq ?? undefined,
+        aliases: aliasesForCanonicalTicker(canon),
+        name: tokenizedEq && displayName
+          ? `${displayName} · ${kind === "spot" ? "Tokenized Stock" : "Perpetual"}`
+          : ticker.pair,
+        venue: kind === "spot" ? (tokenizedEq ? "Bybit · Tokenized" : "Bybit · Spot") : "Bybit · Perp",
+        quote: spotQuoteCurrency(ticker.pair),
+        type: tokenizedEq ? "stock" : kind === "spot" ? "crypto" : "future",
+        price: ticker.price,
+        turnover: ticker.turnover,
+        realTime: true,
+      };
+    }), [bybit, category, dex, market, crossStockSearch]);
 
   const listings = useMemo<Row[]>(() => {
     if (market === "crypto" || market === "perps") return [];
-    const listings = market === "all" ? Object.entries(POPULAR).flatMap(([kind, rows]) =>
+    const baseListings = market === "all" ? Object.entries(POPULAR).flatMap(([kind, rows]) =>
       rows.map(row => ({ ...row, type: TYPE_FOR_TAB[kind as keyof typeof TYPE_FOR_TAB] }))) :
       ((market === "stock" || market === "etf") && exchange !== "all" && exchange !== "us" ?
         POPULAR_BY_EXCHANGE[exchange] ?? [] : POPULAR[market])
         .map(row => ({ ...row, type: TYPE_FOR_TAB[market] }));
     const hits = remote.query === debounced.trim() ? remote.hits : [];
     return [
-      ...listings.map(row => ({ ...yahooRow({ ...row, symbol: row.ticker }), quote: row.currency })),
+      ...baseListings.map(row => ({ ...yahooRow({ ...row, symbol: row.ticker }), quote: row.currency })),
       ...hits.filter(hit => isYahooTicker(hit.symbol)).map(yahooRow),
     ].filter(row => (market === "all" || row.type === TYPE_FOR_TAB[market] || (market === "stock" && row.type === "other"))
       && (market === "all" || exchange === "all" || (market !== "stock" && market !== "etf")
         || exchangeOfTicker(tickerOf(row.symbol)).id === exchange));
   }, [market, exchange, remote, debounced]);
+
+  const crossTickers = useMemo(() => {
+    if (remote.query !== debounced.trim() || !remote.hits.length) return [] as string[];
+    const qLower = debounced.trim().toLowerCase();
+    const qUpper = debounced.trim().toUpperCase();
+    const out = new Set<string>();
+    for (const hit of remote.hits) {
+      if (hit.type !== "stock" && hit.type !== "etf") continue;
+      const stem = hit.symbol.replace(/\.[A-Z]{1,4}$/i, "").toUpperCase();
+      if (stem.length < 2 || stem.length > 6) continue;
+      const nameLower = hit.name.toLowerCase();
+      // Link live Yahoo stocks whose name or ticker matches the query so ANY global company name
+      // automatically discovers matching Binance/Hyperliquid/Bybit/Kraken tokenized equities —
+      // without promoting leveraged/derivative ETFs (e.g. NVDL, NVDY) into Score-0 canonical tickers.
+      if (hit.type === "stock") {
+        if (stem === qUpper || nameLower.includes(qLower)) out.add(stem);
+      } else if (stem === qUpper || (qLower.length >= 4 && nameLower.startsWith(qLower))) {
+        out.add(stem);
+      }
+    }
+    return [...out];
+  }, [remote, debounced]);
 
   const equityRows = useMemo<Row[]>(() => (
     alpaca(market) || (market === "all" && alpacaEnabled)
@@ -260,15 +373,22 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
       name: "US ticker · availability requires provider confirmation", venue: equityVenue, quote: "USD",
     } : null
   ), [alpaca, market, debounced, equitySymbol, equityVenue]);
+  const tokenizedEquityRows = useMemo<Row[]>(() => (
+    crossStockSearch
+      ? [...crypto, ...krakenRows, ...perpRows, ...bybitRows].filter(r => Boolean(r.canonicalBase))
+      : []
+  ), [crossStockSearch, crypto, krakenRows, perpRows, bybitRows]);
   const results = useMemo(() => rankedSearchRows(
     market === "all" ? [...crypto, ...krakenRows, ...perpRows, ...bybitRows, ...listings, ...equityRows] :
     market === "crypto" ? [...crypto, ...krakenRows, ...bybitRows] :
     market === "perps" ? [...perpRows, ...bybitRows] :
-    alpaca(market) ? [...(direct ? [direct] : []), ...equityRows] : listings,
+    alpaca(market) ? [...(direct ? [direct] : []), ...equityRows] :
+    crossStockSearch ? [...tokenizedEquityRows, ...listings] : listings,
     term,
     150,
     { ...searchPreferences, enabledExchanges: sources },
-  ), [market, crypto, krakenRows, perpRows, bybitRows, listings, equityRows, alpaca, direct, term, sources, searchPreferences]);
+    crossTickers,
+  ), [market, crypto, krakenRows, perpRows, bybitRows, listings, equityRows, alpaca, direct, crossStockSearch, tokenizedEquityRows, term, sources, searchPreferences, crossTickers]);
 
   useEffect(() => {
     setActiveSymbol(undefined);
@@ -468,8 +588,9 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
         >
           <SlidersHorizontal size={14} />
           <span className="search-venue-summary">
-            Börsen: {allExchangesEnabled ? "Alle" : `${searchPreferences.enabledExchanges.length}/${SEARCH_EXCHANGES.length}`}
-            {isDefaultPriority ? " · 24h-Umsatz" : activePriorityPreview ? ` · Priorität: ${activePriorityPreview}` : ""}
+            {allExchangesEnabled && isDefaultPriority
+              ? "Börsen & Priorität"
+              : `Börsen: ${allExchangesEnabled ? "Alle" : `${searchPreferences.enabledExchanges.length}/${SEARCH_EXCHANGES.length}`}${activePriorityPreview ? ` · ${activePriorityPreview}` : ""}`}
           </span>
         </button>
         {(!allExchangesEnabled || !isDefaultPriority) ? (
@@ -615,8 +736,8 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
         </div>
       ) : null}
       <div className="search-caption">
-        <span>SYMBOL / NAME</span>
-        <span>{market === "all" ? "PRICE" : market === "crypto" ? "SPOT" : market === "perps" ? "PERPETUAL" : noEquitySource ? "" : alpaca(market) ? `${equityVenue.toUpperCase()} · ALPACA KEY REQUIRED` : "YAHOO FINANCE · DELAYED"}</span>
+        <span>{term ? `TREFFER (${results.length})` : "SYMBOL / NAME"}</span>
+        <span>{market === "all" ? "PRICE" : market === "crypto" ? "SPOT" : market === "perps" ? "PERPETUAL" : noEquitySource ? "" : alpaca(market) ? `${equityVenue.toUpperCase()} · ALPACA KEY REQUIRED` : "ALLE QUELLEN · AKTIEN"}</span>
       </div>
       <div id="symbol-search-results" aria-busy={searching || pendingEnter} className="search-results" ref={resultsRef}>
         {results.map((s, idx) => (
@@ -630,7 +751,7 @@ function SymbolSearchModal({ target }: { target: "chart" | "watchlist" }) {
             onMouseMove={() => { setPendingEnter(false); setActiveSymbol(s.symbol); }}
             onClick={() => choose(s)}
           >
-            <AssetBadge symbol={s.symbol} queuedIcon />
+            <AssetBadge symbol={s.symbol} queuedIcon eager={idx < 16} />
             <span className="asset-copy">
               <strong>
                 {s.base}

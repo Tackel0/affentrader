@@ -12,7 +12,7 @@ import type { Quote } from "@/types/trading";
 
 const { renderBadge, loadCatalog, loadBybit, loadHyperliquid, yahooSearch, snapshot } = vi.hoisted(() => ({
   renderBadge: vi.fn(), loadCatalog: vi.fn(), loadBybit: vi.fn(async () => [] as unknown[]),
-  loadHyperliquid: vi.fn(async () => [] as unknown[]), yahooSearch: vi.fn(async () => [] as unknown[]),
+  loadHyperliquid: vi.fn(async () => [] as unknown[]), yahooSearch: vi.fn(async (_q?: string) => [] as unknown[]),
   snapshot: vi.fn(async () => ({ binance: new Map(), kraken: new Map() })),
 }));
 vi.mock("@/hooks/useSymbolCatalog", () => ({ loadSymbolCatalog: loadCatalog }));
@@ -600,3 +600,72 @@ it.each(["chart", "watchlist"] as const)("waits for competing Kraken turnover on
   expect(useChartStore.getState().symbol).toBe(target === "chart" ? kraken : "ETHUSDT");
   expect(useWatchlistStore.getState().lists[0].symbols).toEqual(target === "chart" ? [] : [kraken]);
 });
+
+it("finds all NVDA / NVIDIA stocks across Binance (*B), Hyperliquid, Bybit (*X & linear), Kraken, and Yahoo (incl. NVD.DE) regardless of ticker or company name query", async () => {
+  loadCatalog.mockResolvedValue([
+    ...SYMBOLS,
+    { symbol: "NVDABUSDT", base: "NVDAB", name: "NVDAB", category: "Layer 1", seedPrice: 135, color: "#76b900" },
+  ]);
+  loadHyperliquid.mockResolvedValue([
+    { symbol: "HL:xyz:NVDA", name: "NVDA", dex: "xyz", dexName: "XYZ", volume: 50_000_000, mark: 135 },
+    { symbol: "HL:xyz:NVDL", name: "NVDL", dex: "xyz", dexName: "XYZ", volume: 18_000_000, mark: 68 },
+  ]);
+  loadBybit.mockResolvedValue([
+    { category: "linear", ticker: { pair: "NVDAUSDT", turnover: 40_000_000, price: 135.2 } },
+    { category: "spot", ticker: { pair: "NVDAXUSDT", turnover: 5_000_000, price: 135.1 } },
+  ]);
+  snapshot.mockResolvedValue({
+    binance: new Map([["NVDABUSDT", { price: 135.3, turnover: 12_000_000 }]]),
+    kraken: new Map([["NVDAX/USD", { price: 135.0, turnover: 2_000_000 }]]),
+  });
+  yahooSearch.mockImplementation(async (q = "") =>
+    q.toLowerCase().includes("nvidia")
+      ? [
+          { symbol: "NVDA", name: "NVIDIA Corporation", exchange: "NASDAQ", type: "stock" },
+          { symbol: "NVD.DE", name: "NVIDIA Corporation", exchange: "XETRA", type: "stock" },
+        ]
+      : [
+          { symbol: "NVDA", name: "NVIDIA Corporation", exchange: "NASDAQ", type: "stock" },
+          { symbol: "NVDL", name: "GraniteShares 2x Long NVDA Daily ETF", exchange: "NASDAQ", type: "etf" },
+        ],
+  );
+
+  useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
+  const { container, getByRole } = render(<SymbolSearch />);
+  const input = getByRole("textbox", { name: "Search symbols" });
+  const textList = () => [...container.querySelectorAll(".symbol-result")].map((r) => r.textContent ?? "");
+
+  // 1. Search by company name "nvidia" -> must surface Binance NVDAB, Hyperliquid, Bybit, Kraken, Yahoo NVDA & Xetra NVD.DE
+  fireEvent.change(input, { target: { value: "nvidia" } });
+  await waitFor(() => {
+    const items = textList();
+    expect(items.some((t) => t.includes("NVDAB") && t.includes("Binance · Tokenized"))).toBe(true);
+    expect(items.some((t) => t.includes("Hyperliquid · XYZ"))).toBe(true);
+    expect(items.some((t) => t.includes("Bybit · Perp"))).toBe(true);
+    expect(items.some((t) => t.includes("Bybit · Tokenized"))).toBe(true);
+    expect(items.some((t) => t.includes("Kraken · Tokenized"))).toBe(true);
+    expect(items.some((t) => t.includes("NASDAQ · Yahoo Finance"))).toBe(true);
+    expect(items.some((t) => t.includes("NVD.DE") && t.includes("XETRA"))).toBe(true);
+    // Exact underlying NVDA on NASDAQ must rank above leveraged 2x ETF NVDL
+    const nasdaqIdx = items.findIndex((t) => t.includes("NASDAQ · Yahoo Finance"));
+    const nvdlIdx = items.findIndex((t) => t.includes("NVDL"));
+    expect(nasdaqIdx).toBeGreaterThanOrEqual(0);
+    expect(nvdlIdx).toBeGreaterThan(nasdaqIdx);
+  });
+
+  // 2. Search by ticker "nvda" -> must ALSO discover international Xetra NVD.DE + all tokenized venues
+  fireEvent.change(input, { target: { value: "nvda" } });
+  await waitFor(() => {
+    const items = textList();
+    expect(items.some((t) => t.includes("NVDAB") && t.includes("Binance · Tokenized"))).toBe(true);
+    expect(items.some((t) => t.includes("Hyperliquid · XYZ"))).toBe(true);
+    expect(items.some((t) => t.includes("Bybit · Tokenized"))).toBe(true);
+    expect(items.some((t) => t.includes("Kraken · Tokenized"))).toBe(true);
+    expect(items.some((t) => t.includes("NVD.DE") && t.includes("XETRA"))).toBe(true);
+    const nasdaqIdx = items.findIndex((t) => t.includes("NASDAQ · Yahoo Finance"));
+    const nvdlIdx = items.findIndex((t) => t.includes("NVDL"));
+    expect(nasdaqIdx).toBeGreaterThanOrEqual(0);
+    expect(nvdlIdx).toBeGreaterThan(nasdaqIdx);
+  });
+});
+

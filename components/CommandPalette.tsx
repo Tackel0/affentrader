@@ -41,6 +41,7 @@ import { SYMBOLS, describeSymbol } from "@/lib/symbols";
 import { isYahooTicker, symbolLabel } from "@/lib/symbolId";
 import { normalizeInterval, parseInterval } from "@/lib/market/intervals";
 import { resolveOptionsTarget } from "@/lib/market/optionsAnalytics";
+import { canonicalAssetDisplayName, expandSearchAliases } from "@/lib/market/symbolAliases";
 import type { BottomTab } from "@/types/trading";
 import { Modal } from "./ui";
 
@@ -143,10 +144,33 @@ function CommandPaletteModal() {
         });
       }
 
+      const aliasMatch = expandSearchAliases(q);
+      const seenSymbols = new Set<string>(matchedCatalog.map((s) => s.symbol));
+      for (const canon of aliasMatch.canonicalTickers.slice(0, 4)) {
+        const displayName = canonicalAssetDisplayName(canon);
+        if (!displayName) continue;
+        const yf = `YF:${canon.replace(/\./g, "-")}`;
+        if (seenSymbols.has(yf) || seenSymbols.has(`${canon}USDT`)) continue;
+        if (isYahooTicker(canon.replace(/\./g, "-"))) {
+          seenSymbols.add(yf);
+          fallbackItems.push({
+            id: `sym-alias-${canon}`,
+            group: "Symbole",
+            label: `${canon} — ${displayName}`,
+            hint: `${yf} · Yahoo Finance`,
+            keywords: `${canon} ${displayName} stock etf yahoo`,
+            icon: Search,
+            run: () => useChartStore.getState().set({ symbol: yf }),
+          });
+        }
+      }
+
       const cleanTicker = qUpper.replace(/^YF:/, "");
       if (
         isYahooTicker(cleanTicker) &&
-        !matchedCatalog.some((s) => s.symbol === `YF:${cleanTicker}` || s.symbol === cleanTicker)
+        !seenSymbols.has(`YF:${cleanTicker}`) &&
+        !seenSymbols.has(cleanTicker) &&
+        aliasMatch.canonicalTickers.length === 0
       ) {
         fallbackItems.push({
           id: `sym-yf-${cleanTicker}`,

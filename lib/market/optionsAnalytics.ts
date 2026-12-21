@@ -257,6 +257,14 @@ function matchKnownTokenizedEquity(candidate: string): string | null {
   if (KNOWN_TOKENIZED_US_EQUITIES.has(candidate) || KNOWN_TOKENIZED_US_EQUITIES.has(norm)) {
     return norm;
   }
+  // Binance tokenized stocks suffix (e.g. NVDAB, TSLAB, AAPLB, SPYB, QQQB, MSTRB, COINB, PLTRB, BRKBB)
+  if (candidate.length >= 3 && candidate.endsWith("B") && !["BNB", "DGB", "TRB", "CKB", "SHIB", "ARB", "BB", "YB"].includes(candidate)) {
+    const stripped = candidate.slice(0, -1);
+    const strippedNorm = normalizeEquityClass(stripped);
+    if (KNOWN_TOKENIZED_US_EQUITIES.has(stripped) || KNOWN_TOKENIZED_US_EQUITIES.has(strippedNorm)) {
+      return strippedNorm;
+    }
+  }
   // Kraken / Bybit / Solana xStocks suffix (e.g. NVDAX, AAPLX, TSLAX, SPYX, QQQX, MSTRX, COINX)
   if (candidate.length >= 3 && candidate.endsWith("X")) {
     const stripped = candidate.slice(0, -1);

@@ -1,5 +1,6 @@
 import { formatVolume } from "@/lib/symbols";
 import { providerOf, tickerOf, type InstrumentType, type Provider } from "@/lib/symbolId";
+import { expandSearchAliases } from "@/lib/market/symbolAliases";
 
 export type SearchExchangeId = Provider;
 
@@ -95,12 +96,15 @@ export function searchExchangeLabel(id: SearchExchangeId, short = false): string
 export interface SearchRow {
   symbol: string;
   base: string;
+  /** Canonical underlying ticker (e.g. "NVDA" for Binance "NVDABUSDT", Bybit "NVDAXUSDT", HL "xyz:NVDA"). */
+  canonicalBase?: string;
+  /** Extra searchable aliases (company names, alternate tickers) for cross-source discovery. */
+  aliases?: readonly string[];
   name: string;
   venue: string;
   quote: string;
   type?: InstrumentType;
   realTime?: boolean;
-  aliases?: readonly string[];
   turnover?: number;
   price?: number;
 }
@@ -109,22 +113,49 @@ function normalize(value: string): string {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
-function match(row: SearchRow, query: string) {
+function match(
+  row: SearchRow,
+  query: string,
+  canonicalSet: ReadonlySet<string>,
+  aliasTerms: readonly string[],
+): number {
   const base = normalize(row.base);
+  const canon = normalize(row.canonicalBase ?? row.base);
   const ticker = normalize(tickerOf(row.symbol));
   const quote = normalize(row.quote);
   const pair = base + quote;
-  const unquoted = query.replace(/(USDT|USDC)$/, "");
+  const explicitQuote = /(USDT|USDC)$/.exec(query)?.[1];
+  const unquoted = explicitQuote ? query.slice(0, -explicitQuote.length) : query;
+  const quoteMismatch = Boolean(explicitQuote && quote && quote !== explicitQuote);
+
+  // Score 0: exact ticker/base/canonical match, or alias matching base (+ optional same quote)
   if (base === query || ticker === query || pair === query) return 0;
+  if (!quoteMismatch && (canon === query || (canon && canon + quote === query))) return 0;
   // An alias can stand in for the base, never for a different quote currency.
   if (row.aliases?.some(alias => {
     const key = normalize(alias);
-    return key === query || key + quote === query;
+    return key === query || (quote && key + quote === query);
   })) return 0;
-  if (unquoted && unquoted !== query && base === unquoted) return 1;
-  if (base.startsWith(query) || ticker.startsWith(query)) return 2;
-  if (normalize(row.name).startsWith(query)) return 2;
-  if (normalize(`${row.base} ${row.name} ${row.symbol} ${row.venue}`).includes(query)) return 3;
+  if (!quoteMismatch && canonicalSet.size > 0 && (canonicalSet.has(canon) || canonicalSet.has(base))) return 0;
+
+  // Score 1: quote-stripped exact match (only for matching quote or base) or primary company-name match
+  if (unquoted && unquoted !== query && (base === unquoted || (!quoteMismatch && canon === unquoted))) return 1;
+  const normName = normalize(row.name);
+  if (!quoteMismatch && ((query.length >= 4 && normName.includes(query)) || aliasTerms.some(term => term.length >= 4 && normName.includes(term)))) return 1;
+
+  // Score 2: prefix match on ticker/base/canonicalBase, name, or expanded canonical tickers
+  if (base.startsWith(query) || ticker.startsWith(query) || (!quoteMismatch && canon.startsWith(query))) return 2;
+  if (!quoteMismatch && normName.startsWith(query)) return 2;
+  if (!quoteMismatch) {
+    for (const ct of canonicalSet) {
+      if (ct.length >= 3 && (base.startsWith(ct) || canon.startsWith(ct))) return 2;
+    }
+  }
+
+  // Score 3: substring match across name, aliases, symbol, or venue
+  const haystack = normalize(`${row.base} ${row.canonicalBase ?? ""} ${row.name} ${row.symbol} ${row.venue} ${(row.aliases ?? []).join(" ")}`);
+  if (haystack.includes(query)) return 3;
+  if (!quoteMismatch && aliasTerms.some(term => term.length >= 3 && haystack.includes(term))) return 3;
   return 4;
 }
 
@@ -133,8 +164,11 @@ export function rankedSearchRows(
   rawQuery: string,
   limit: number,
   preferences?: Partial<SearchPreferences>,
+  extraCrossTickers?: readonly string[],
 ): SearchRow[] {
   const query = normalize(rawQuery);
+  const expanded = query ? expandSearchAliases(rawQuery, extraCrossTickers) : { canonicalTickers: [], aliasTerms: [] };
+  const canonicalSet = new Set(expanded.canonicalTickers);
   const enabled = preferences?.enabledExchanges ? new Set(preferences.enabledExchanges) : null;
   const priorityOrder = preferences?.exchangePriority?.length ? preferences.exchangePriority : null;
   const automatic = query && (!priorityOrder || DEFAULT_SEARCH_EXCHANGE_PRIORITY.every((id, i) => priorityOrder[i] === id));
@@ -146,8 +180,11 @@ export function rankedSearchRows(
   const ranked = new Map<string, { row: SearchRow; match: number }>();
   for (const row of rows) {
     if (enabled && !enabled.has(providerOf(row.symbol))) continue;
-    const score = query ? match(row, query) : 0;
-    if (score < 4) ranked.set(row.symbol, { row, match: score });
+    const score = query ? match(row, query, canonicalSet, expanded.aliasTerms) : 0;
+    if (score < 4) {
+      const prev = ranked.get(row.symbol);
+      if (!prev || score < prev.match) ranked.set(row.symbol, { row, match: score });
+    }
   }
   const turnover = (row: SearchRow) => typeof row.turnover === "number" && Number.isFinite(row.turnover) && row.turnover >= 0 ? row.turnover : -1;
   return [...ranked.values()]

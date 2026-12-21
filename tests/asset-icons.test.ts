@@ -28,7 +28,39 @@ describe("Asset icon resolution & security", () => {
     expect(resolveAssetIconKey("YF:CL=F").key).toBe("commodity:OIL");
     expect(resolveAssetIconKey("YF:^GSPC").key).toBe("index:SPX");
     expect(resolveAssetIconKey("HL:xyz:SP500").key).toBe("index:SPX");
+    expect(resolveAssetIconKey("HL:flx:USA100").key).toBe("index:NDX");
     expect(resolveAssetIconKey("YF:EURUSD=X").key).toBe("forex:EURUSD");
+  });
+
+  it("resolves Binance *B, Bybit/Kraken *X, and Ondo *ON tokenized stocks to authentic equity icon keys without breaking native crypto coins", () => {
+    // Binance tokenized stocks (*B suffix)
+    expect(resolveAssetIconKey("NVDABUSDT").key).toBe("equity:NVDA");
+    expect(resolveAssetIconKey("TSLABUSDT").key).toBe("equity:TSLA");
+    expect(resolveAssetIconKey("AAPLBUSDT").key).toBe("equity:AAPL");
+    expect(resolveAssetIconKey("SPYBUSDT").key).toBe("equity:SPY");
+    expect(resolveAssetIconKey("QQQBUSDT").key).toBe("equity:QQQ");
+    expect(resolveAssetIconKey("MSTRBUSDT").key).toBe("equity:MSTR");
+    expect(resolveAssetIconKey("BRKBBUSDT").key).toBe("equity:BRK.B");
+    expect(resolveAssetIconKey("TENCENTBUSDT").key).toBe("equity:TENCENT");
+    expect(resolveAssetIconKey("STXBUSDT").key).toBe("equity:STX");
+    expect(assetIconUrl("NVDABUSDT")).toBe(assetIconUrl("YF:NVDA"));
+
+    // Bybit / Kraken *X, Yahoo *-USD xStocks, and Ondo *ON tokenized stocks
+    expect(resolveAssetIconKey("BYBIT:SPOT:NVDAXUSDT").key).toBe("equity:NVDA");
+    expect(resolveAssetIconKey("KRK:NVDAX/USD").key).toBe("equity:NVDA");
+    expect(resolveAssetIconKey("YF:NVDAX-USD").key).toBe("equity:NVDA");
+    expect(resolveAssetIconKey("YF:BTC-USD").key).toBe("crypto:BTC");
+    expect(resolveAssetIconKey("NVDAONUSDT").key).toBe("equity:NVDA");
+
+    // Genuine crypto tokens ending in B/X/ON & Hyperliquid builder-DEX crypto coins stay crypto
+    expect(resolveAssetIconKey("BNBUSDT").key).toBe("crypto:BNB");
+    expect(resolveAssetIconKey("SHIBUSDT").key).toBe("crypto:SHIB");
+    expect(resolveAssetIconKey("ARBUSDT").key).toBe("crypto:ARB");
+    expect(resolveAssetIconKey("STXUSDT").key).toBe("crypto:STX");
+    expect(resolveAssetIconKey("AVAXUSDT").key).toBe("crypto:AVAX");
+    expect(resolveAssetIconKey("TONUSDT").key).toBe("crypto:TON");
+    expect(resolveAssetIconKey("HL:cash:BTC").key).toBe("crypto:BTC");
+    expect(resolveAssetIconKey("HL:hyna:ETH").key).toBe("crypto:ETH");
   });
 
   it("injects viewBox into TradingView SVGs and blocks unsafe active SVG content", () => {
@@ -53,6 +85,18 @@ describe("Asset icon resolution & security", () => {
           headers: { "Content-Type": "image/svg+xml" },
         });
       }
+      if (url.includes("scanner.tradingview.com/america/scan")) {
+        return new Response(JSON.stringify({ data: [{ d: ["NEWCO", "newco-corp", 1e10] }] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("newco-corp--big.svg")) {
+        return new Response('<svg width="56" height="56"><circle cx="28" cy="28" r="20" fill="#2962ff"/></svg>', {
+          status: 200,
+          headers: { "Content-Type": "image/svg+xml" },
+        });
+      }
       if (url.includes("XTVCUNKNOWN")) {
         return new Response("Not Found", { status: 404 });
       }
@@ -62,9 +106,14 @@ describe("Asset icon resolution & security", () => {
     const nvda1 = await resolveAssetIcon("equity:NVDA", fetcher);
     expect(nvda1?.authentic).toBe(true);
     expect(nvda1?.body.toString("utf8")).toContain('viewBox="0 0 56 56"');
-    const nvda2 = await resolveAssetIcon("YF:NVDA", fetcher);
+    const nvda2 = await resolveAssetIcon("NVDABUSDT", fetcher);
     expect(nvda2?.authentic).toBe(true);
     expect(fetcher).toHaveBeenCalledTimes(1);
+
+    // Future unlisted Binance *B tokenized stock dynamically resolves equity logo via TradingView scanner
+    const unlistedB = await resolveAssetIcon("NEWCOBUSDT", fetcher);
+    expect(unlistedB?.authentic).toBe(true);
+    expect(unlistedB?.body.toString("utf8")).toContain("#2962ff");
 
     const fx = await resolveAssetIcon("forex:EURUSD", fetcher);
     expect(fx?.authentic).toBe(true);

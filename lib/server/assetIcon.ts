@@ -58,21 +58,67 @@ const STOCK_LOGOIDS: Record<string, string> = {
   CRM: "salesforce",
   NOW: "servicenow",
   UBER: "uber",
+  ABNB: "airbnb",
   ADBE: "adobe",
   CRWD: "crowdstrike",
   PANW: "palo-alto-networks",
   COIN: "coinbase",
   HOOD: "robinhood",
   MSTR: "microstrategy",
+  CRCL: "circle-internet",
+  NBIS: "nebius-group",
+  CRWV: "coreweave",
+  IREN: "iris-energy",
+  MARA: "marathon-digital-holdings",
+  RIOT: "riot-blockchain",
+  CLSK: "cleanspark",
+  CIFR: "cipher-mining",
   SHOP: "shopify",
   SPOT: "spotify-technology",
   SNOW: "snowflake",
   DDOG: "datadog",
   NET: "cloudflare",
+  ZS: "zscaler",
+  MDB: "mongodb",
+  ZM: "zoom-video-communications",
   PYPL: "paypal",
   RDDT: "reddit",
   APP: "applovin",
+  RBLX: "roblox",
+  TTWO: "take-two-interactive",
+  U: "unity-software",
   SOFI: "sofi-technologies",
+  MELI: "mercadolibre",
+  NU: "nu-holdings",
+  DJT: "trump-media-and-technology-group",
+  GPRO: "gopro",
+  // Semiconductors / Hardware / Space / Quantum / Power
+  SNDK: "sandisk",
+  WDC: "western-digital",
+  STX: "seagate-technology",
+  DELL: "dell",
+  HPE: "hewlett-packard-enterprise",
+  IBM: "international-business-machines",
+  COHR: "coherent",
+  LITE: "lumentum-holdings",
+  GLW: "corning",
+  CRDO: "credo-technology-group",
+  ALAB: "astera-labs",
+  TER: "teradyne",
+  CIEN: "ciena",
+  NOK: "nokia",
+  RKLB: "rocket-lab-usa",
+  ASTS: "ast-spacemobile",
+  IONQ: "ionq",
+  OKLO: "oklo",
+  SMR: "nuscale-power",
+  VST: "vistra",
+  CEG: "constellation-energy",
+  GEV: "ge-vernova",
+  BE: "bloom-energy",
+  FLNC: "fluence-energy",
+  SPACEX: "spacex",
+  OPENAI: "openai",
   // Financials
   JPM: "jpmorgan-chase",
   "BRK.B": "berkshire-hathaway",
@@ -84,19 +130,31 @@ const STOCK_LOGOIDS: Record<string, string> = {
   MS: "morgan-stanley",
   V: "visa",
   MA: "mastercard",
+  AXP: "american-express",
+  BLK: "blackrock",
+  SCHW: "charles-schwab",
   // Consumer & Healthcare
   WMT: "walmart",
   COST: "costco-wholesale",
   HD: "home-depot",
+  LOW: "lowes",
   MCD: "mcdonalds",
+  SBUX: "starbucks",
   KO: "coca-cola",
   PEP: "pepsico",
   NKE: "nike",
+  DIS: "walt-disney",
   LLY: "eli-lilly",
   UNH: "unitedhealth",
   JNJ: "johnson-and-johnson",
   ABBV: "abbvie",
   MRK: "merck-and-co",
+  PFE: "pfizer",
+  NVO: "novo-nordisk",
+  MRNA: "moderna",
+  HIMS: "hims-and-hers-health",
+  GME: "gamestop",
+  AMC: "amc-entertainment",
   // Energy, Mining & Industrials
   XOM: "exxon",
   CVX: "chevron",
@@ -107,8 +165,13 @@ const STOCK_LOGOIDS: Record<string, string> = {
   NEM: "newmont",
   GE: "ge-aerospace",
   CAT: "caterpillar",
+  DE: "deere",
   BA: "boeing",
+  LMT: "lockheed-martin",
   RTX: "raytheon",
+  HON: "honeywell",
+  F: "ford",
+  GM: "general-motors",
   // ETFs & ETPs
   SPY: "spdr-sandp500-etf-tr",
   DIA: "spdr-sandp500-etf-tr",
@@ -118,14 +181,32 @@ const STOCK_LOGOIDS: Record<string, string> = {
   GLD: "spdr-sandp500-etf-tr",
   QQQ: "invesco",
   VOO: "vanguard",
+  VTI: "vanguard",
   IWM: "ishares",
   SOXX: "ishares",
   TLT: "ishares",
   SLV: "ishares",
+  IBIT: "ishares",
+  IGV: "ishares",
+  EWY: "ishares",
+  EWJ: "ishares",
+  EWT: "ishares",
+  EWZ: "ishares",
   SMH: "vaneck",
+  GDX: "vaneck",
+  TQQQ: "proshares",
+  SQQQ: "proshares",
+  UVXY: "proshares",
+  SOXL: "direxion",
+  SOXS: "direxion",
+  TMF: "direxion",
+  ARKK: "ark-etf-trust",
+  KWEB: "kraneshares",
+  URNM: "sprott",
+  NVDL: "nvidia",
   USO: "uscf-fund",
   UNG: "uscf-fund",
-  // Major European / DAX / FTSE / Global
+  // Major European / DAX / FTSE / Asia / Global
   SAP: "sap",
   SIE: "siemens",
   ALV: "allianz",
@@ -146,8 +227,19 @@ const STOCK_LOGOIDS: Record<string, string> = {
   BP: "bp",
   BABA: "alibaba",
   PDD: "pinduoduo",
+  JD: "jd",
+  BIDU: "baidu",
   NIO: "nio",
+  XPEV: "xpeng",
+  LI: "li-auto",
   RIVN: "rivian",
+  LCID: "lucid-group",
+  TENCENT: "tencent",
+  XIAOMI: "xiaomi",
+  BYD: "byd",
+  SKHX: "sk-hynix",
+  SMSN: "samsung",
+  POPMART: "pop-mart-international",
 };
 
 const COMMODITY_LOGOIDS: Record<string, string> = {
@@ -312,19 +404,7 @@ async function fetchIconUrl(url: string, fetcher: typeof fetch): Promise<Resolve
   }
 }
 
-async function lookupTradingViewEquityLogoid(
-  code: string,
-  suffix: string | undefined,
-  fetcher: typeof fetch,
-): Promise<string | null> {
-  const region =
-    suffix === ".DE" || suffix === ".F"
-      ? "germany"
-      : suffix === ".L"
-        ? "uk"
-        : !suffix
-          ? "america"
-          : "global";
+async function scanTradingViewRegion(region: string, code: string, fetcher: typeof fetch): Promise<string | null> {
   try {
     const res = await fetcher(`https://scanner.tradingview.com/${region}/scan`, {
       method: "POST",
@@ -352,6 +432,55 @@ async function lookupTradingViewEquityLogoid(
   } catch {
     return null;
   }
+}
+
+async function lookupTradingViewEquityLogoid(
+  code: string,
+  suffix: string | undefined,
+  fetcher: typeof fetch,
+): Promise<string | null> {
+  const primary =
+    suffix === ".DE" || suffix === ".F"
+      ? "germany"
+      : suffix === ".L"
+        ? "uk"
+        : !suffix
+          ? "america"
+          : "global";
+  const hit = await scanTradingViewRegion(primary, code, fetcher);
+  if (hit) return hit;
+  if (primary !== "global") {
+    return scanTradingViewRegion("global", code, fetcher);
+  }
+  return null;
+}
+
+async function resolveEquityIcon(
+  code: string,
+  suffix: string | undefined,
+  fetcher: typeof fetch,
+): Promise<ResolvedAssetIcon | null> {
+  const knownId = STOCK_LOGOIDS[code] ?? STOCK_LOGOIDS[code.replace(/-/g, ".")];
+  if (knownId) {
+    const tvHit = await fetchIconUrl(`${TV_LOGO_BASE}/${knownId}--big.svg`, fetcher);
+    if (tvHit) return tvHit;
+  }
+  const dynamicId = await lookupTradingViewEquityLogoid(code, suffix, fetcher);
+  if (dynamicId) {
+    const tvHit = await fetchIconUrl(`${TV_LOGO_BASE}/${dynamicId}--big.svg`, fetcher);
+    if (tvHit) return tvHit;
+  }
+  if (!suffix && /^[A-Z0-9.-]{1,10}$/.test(code)) {
+    const fmpHit = await fetchIconUrl(`https://financialmodelingprep.com/image-stock/${encodeURIComponent(code)}.png`, fetcher);
+    if (fmpHit) return fmpHit;
+  }
+  return null;
+}
+
+function stripPossibleTokenizedStockSuffix(code: string): string | null {
+  if (code.length >= 4 && code.endsWith("ON")) return code.slice(0, -2);
+  if (code.length >= 3 && (code.endsWith("B") || code.endsWith("X"))) return code.slice(0, -1);
+  return null;
 }
 
 async function resolveUncached(desc: AssetIconDescriptor, fetcher: typeof fetch): Promise<ResolvedAssetIcon> {
@@ -386,24 +515,18 @@ async function resolveUncached(desc: AssetIconDescriptor, fetcher: typeof fetch)
       if (tvHit) return tvHit;
       const ccHit = await fetchIconUrl(`https://assets.coincap.io/assets/icons/${encodeURIComponent(safeCode.toLowerCase())}@2x.png`, fetcher);
       if (ccHit) return ccHit;
+      // Dynamic equity fallback for newly listed Binance *B / xStocks *X / Ondo *ON tokenized stocks
+      const stripped = stripPossibleTokenizedStockSuffix(safeCode);
+      if (stripped && /^[A-Z]{2,6}$/.test(stripped)) {
+        const eqHit = await resolveEquityIcon(stripped, undefined, fetcher);
+        if (eqHit) return eqHit;
+      }
     }
   }
 
   if (desc.category === "equity") {
-    const knownId = STOCK_LOGOIDS[desc.code] ?? STOCK_LOGOIDS[desc.code.replace(/-/g, ".")];
-    if (knownId) {
-      const tvHit = await fetchIconUrl(`${TV_LOGO_BASE}/${knownId}--big.svg`, fetcher);
-      if (tvHit) return tvHit;
-    }
-    const dynamicId = await lookupTradingViewEquityLogoid(desc.code, desc.suffix, fetcher);
-    if (dynamicId) {
-      const tvHit = await fetchIconUrl(`${TV_LOGO_BASE}/${dynamicId}--big.svg`, fetcher);
-      if (tvHit) return tvHit;
-    }
-    if (!desc.suffix && /^[A-Z0-9.-]{1,10}$/.test(desc.code)) {
-      const fmpHit = await fetchIconUrl(`https://financialmodelingprep.com/image-stock/${encodeURIComponent(desc.code)}.png`, fetcher);
-      if (fmpHit) return fmpHit;
-    }
+    const eqHit = await resolveEquityIcon(desc.code, desc.suffix, fetcher);
+    if (eqHit) return eqHit;
   }
 
   return {

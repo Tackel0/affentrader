@@ -133,10 +133,12 @@ export const AssetBadge = memo(function AssetBadge({
   symbol,
   size = "small",
   queuedIcon = false,
+  eager = false,
 }: {
   symbol: string;
   queuedIcon?: boolean;
   size?: "xs" | "small" | "large";
+  eager?: boolean;
 }) {
   const asset = getSymbol(symbol);
   const src = assetIconUrl(symbol);
@@ -187,7 +189,7 @@ export const AssetBadge = memo(function AssetBadge({
           alt=""
           aria-hidden="true"
           className="asset-badge-img"
-          loading="lazy"
+          loading={eager ? "eager" : "lazy"}
           decoding="async"
           draggable={false}
           onLoad={() => {
