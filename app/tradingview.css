@@ -10,6 +10,62 @@
 .vela-sd-mobile .vela-field-grid[data-variant="settings"] .vela-field-cell>span {
   white-space:normal;overflow-wrap:anywhere;
 }
+/* Native Vela dialogs (Chart settings, Drawing settings, Indicator inputs):
+   keep headers (burger menu, title, close button) below iOS Dynamic Island / status bar
+   and give mobile settings the full safe viewport height instead of clipping at 70vh. */
+.native-chart-dialog-host .vela-dialog-positioner {
+  box-sizing: border-box;
+  padding-top: max(8vh, calc(env(safe-area-inset-top, 0px) + 10px)) !important;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px) !important;
+  padding-inline: calc(env(safe-area-inset-left, 0px) + 8px) calc(env(safe-area-inset-right, 0px) + 8px) !important;
+}
+.native-chart-dialog-host .vela-dialog-positioner.vela-sd-mobile {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px) !important;
+  padding-inline: calc(env(safe-area-inset-left, 0px) + 8px) calc(env(safe-area-inset-right, 0px) + 8px) !important;
+  align-items: stretch !important;
+}
+.native-chart-dialog-host .vela-dialog-positioner.vela-sd-mobile .vela-dialog--settings {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px) !important;
+  border-radius: 16px !important;
+  transform: none !important;
+}
+.native-chart-dialog-host .vela-dialog-positioner.vela-sd-mobile .vela-dialog-header {
+  flex: none;
+  min-height: 48px;
+  padding: 6px 8px 6px 10px;
+  gap: 6px;
+}
+.native-chart-dialog-host .vela-dialog-positioner.vela-sd-mobile :is(.vela-sd-burger, .vela-dialog-close) {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  flex: none;
+}
+@media (max-width: 768px) {
+  .native-chart-dialog-host .vela-dialog-positioner {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px) !important;
+    padding-inline: calc(env(safe-area-inset-left, 0px) + 8px) calc(env(safe-area-inset-right, 0px) + 8px) !important;
+  }
+  .native-chart-dialog-host .vela-dialog {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px) !important;
+  }
+  .native-chart-dialog-host .vela-dialog-close {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    flex: none;
+  }
+}
 .footprint-inspector{width:min(1080px,96vw)!important;max-width:1080px!important}.footprint-inspector .form-body{max-height:75vh;overflow:auto}.footprint-inspector p{font-size:12px;line-height:1.5;overflow-wrap:anywhere}.footprint-inspector-controls,.footprint-inspector-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}.footprint-inspector-controls label{display:flex;flex-direction:column;gap:5px;font-size:12px;min-width:0}.footprint-inspector-controls label.inline-check{flex-direction:row;align-items:center}.footprint-inspector-controls input,.footprint-inspector-controls select{padding:7px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:3px;max-width:100%}.footprint-inspector-table{overflow:auto;max-width:100%}.footprint-inspector-table table{width:100%;min-width:720px;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}.footprint-inspector-table th,.footprint-inspector-table td{padding:8px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}.footprint-inspector-table th:first-child,.footprint-inspector-table td:first-child,.footprint-inspector-table td:last-child{text-align:left}.footprint-poc{background:var(--hover)}
 .chart-section,.satellite-chart{container-type:size;container-name:chart-area}
 .chart-coverage.chart-coverage-menu-item{position:static;max-width:none;border:0;background:transparent;color:var(--text);font-size:13px}
