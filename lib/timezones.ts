@@ -3,6 +3,7 @@ import { symbolInfo } from "./symbolId";
 /** The special choices; any other value is an IANA zone from {@link TIMEZONES}. */
 export const EXCHANGE_ZONE = "exchange";
 export const LOCAL_ZONE = "local";
+export const GERMAN_ZONE = "Europe/Berlin";
 
 export const TIMEZONES: { id: string; label: string }[] = [
   { id: "UTC", label: "UTC" },
@@ -17,7 +18,7 @@ export const TIMEZONES: { id: string; label: string }[] = [
   { id: "Atlantic/Reykjavik", label: "Reykjavik" },
   { id: "Europe/London", label: "London" },
   { id: "Europe/Lisbon", label: "Lisbon" },
-  { id: "Europe/Berlin", label: "Berlin" },
+  { id: "Europe/Berlin", label: "Berlin (Deutschland)" },
   { id: "Europe/Zurich", label: "Zurich" },
   { id: "Europe/Paris", label: "Paris" },
   { id: "Europe/Madrid", label: "Madrid" },

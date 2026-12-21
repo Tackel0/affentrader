@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { useChartStore } from "@/stores/useChartStore";
-import { EXCHANGE_ZONE, LOCAL_ZONE, TIMEZONES, formatClock, offsetLabel, resolveZone } from "@/lib/timezones";
+import { EXCHANGE_ZONE, GERMAN_ZONE, LOCAL_ZONE, TIMEZONES, formatClock, offsetLabel, resolveZone } from "@/lib/timezones";
 import { symbolInfo } from "@/lib/symbolId";
 import { useDismiss } from "./WorkspaceMenus";
 
@@ -24,13 +24,21 @@ export function TimezoneMenu() {
     useChartStore.getState().set({ timezone: value });
     setOpen(false);
   };
+  const offset = now ? offsetLabel(zone, now) : "UTC";
+  const clockSuffix = zone === GERMAN_ZONE ? `Berlin · ${offset}` : offset;
   return (
     <div ref={ref} className="timezone-host">
       <button className="mono utc-clock" aria-haspopup="menu" aria-expanded={open} aria-label="Chart time zone" onClick={() => setOpen(!open)}>
-        {now ? formatClock(zone, now) : "--:--:--"} ({now ? offsetLabel(zone, now) : "UTC"})
+        {now ? formatClock(zone, now) : "--:--:--"} ({clockSuffix})
       </button>
       {open ? (
         <div className="tv-popover timezone-menu" role="menu">
+          <button role="menuitemradio" aria-checked={choice === GERMAN_ZONE} onClick={() => pick(GERMAN_ZONE)}>
+            <span>
+              Deutschland (Berlin · MEZ/MESZ) <small>{now ? offsetLabel(GERMAN_ZONE, now) : ""}</small>
+            </span>
+            {choice === GERMAN_ZONE ? <Check size={13} /> : null}
+          </button>
           <button role="menuitemradio" aria-checked={choice === LOCAL_ZONE} onClick={() => pick(LOCAL_ZONE)}>
             Local time {choice === LOCAL_ZONE ? <Check size={13} /> : null}
           </button>

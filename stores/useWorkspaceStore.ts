@@ -44,6 +44,24 @@ export const LAYOUTS: {
   { id: "six", name: "Six charts", columns: 3, rows: 2, count: 6 },
   { id: "eight", name: "Eight charts", columns: 4, rows: 2, count: 8 },
 ];
+export const CANDLE_LIMIT_PRESETS = [600, 1500, 3000, 5000, 10000, 20000] as const;
+export const DEFAULT_CANDLE_LIMIT = 1500;
+export const PHONE_DEFAULT_CANDLE_LIMIT = 500;
+const MIN_CANDLE_LIMIT = 300;
+const MAX_CANDLE_LIMIT = 20_000;
+
+export function clampCandleLimit(limit: number): number {
+  if (!Number.isFinite(limit)) return DEFAULT_CANDLE_LIMIT;
+  return Math.max(MIN_CANDLE_LIMIT, Math.min(MAX_CANDLE_LIMIT, Math.round(limit)));
+}
+
+/** Resolve active chart history depth, using a lighter default on phones unless the user chose a custom limit. */
+export function configuredCandleDepth(isPhone: boolean): number {
+  const { candleLimit, candleLimitCustom } = useWorkspaceStore.getState();
+  if (isPhone && !candleLimitCustom) return PHONE_DEFAULT_CANDLE_LIMIT;
+  return clampCandleLimit(candleLimit);
+}
+
 export const INITIAL_REPLAY: ReplayInfo = {
   active: false,
   playing: false,
@@ -158,6 +176,9 @@ interface WorkspaceState {
   focusMode: boolean;
   setFocusMode: (value: boolean) => void;
   toggleFocusMode: () => void;
+  candleLimit: number;
+  candleLimitCustom: boolean;
+  setCandleLimit: (limit: number) => void;
   setReplay: (patch: Partial<ReplayInfo>) => void;
   commandReplay: (
     action: ReplayCommand["action"],
@@ -355,6 +376,19 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           next ? "Ablenkungen ausgeblendet — Chart & Pro-Overlays im Fokus (Alt+F zum Beenden)." : "Alle Workspace-Leisten wieder sichtbar.",
           "info",
         );
+      },
+      candleLimit: DEFAULT_CANDLE_LIMIT,
+      candleLimitCustom: false,
+      setCandleLimit: (limit) => {
+        const clamped = clampCandleLimit(limit);
+        set({ candleLimit: clamped, candleLimitCustom: true });
+        if (typeof window !== "undefined") {
+          try {
+            window.localStorage.setItem("affentrader-candle-limit", String(clamped));
+          } catch {
+            // ignore storage errors
+          }
+        }
       },
       setReplay: (patch) => set((s) => ({ replay: { ...s.replay, ...patch } })),
       commandReplay: (action, options) =>

@@ -188,7 +188,7 @@ export const useChartStore = create<ChartState>()(
       aiAnalysisReport: null,
       favoriteIntervals: ["1m", "5m", "15m", "1h", "4h", "1D"],
       session: "regular",
-      timezone: "UTC",
+      timezone: "Europe/Berlin",
       adjustDividends: false,
       marketEvents: {},
       compareOpen: false,

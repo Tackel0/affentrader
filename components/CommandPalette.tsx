@@ -42,6 +42,7 @@ import { isYahooTicker, symbolLabel } from "@/lib/symbolId";
 import { normalizeInterval, parseInterval } from "@/lib/market/intervals";
 import { resolveOptionsTarget } from "@/lib/market/optionsAnalytics";
 import { canonicalAssetDisplayName, expandSearchAliases } from "@/lib/market/symbolAliases";
+import { symbolToBookmarkPath } from "@/lib/market/symbolRoute";
 import type { BottomTab } from "@/types/trading";
 import { Modal } from "./ui";
 
@@ -390,6 +391,46 @@ function CommandPaletteModal() {
         keywords: "updates changelog neuigkeiten version release",
         icon: Sparkles,
         run: () => useChartStore.getState().set({ changelogOpen: true }),
+      },
+      {
+        id: "app-copy-bookmark",
+        group: "App",
+        label: `Bookmark-URL kopieren (${symbolToBookmarkPath(symbol)})`,
+        hint: "Direktlink als Browser-Lesezeichen",
+        keywords: "bookmark url link lesezeichen teilen share direct",
+        icon: ExternalLink,
+        run: () => {
+          const path = symbolToBookmarkPath(symbol);
+          const full = typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+          void navigator.clipboard?.writeText(full).then(
+            () => useChartStore.getState().toast("Bookmark-URL kopiert", full, "success"),
+            () => useChartStore.getState().toast("Bookmark-URL", full, "info"),
+          );
+        },
+      },
+      {
+        id: "app-tz-berlin",
+        group: "App",
+        label: "Zeitzone: Deutschland (Berlin · MEZ/MESZ)",
+        hint: "Europe/Berlin (automatisch Sommer-/Winterzeit)",
+        keywords: "zeitzone timezone deutschland berlin mez mesz cet cest uhrzeit",
+        icon: Activity,
+        run: () => {
+          useChartStore.getState().set({ timezone: "Europe/Berlin" });
+          useChartStore.getState().toast("Zeitzone gesetzt", "Deutschland (Berlin · MEZ/MESZ)", "success");
+        },
+      },
+      {
+        id: "app-candles-5000",
+        group: "App",
+        label: "Kerzenlimit auf 5.000 Kerzen erhöhen",
+        hint: "Bis zu 20.000 Kerzen im Kerzen-Menü unten rechts",
+        keywords: "kerzenlimit kerzen bars history tiefe limit 5000 10000 20000",
+        icon: BarChart3,
+        run: () => {
+          useWorkspaceStore.getState().setCandleLimit(5000);
+          useChartStore.getState().toast("Kerzenlimit: 5.000", "Lade erweiterte Kerzen-Historie…", "info");
+        },
       },
       {
         id: "app-focus-mode",

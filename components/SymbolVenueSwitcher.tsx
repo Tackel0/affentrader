@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, RefreshCw } from "lucide-react";
+import { Check, ChevronDown, Link2, RefreshCw } from "lucide-react";
 import { useDismiss } from "./WorkspaceMenus";
 import { AssetBadge } from "./ui";
 import { useChartStore } from "@/stores/useChartStore";
@@ -12,6 +12,7 @@ import { searchMarketSnapshots } from "@/lib/market/searchMarketSnapshots";
 import { yahooSearch } from "@/lib/market/yahooClient";
 import { resolveAssetIconKey, resolveTokenizedEquityTicker } from "@/lib/assetIcon";
 import { canonicalAssetDisplayName, expandSearchAliases } from "@/lib/market/symbolAliases";
+import { symbolToBookmarkPath } from "@/lib/market/symbolRoute";
 import { formatPrice } from "@/lib/symbols";
 import {
   bybitSymbol,
@@ -321,6 +322,23 @@ export function SymbolVenueSwitcher() {
               );
             })}
           </div>
+          <button
+            type="button"
+            className="venue-switcher-bookmark"
+            onClick={() => {
+              const path = symbolToBookmarkPath(symbol);
+              const full = typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+              void navigator.clipboard?.writeText(full).then(
+                () => useChartStore.getState().toast("Bookmark-URL kopiert", full, "success"),
+                () => useChartStore.getState().toast("Bookmark-URL", full, "info"),
+              );
+              setOpen(false);
+            }}
+          >
+            <Link2 size={13} aria-hidden="true" />
+            <span>Bookmark-Link kopieren</span>
+            <code className="mono">{symbolToBookmarkPath(symbol)}</code>
+          </button>
         </div>
       ) : null}
     </div>

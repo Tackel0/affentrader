@@ -45,7 +45,9 @@ import { ModuleErrorBoundary } from "./ModuleErrorBoundary";
 import { downloadFile } from "@/lib/files";
 import { useSetupJournal } from "@/stores/useSetupJournal";
 import { CHANGELOG_RELEASES } from "@/lib/changelog";
-import type { BottomTab } from "@/types/trading";
+import { symbolLabel } from "@/lib/symbolId";
+import { isValidSymbolRoutePath, symbolToBookmarkPath } from "@/lib/market/symbolRoute";
+import type { BottomTab, Timeframe } from "@/types/trading";
 
 const LazyTradeArchive = lazy(() => import("./TradeArchive").then(({ TradeArchive }) => ({ default: TradeArchive })));
 const LazyChartSnapshotDialog = lazy(() => import("./ChartSnapshotDialog").then(({ ChartSnapshotDialog }) => ({ default: ChartSnapshotDialog })));
@@ -66,10 +68,12 @@ const LazyCommandPalette = lazy(() => import("./CommandPalette").then(({ Command
 interface WorkspaceProps {
   deployment?: ReactNode;
   initialSidebar?: "watchlist" | "alerts";
+  initialSymbol?: string;
+  initialTimeframe?: Timeframe;
 }
 const PHONE_CHART_QUERY = "(max-width: 600px), (max-width: 1024px) and (max-height: 520px) and (pointer: coarse)";
 
-export default function TradingWorkspace({ deployment, initialSidebar }: WorkspaceProps) {
+export default function TradingWorkspace({ deployment, initialSidebar, initialSymbol, initialTimeframe }: WorkspaceProps) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     const isPhone = window.matchMedia(PHONE_CHART_QUERY).matches;
@@ -83,6 +87,23 @@ export default function TradingWorkspace({ deployment, initialSidebar }: Workspa
       useSetupJournal.getState().show(setup.id);
       useChartStore.getState().set({ symbol: setup.symbol, timeframe: "1D",
         ...(window.matchMedia(COMPACT_WORKSPACE_QUERY).matches ? { bottomOpen: false } : {}) });
+    } else if (initialSymbol) {
+      useChartStore.getState().set({
+        symbol: initialSymbol,
+        ...(initialTimeframe ? { timeframe: initialTimeframe } : {}),
+      });
+      const ws = useWorkspaceStore.getState();
+      if (ws.cells.length) {
+        useWorkspaceStore.setState({
+          cells: ws.cells.map((cell) =>
+            cell.id === ws.activeId
+              ? { ...cell, symbol: initialSymbol, ...(initialTimeframe ? { timeframe: initialTimeframe } : {}) }
+              : cell,
+          ),
+        });
+      }
+    } else if (initialTimeframe) {
+      useChartStore.getState().set({ timeframe: initialTimeframe });
     }
     if (initialSidebar && useChartStore.getState().sidebarTab !== initialSidebar) {
       useChartStore.getState().set({ sidebarTab: initialSidebar });
@@ -91,11 +112,15 @@ export default function TradingWorkspace({ deployment, initialSidebar }: Workspa
       if (window.localStorage.getItem("affentrader-focus-mode") === "1") {
         useWorkspaceStore.getState().setFocusMode(true);
       }
+      const savedLimit = Number(window.localStorage.getItem("affentrader-candle-limit"));
+      if (Number.isFinite(savedLimit) && savedLimit >= 300) {
+        useWorkspaceStore.getState().setCandleLimit(savedLimit);
+      }
     } catch {
       // ignore storage errors
     }
     setMounted(true);
-  }, [initialSidebar]);
+  }, [initialSidebar, initialSymbol, initialTimeframe]);
   if (!mounted)
     return (
       <div className="boot-screen">
@@ -147,6 +172,19 @@ function Workspace({ deployment, initialSidebar }: WorkspaceProps) {
       meta.content = color;
     }
   }, [theme]);
+  useEffect(() => {
+    document.title = `${symbolLabel(symbol)} · AffenTerminal`;
+    if (typeof window !== "undefined" && isValidSymbolRoutePath(window.location.pathname)) {
+      const nextPath = symbolToBookmarkPath(symbol);
+      if (window.location.pathname !== nextPath) {
+        try {
+          window.history.replaceState(window.history.state, "", nextPath);
+        } catch {
+          // ignore history restrictions
+        }
+      }
+    }
+  }, [symbol]);
   const [sidebarOpen, setSidebarOpen] = useState(
     () => Boolean(initialSidebar) || !window.matchMedia(COMPACT_WORKSPACE_QUERY).matches,
   );

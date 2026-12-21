@@ -21,7 +21,7 @@ import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { Vela } from "@luxalgo/vela";
 import { Maximize2, Minimize2, LoaderCircle } from "lucide-react";
-import { LAYOUTS, useWorkspaceStore } from "@/stores/useWorkspaceStore";
+import { configuredCandleDepth, LAYOUTS, useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import { useChartStore } from "@/stores/useChartStore";
 import { marketService } from "@/lib/market/service";
 import { applyTimezone } from "@/lib/chart/timezone";
@@ -197,7 +197,7 @@ function SatelliteChart({
           {
             symbol: cell.symbol,
             timeframe: cell.timeframe,
-            bars: 600,
+            bars: configuredCandleDepth(false),
             live: true,
             drawings: { toolbar: false },
             volume: false,

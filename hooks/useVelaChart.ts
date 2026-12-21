@@ -18,7 +18,7 @@ import { nativeIndicatorInputs as makeInputs } from "@/lib/indicators/nativeInpu
 import { bindPineEngine, type PineEngineBinding } from "@/lib/indicators/engineOptions";
 import {installTradingSettings} from "@/lib/chart/tradingSettings";
 import {rangePlan,navigationDepth,dateWindow} from "@/lib/chart/ranges";
-import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
+import { configuredCandleDepth, useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import { bindDrawingDocuments } from "@/lib/drawings/documentBinding";
 import { bindReplayCommands } from "@/lib/chart/replayCommands";
 import { usePaperStore } from "@/stores/usePaperStore";
@@ -114,7 +114,7 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
     setLoading(true);
     try {
       if (!target.replay.state.active && (target.market.symbol !== state.symbol || target.market.timeframe !== state.timeframe))
-        await target.setMarket({ symbol: state.symbol, timeframe: state.timeframe, bars: isPhoneChartViewport() ? 300 : 600 });
+        await target.setMarket({ symbol: state.symbol, timeframe: state.timeframe, bars: configuredCandleDepth(isPhoneChartViewport()) });
       const framed = await frameRecentView(target, { valid,
         settled: market => feeds.current.get(target)?.settled(market) ?? Promise.resolve(false),
         read: () => { const current = useChartStore.getState(); return { bars: current.candles, timeframe: current.timeframe,
@@ -164,7 +164,7 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
           {
             symbol: state.symbol,
             timeframe: state.timeframe,
-            bars: phoneChart ? 300 : 600,
+            bars: configuredCandleDepth(phoneChart),
             live: true,
             drawings: { toolbar: false },
             volume: false,
@@ -479,6 +479,23 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
       error: error => useChartStore.getState().toast("Replay failed", String(error), "error"),
     });
   }, [chart]);
+  const candleLimit = useWorkspaceStore((s) => s.candleLimit);
+  useEffect(() => {
+    if (!chart || constructedEpoch.current !== feedEpoch) return;
+    if (chart.replay.state.active) return;
+    const targetDepth = configuredCandleDepth(isPhoneChartViewport());
+    if ((chart.market.bars ?? 0) === targetDepth) return;
+    let cancelled = false;
+    setLoading(true);
+    void chart
+      .setMarket({ symbol: chart.market.symbol, timeframe: chart.market.timeframe, bars: targetDepth })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [chart, candleLimit, feedEpoch]);
   useEffect(() => {
     if (!chart) return;
     if(constructedEpoch.current!==feedEpoch)return;
@@ -496,7 +513,7 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
     const next = { symbol, timeframe };
     const sameMarket =
       chart.market.symbol === symbol && chart.market.timeframe === timeframe;
-    const defaultDepth = isPhoneChartViewport() ? 300 : 600;
+    const defaultDepth = configuredCandleDepth(isPhoneChartViewport());
     const currentDepth = chart.market.bars ?? defaultDepth;
     const historyDepth = sameMarket
       ? currentDepth >= MAX_HISTORY_BARS

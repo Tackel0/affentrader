@@ -6,6 +6,7 @@ import { ACCOUNT_COOKIE, readAccountSession, revokeAccountSession } from "@/lib/
 import { clearAccountCookies, googleSettings } from "@/lib/server/accountHttp";
 import { ACCOUNT_SCOPE_COOKIE } from "@/lib/accountScope";
 import { LEGAL_PATHS, renderLegalPage, type LegalPagePath } from "@/lib/server/legal";
+import { isValidSymbolRoutePath } from "@/lib/market/symbolRoute";
 
 const privateHeaders = {
   "Cache-Control": "private, no-store, max-age=0",
@@ -259,11 +260,15 @@ export async function proxy(request: NextRequest) {
     );
     return response;
   }
-  const response = NextResponse.next();
+  const isKnownStaticTopLevel = path === "/" || path === "/terminal" || path === "/konto";
+  const isSingleSegment = path.length > 1 && path.indexOf("/", 1) === -1;
+  const response = isSingleSegment && !isKnownStaticTopLevel && !isValidSymbolRoutePath(path)
+    ? NextResponse.rewrite(new URL("/_not-found/404", request.url))
+    : NextResponse.next();
   const profile = request.cookies.get(ACCOUNT_SCOPE_COOKIE)?.value ?? "";
   // A late worker or chunk response must not change the profile of an open tab.
   const destination = request.headers.get("sec-fetch-dest");
-  const workspaceNavigation = request.method === "GET" && (path === "/" || path === "/terminal")
+  const workspaceNavigation = request.method === "GET" && (path === "/" || path === "/terminal" || isValidSymbolRoutePath(path))
     && (destination === null || destination === "document") && !request.headers.has("rsc");
   if (workspaceNavigation && profile !== (account?.id ?? "")) {
     response.cookies.set(ACCOUNT_SCOPE_COOKIE, account?.id ?? "", { sameSite: "lax", secure, path: "/", maxAge: account ? SESSION_SECONDS : 0 });
