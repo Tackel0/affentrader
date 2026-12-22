@@ -5506,6 +5506,399 @@ body {
 .options-backtest-table tr.row-adaptive {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
+/* FX Module: Currency Strength Meter, Central Banks & Bonds, Forex Calendar, 28-Pair Matrix */
+.fx-suite {
+  display: grid;
+  gap: 10px;
+}
+.fx-header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+.fx-tabs {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.fx-header-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.fx-updated-at {
+  font-size: 11px;
+}
+.fx-strength-view,
+.fx-fundamentals-view,
+.fx-calendar-view,
+.fx-matrix-view {
+  display: grid;
+  gap: 10px;
+}
+.fx-strength-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fx-tf-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.fx-tf-pill {
+  min-height: 36px;
+  min-width: 40px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface2) 85%, transparent);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.fx-tf-pill:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+.fx-tf-pill.active {
+  background: #2563eb;
+  border-color: #3b82f6;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(37, 99, 235, 0.32);
+}
+.fx-mode-playback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.fx-playback-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.fx-playback-controls .button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fx-meter-card {
+  padding: 12px 14px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--surface2) 78%, var(--bg)), var(--surface));
+  display: grid;
+  gap: 12px;
+}
+.fx-meter-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fx-meter-card-head > div {
+  display: grid;
+  gap: 2px;
+}
+.fx-meter-card-head .button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fx-meter-stage {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 4px 2px;
+  align-items: end;
+}
+.fx-meter-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  min-width: 0;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.fx-meter-col:hover {
+  background: color-mix(in srgb, var(--surface2) 72%, transparent);
+}
+.fx-meter-col.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface2));
+}
+.fx-meter-track {
+  width: 100%;
+  height: 190px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-top: 24px;
+}
+.fx-meter-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  transition: height 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fx-meter-score {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--bg) 75%, var(--surface2));
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.fx-meter-score.strong {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.35);
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.18);
+}
+.fx-meter-score.weak {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.35);
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.18);
+}
+.fx-meter-bar {
+  width: 16px;
+  flex: 1 1 auto;
+  min-height: 6px;
+  border-radius: 999px;
+}
+.fx-meter-bar.strong {
+  background: linear-gradient(180deg, #65e83a 0%, #22c55e 60%, #15803d 100%);
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.34);
+}
+.fx-meter-bar.weak {
+  background: linear-gradient(180deg, #ff3b30 0%, #dc2626 65%, #991b1b 100%);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.32);
+}
+.fx-meter-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.fx-meter-foot strong {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+.fx-meter-ret {
+  font-size: 10px;
+}
+.fx-flag-svg {
+  flex: none;
+  display: inline-block;
+  border-radius: 999px;
+}
+.fx-pairs-section {
+  display: grid;
+  gap: 8px;
+}
+.fx-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.fx-pair-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 8px;
+}
+.fx-pair-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  display: grid;
+  gap: 6px;
+}
+.fx-pair-card.bias-long { border-left: 3px solid #22c55e; }
+.fx-pair-card.bias-short { border-left: 3px solid #ef4444; }
+.fx-pair-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.fx-pair-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fx-pair-flags {
+  display: inline-flex;
+  align-items: center;
+}
+.fx-pair-flags > svg + svg {
+  margin-left: -5px;
+}
+.fx-pair-metrics,
+.fx-pair-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.fx-open-chart-btn {
+  min-height: 36px;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.fx-bias-badge,
+.fx-stance-badge,
+.fx-impact-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.fx-bias-badge.long,
+.fx-stance-badge.hawkish {
+  color: #22c55e;
+  background: rgba(34, 197, 94, 0.14);
+}
+.fx-bias-badge.short,
+.fx-stance-badge.dovish,
+.fx-impact-pill.high {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.14);
+}
+.fx-bias-badge.neutral,
+.fx-stance-badge.neutral {
+  color: var(--muted);
+  background: var(--surface2);
+}
+.fx-driver-card {
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+.fx-driver-card:hover {
+  border-color: var(--accent);
+}
+.fx-inline-cur {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fx-bps-delta {
+  font-size: 10px;
+}
+.fx-table th:first-child,
+.fx-table td:first-child,
+.fx-table th:nth-child(2),
+.fx-table td:nth-child(2),
+.fx-table td.fx-event-title {
+  text-align: left;
+}
+.fx-day-row td {
+  background: var(--surface2);
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 11px;
+  text-align: left;
+}
+.fx-next-event-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, #ef4444 40%, var(--border));
+  background: color-mix(in srgb, #ef4444 8%, var(--surface));
+  font-size: 12px;
+}
+.fx-next-event-left,
+.fx-next-event-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.fx-countdown-chip {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--surface2);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 11px;
+}
+.fx-cal-controls,
+.fx-cur-filter-row,
+.fx-matrix-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.fx-matrix-toolbar input {
+  flex: 1 1 200px;
+  min-height: 36px;
+}
+.fx-matrix-toolbar select {
+  min-height: 36px;
+}
+@media (max-width: 560px) {
+  .fx-meter-stage {
+    gap: 2px;
+  }
+  .fx-meter-track {
+    height: 155px;
+  }
+  .fx-meter-bar {
+    width: 12px;
+  }
+  .fx-meter-score {
+    min-width: 24px;
+    font-size: 10px;
+    padding: 0 3px;
+  }
+  .fx-meter-foot strong {
+    font-size: 10.5px;
+  }
+  .fx-meter-ret {
+    display: none;
+  }
+}
 .mini-tag {
   display: inline-block;
   margin-left: 4px;

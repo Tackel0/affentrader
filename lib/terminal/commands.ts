@@ -14,6 +14,7 @@ export type TerminalView =
   | "capm"
   | "noise"
   | "macro"
+  | "fx"
   | "news"
   | "heatmap"
   | "osint"
@@ -118,6 +119,15 @@ export function parseTerminalCommand(raw: string, currentTicker = "AAPL"): Parse
       case "CALENDAR":
       case "YIELDS":
         return { kind: "view", view: "macro" };
+      case "FX":
+      case "FOREX":
+      case "STRENGTH":
+      case "CURRENCIES":
+      case "RATES":
+      case "BONDS":
+      case "CARRY":
+      case "DXY":
+        return { kind: "view", view: "fx" };
       case "NEWS":
         return { kind: "view", view: "news" };
       case "MARKETS":

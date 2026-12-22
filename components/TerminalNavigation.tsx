@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Activity,
+  ArrowLeftRight,
   BarChart3,
   BookOpen,
   Calendar,
@@ -46,7 +47,7 @@ const COMPACT_CATEGORY_LABELS: Record<ModuleGroup, string> = {
 
 const COMPACT_GROUP_ORDER: Record<ModuleGroup, readonly TerminalView[]> = {
   "Aktien-Research": ["opps", "optionsflow", "fa", "insiders", "journal"],
-  Märkte: ["markets", "heatmap", "news", "macro", "osint"],
+  Märkte: ["markets", "fx", "heatmap", "news", "osint"],
   Werkzeuge: ["noise", "compare", "capm", "help", "opps"],
 };
 
@@ -56,6 +57,7 @@ const icons: Record<TerminalView, typeof LayoutGrid> = {
   optionsflow: Activity,
   insiders: Users,
   markets: Globe2,
+  fx: ArrowLeftRight,
   social: MessagesSquare,
   noise: Gauge,
   fa: BarChart3,
@@ -75,6 +77,7 @@ const shortLabels: Record<TerminalView, string> = {
   optionsflow: "Optionen",
   insiders: "Insider",
   markets: "Märkte",
+  fx: "FX",
   fa: "Fundamentals",
   scan: "Stock bases",
   compare: "Compare",

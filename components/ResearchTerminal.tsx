@@ -44,6 +44,7 @@ const loadOptionsFlowPanel = () => import("./OptionsFlowPanel").then(({ OptionsF
 const loadSocialResearch = () => import("./SocialResearch").then(({ SocialResearch }) => ({ default: SocialResearch }));
 const loadNewsPanel = () => import("./NewsPanel").then(({ NewsPanel }) => ({ default: NewsPanel }));
 const loadTerminalMarkets = () => import("./TerminalMarkets").then(({ TerminalMarkets }) => ({ default: TerminalMarkets }));
+const loadFxPanel = () => import("./FxPanel").then(({ FxPanel }) => ({ default: FxPanel }));
 
 function DeferredTerminalView<P extends object>({
   label,
@@ -1055,6 +1056,8 @@ export function ResearchTerminal({
           );
         }
         return <DeferredTerminalView label="markets" load={loadTerminalMarkets} props={{ openChart }} />;
+      case "fx":
+        return <DeferredTerminalView label="FX" load={loadFxPanel} props={{ onOpenChart: openChart }} />;
       case "compare":
         return (
           <DeferredTerminalView
