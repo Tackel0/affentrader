@@ -35,7 +35,7 @@ it("updates the OHLC strip for ticks and hover without rerendering the chart she
   const market = { symbol: "BTCUSDT", timeframe: "1m" } as const;
   const chart = { market } as NonNullable<ReturnType<typeof useVelaChart>["chart"]>;
   const readout = createStore<{ hovered: OHLCV | null; replayBar: OHLCV | null }>()(() => ({ hovered: null, replayBar: null }));
-  vi.mocked(useVelaChart).mockReturnValue({ chart, loading: false, readout });
+  vi.mocked(useVelaChart).mockReturnValue({ chart, loading: false, loadingHistory: false, readout });
   const previous = bar(60_000, 100), historical = bar(120_000, 110);
   useChartStore.setState({ ...market, chartError: null, candles: [previous, historical, bar(180_000, 120)] });
 
@@ -71,7 +71,7 @@ it("hides future bar changes when rewinding Replay and ignores future candle upd
   const chart = { market } as NonNullable<ReturnType<typeof useVelaChart>["chart"]>;
   const previous = bar(60_000, 100), revealed = bar(120_000, 110);
   const readout = createStore<{ hovered: OHLCV | null; replayBar: OHLCV | null }>()(() => ({ hovered: null, replayBar: revealed }));
-  vi.mocked(useVelaChart).mockReturnValue({ chart, loading: false, readout });
+  vi.mocked(useVelaChart).mockReturnValue({ chart, loading: false, loadingHistory: false, readout });
   useChartStore.setState({ ...market, chartError: null, candles: [previous, revealed, bar(180_000, 140)] });
   useWorkspaceStore.setState({ replay: { ...initialWorkspace.replay, active: true, cursorTime: revealed.time } });
 

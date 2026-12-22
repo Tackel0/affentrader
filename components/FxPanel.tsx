@@ -632,6 +632,19 @@ export function FxPanel({
                 <button
                   type="button"
                   className="button small"
+                  aria-label="10 Kerzen zurück"
+                  title="10 Kerzen zurück"
+                  disabled={playbackIdx >= snapshots.length - 1}
+                  onClick={() => {
+                    setPlaying(false);
+                    setPlaybackIdx((i) => Math.min(snapshots.length - 1, i + 10));
+                  }}
+                >
+                  −10
+                </button>
+                <button
+                  type="button"
+                  className="button small"
                   aria-label="Eine Kerze zurück"
                   title="Eine Kerze zurück"
                   disabled={playbackIdx >= snapshots.length - 1}
@@ -663,6 +676,19 @@ export function FxPanel({
                   }}
                 >
                   <ChevronRight size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="button small"
+                  aria-label="10 Kerzen vor"
+                  title="10 Kerzen vor"
+                  disabled={playbackIdx <= 0}
+                  onClick={() => {
+                    setPlaying(false);
+                    setPlaybackIdx((i) => Math.max(0, i - 10));
+                  }}
+                >
+                  +10
                 </button>
                 {playbackIdx > 0 && (
                   <button
@@ -702,6 +728,28 @@ export function FxPanel({
                 </button>
               )}
             </header>
+
+            {snapshots.length > 2 && (
+              <div className="fx-playback-slider-row">
+                <span className="mono muted">
+                  −{snapshots.length - 1} ({formatBerlinTime(snapshots[snapshots.length - 1].time, true)})
+                </span>
+                <input
+                  type="range"
+                  className="fx-playback-slider"
+                  aria-label="FX-Vergangenheit Zeitstrahl"
+                  min={0}
+                  max={snapshots.length - 1}
+                  value={snapshots.length - 1 - playbackIdx}
+                  onChange={(e) => {
+                    setPlaying(false);
+                    const sliderVal = Number(e.target.value);
+                    setPlaybackIdx(Math.max(0, Math.min(snapshots.length - 1, snapshots.length - 1 - sliderVal)));
+                  }}
+                />
+                <span className="mono muted">Live</span>
+              </div>
+            )}
 
             <div className="fx-meter-stage" role="list" aria-label="G8 Währungsstärke Balken">
               {activeSnapshot.entries.map((entry) => {

@@ -5899,6 +5899,36 @@ body {
     display: none;
   }
 }
+.fx-playback-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+}
+.fx-playback-slider {
+  flex: 1 1 auto;
+  min-width: 80px;
+  accent-color: #3b82f6;
+  cursor: pointer;
+}
+.chart-history-pill {
+  position: absolute;
+  left: 12px;
+  bottom: 38px;
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(6px);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
 .mini-tag {
   display: inline-block;
   margin-left: 4px;

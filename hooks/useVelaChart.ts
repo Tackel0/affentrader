@@ -18,6 +18,7 @@ import { nativeIndicatorInputs as makeInputs } from "@/lib/indicators/nativeInpu
 import { bindPineEngine, type PineEngineBinding } from "@/lib/indicators/engineOptions";
 import {installTradingSettings} from "@/lib/chart/tradingSettings";
 import {rangePlan,navigationDepth,dateWindow} from "@/lib/chart/ranges";
+import { bindInfiniteHistory } from "@/lib/chart/infiniteHistory";
 import { configuredCandleDepth, useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import { bindDrawingDocuments } from "@/lib/drawings/documentBinding";
 import { bindReplayCommands } from "@/lib/chart/replayCommands";
@@ -74,6 +75,7 @@ if (typeof window !== "undefined" && process.env.NODE_ENV !== "production")
 export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
   const [chart, setChart] = useState<Vela | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   const [readout] = useState(() => createStore<{ hovered: OHLCV | null; replayBar: OHLCV | null }>()(() => ({ hovered: null, replayBar: null })));
   const hoverFrame = useRef<number | null>(null);
   const clearHover = () => {
@@ -183,6 +185,15 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
         pineRef.current = terminatePine;
         instance.renderer.set({ attribution: true, indicatorTitles: false });
         off.push(instance.on("history:complete",report=>{if(instance&&!disposed)nativeHistory.current={chart:instance,...report};}));
+        off.push(
+          bindInfiniteHistory(instance, {
+            compact: isPhoneChartViewport,
+            enabled: () => !disposed && !restoringDrawings.current,
+            onLoadingChange: (next) => {
+              if (!disposed) setLoadingHistory(next);
+            },
+          }),
+        );
         off.push(bindPriceScale(instance, container.current, priceScaleHost(useWorkspaceStore.getState().activeId)));
         off.push(bindStudyAxisLabels(instance.renderer, {
           read: () => useChartStore.getState().indicators.flatMap(indicator => {
@@ -824,7 +835,7 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
       });
     }
   }, [chart, command]);
-  return { chart, loading, readout };
+  return { chart, loading, loadingHistory, readout };
 }
 function focusFootprint(chart: Vela, width: number) {
   const state=useChartStore.getState();

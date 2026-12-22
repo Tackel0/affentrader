@@ -43,6 +43,7 @@ import { bindStudyAxisLabels } from "@/lib/chart/studyAxisLabels";
 import { indicatorExecutionSignature } from "@/lib/indicators/presentation";
 import { bindLinkedCrosshair, publishLinkedCrosshair } from "@/lib/chart/crosshairLink";
 import { bindLinkedViewport } from "@/lib/chart/viewportLink";
+import { bindInfiniteHistory } from "@/lib/chart/infiniteHistory";
 import { bindSatelliteQuote, type SatelliteQuote } from "@/lib/chart/satelliteQuote";
 import {bindSnapshotChart,snapshotSource} from "@/lib/chart/snapshotRegistry";
 export function ChartGrid({ compactLayout, tradingControls = true }: {
@@ -242,6 +243,7 @@ function SatelliteChart({
         );
         off.push(bindLinkedCrosshair(chart, cell.id));
         off.push(bindLinkedViewport(chart, cell.id));
+        off.push(bindInfiniteHistory(chart));
         const quoteBinding = bindSatelliteQuote(chart, (next) => {
           const previous = quote.getState();
           if (!disposed && (previous.close !== next.close || previous.replaying !== next.replaying)) quote.setState(next);

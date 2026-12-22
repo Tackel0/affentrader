@@ -78,7 +78,7 @@ const OhlcReadout = memo(function OhlcReadout({ readout, loading, interrupted, u
 
 export function ChartCanvas({ compact = false, tradingControls = true }: { compact?: boolean; tradingControls?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { chart, loading, readout } = useVelaChart(ref);
+  const { chart, loading, loadingHistory, readout } = useVelaChart(ref);
   useOverlays(chart);
   const replay = useWorkspaceStore((s) => s.replay.active);
   const iexEnabled = useAlpacaStore(s => s.enabled);
@@ -139,6 +139,11 @@ export function ChartCanvas({ compact = false, tradingControls = true }: { compa
         <div className="chart-loading">
           <LoaderCircle className="spin" size={18} />
           <span>Loading {asset.base} market…</span>
+        </div>
+      ) : loadingHistory ? (
+        <div className="chart-history-pill" role="status" aria-live="polite">
+          <LoaderCircle className="spin" size={13} aria-hidden="true" />
+          <span>Lade ältere Kerzen…</span>
         </div>
       ) : null}
       {error ? (

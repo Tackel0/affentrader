@@ -25,14 +25,14 @@ interface TimeframeSpec {
 }
 
 const TIMEFRAME_SPECS: Record<FxTimeframe, TimeframeSpec> = {
-  "5m": { yahooInterval: "5m", lookbackSec: 3 * 86_400, cacheTtlMs: 25_000 },
-  "15m": { yahooInterval: "15m", lookbackSec: 6 * 86_400, cacheTtlMs: 30_000 },
-  "30m": { yahooInterval: "30m", lookbackSec: 12 * 86_400, cacheTtlMs: 45_000 },
-  "1h": { yahooInterval: "60m", lookbackSec: 20 * 86_400, cacheTtlMs: 60_000 },
-  "4h": { yahooInterval: "60m", lookbackSec: 45 * 86_400, resample4h: true, cacheTtlMs: 90_000 },
-  "1d": { yahooInterval: "1d", lookbackSec: 150 * 86_400, cacheTtlMs: 300_000 },
-  "1w": { yahooInterval: "1wk", lookbackSec: 520 * 86_400, cacheTtlMs: 600_000 },
-  "1M": { yahooInterval: "1mo", lookbackSec: 1600 * 86_400, cacheTtlMs: 900_000 },
+  "5m": { yahooInterval: "5m", lookbackSec: 5 * 86_400, cacheTtlMs: 25_000 },
+  "15m": { yahooInterval: "15m", lookbackSec: 14 * 86_400, cacheTtlMs: 30_000 },
+  "30m": { yahooInterval: "30m", lookbackSec: 24 * 86_400, cacheTtlMs: 45_000 },
+  "1h": { yahooInterval: "60m", lookbackSec: 45 * 86_400, cacheTtlMs: 60_000 },
+  "4h": { yahooInterval: "60m", lookbackSec: 120 * 86_400, resample4h: true, cacheTtlMs: 90_000 },
+  "1d": { yahooInterval: "1d", lookbackSec: 280 * 86_400, cacheTtlMs: 300_000 },
+  "1w": { yahooInterval: "1wk", lookbackSec: 1_200 * 86_400, cacheTtlMs: 600_000 },
+  "1M": { yahooInterval: "1mo", lookbackSec: 4_500 * 86_400, cacheTtlMs: 900_000 },
 };
 
 interface CentralBankFredSpec {
@@ -289,13 +289,13 @@ export async function fetchFxTerminalData(
     throw new Error("FX-Kursdaten (Yahoo Finance) sind aktuell nicht erreichbar.");
   }
 
-  const { times, usdRates } = alignFxUsdSeries(seriesByCurrency, 64);
+  const { times, usdRates } = alignFxUsdSeries(seriesByCurrency, 180);
   if (times.length < 2) {
     throw new Error("Zu wenige synchronisierte FX-Kerzen für die Währungsstärke.");
   }
 
-  const impulseSnapshots = computeCurrencyStrengthSnapshots(times, usdRates, "impulse", 16);
-  const trendSnapshots = computeCurrencyStrengthSnapshots(times, usdRates, "trend", 16);
+  const impulseSnapshots = computeCurrencyStrengthSnapshots(times, usdRates, "impulse", 120);
+  const trendSnapshots = computeCurrencyStrengthSnapshots(times, usdRates, "trend", 120);
   const latestStrength = impulseSnapshots[0]?.entries ?? [];
   const crosses = computeFxCrossMatrix({
     usdRates,
