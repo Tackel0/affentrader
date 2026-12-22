@@ -83,7 +83,7 @@ export function ToolbarNotice({
         <div className="sidebar-notice-footer">
           <strong className="sidebar-notice-highlight">{notice.highlight}</strong>
           <span className="sidebar-notice-cta">
-            {notice.suffix || "Ansehen"} <span aria-hidden="true">→</span>
+            {notice.suffix || "Ansehen"} <span className="sidebar-notice-arrow" aria-hidden="true">→</span>
           </span>
         </div>
       </a>

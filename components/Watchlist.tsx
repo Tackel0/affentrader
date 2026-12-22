@@ -589,11 +589,9 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
 const SymbolDetail = memo(function SymbolDetail({
   symbol,
   onOpenAlert,
-  notice,
 }: {
   symbol: string;
   onOpenAlert?: () => void;
-  notice?: ToolbarNoticeConfig | null;
 }) {
   const quote = useChartStore((s) => s.quotes[symbol]);
   const usClose = useUsCloseReference([symbol], true);
@@ -667,7 +665,6 @@ const SymbolDetail = memo(function SymbolDetail({
         Create price alert
         <Plus size={14} aria-hidden="true" />
       </button>
-      <ToolbarNotice notice={notice} />
       <p className="detail-source" title={quote ? new Date(quote.time).toISOString() : undefined}>
         {quote?.simulated ? "Simulated market data" : about.delayed ? "Delayed public data" : "Public exchange data"}
         {quote?.priceBasis && !quote.simulated ? ` · ${quotePriceLabel(quote)}` : ""}
@@ -1352,6 +1349,7 @@ export function Watchlist({
         }}><Pencil size={16} /> {editing ? "Fertig" : "Bearbeiten"}</button>
         <button type="button" onClick={() => setDetails(true)}><Activity size={16} /> Symbol-Details</button>
       </div>}
+      <ToolbarNotice notice={notice} />
       {flagMenu && createPortal(
         <div ref={flagRef} className="flag-menu">
           {FLAG_ORDER.map((f) => (
@@ -1380,10 +1378,10 @@ export function Watchlist({
         </div>,
         document.getElementById("native-chart-dialog-host") ?? document.body,
       )}
-      {!phone && <SymbolDetail symbol={symbol} notice={notice} />}
+      {!phone && <SymbolDetail symbol={symbol} />}
       {phone && details && createPortal(
         <Modal title="Symbol-Details" className="phone-action-sheet symbol-detail-sheet" onClose={() => setDetails(false)}>
-          <SymbolDetail symbol={symbol} onOpenAlert={() => setDetails(false)} notice={notice} />
+          <SymbolDetail symbol={symbol} onOpenAlert={() => setDetails(false)} />
         </Modal>,
         document.getElementById("native-chart-dialog-host") ?? document.body,
       )}
