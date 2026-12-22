@@ -61,6 +61,7 @@ export function ToolbarNotice({
         title={notice.title}
       >
         <span className="toolbar-notice-tag">{notice.tag}</span>
+        <span className="toolbar-notice-dot" aria-hidden="true" />
         {notice.lead ? (
           <span className="toolbar-notice-lead">{notice.lead}</span>
         ) : null}
