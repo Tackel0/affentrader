@@ -1,3 +1,6 @@
+export type ToolbarNoticeAccent = "emerald" | "lime";
+export type ToolbarNoticeIcon = "dot" | "feather";
+
 export interface ToolbarNoticeConfig {
   url: string;
   tag: string;
@@ -7,6 +10,8 @@ export interface ToolbarNoticeConfig {
   suffix: string;
   title: string;
   cooldownHours: number;
+  accent?: ToolbarNoticeAccent;
+  icon?: ToolbarNoticeIcon;
 }
 
 function cleanText(value: unknown, maxLength = 120): string {
@@ -63,6 +68,10 @@ export function readToolbarNotice(
   const rawHours = Number(parsed.cooldownHours);
   const cooldownHours =
     Number.isFinite(rawHours) && rawHours > 0 && rawHours <= 720 ? rawHours : 48;
+  const accent: ToolbarNoticeAccent | undefined =
+    parsed.accent === "lime" || parsed.accent === "emerald" ? parsed.accent : undefined;
+  const icon: ToolbarNoticeIcon | undefined =
+    parsed.icon === "feather" || parsed.icon === "dot" ? parsed.icon : undefined;
 
   return {
     url,
@@ -73,5 +82,7 @@ export function readToolbarNotice(
     suffix: cleanText(parsed.suffix, 60),
     title: cleanText(parsed.title, 180) || highlight,
     cooldownHours,
+    ...(accent ? { accent } : {}),
+    ...(icon ? { icon } : {}),
   };
 }

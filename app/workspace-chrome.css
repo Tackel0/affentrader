@@ -7532,12 +7532,12 @@ body {
 
 /* Optionaler, per Server-Env konfigurierbarer Hinweis direkt unter der Watchlist */
 @keyframes sidebar-notice-sheen {
-  0%, 58% {
+  0%, 56% {
     transform: translateX(-140%) skewX(-22deg);
     opacity: 0;
   }
-  68% {
-    opacity: 0.9;
+  67% {
+    opacity: 0.95;
   }
   88%, 100% {
     transform: translateX(260%) skewX(-22deg);
@@ -7547,16 +7547,16 @@ body {
 
 @keyframes sidebar-notice-glow {
   0%, 100% {
-    border-color: color-mix(in srgb, var(--green) 42%, var(--border));
+    border-color: color-mix(in srgb, var(--notice-accent) 44%, var(--border));
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--green) 14%, transparent),
-      0 6px 18px -6px color-mix(in srgb, var(--green) 24%, transparent);
+      0 0 0 1px color-mix(in srgb, var(--notice-accent) 14%, transparent),
+      0 6px 18px -6px color-mix(in srgb, var(--notice-accent) 26%, transparent);
   }
   50% {
-    border-color: color-mix(in srgb, var(--green) 80%, var(--border));
+    border-color: color-mix(in srgb, var(--notice-accent) 82%, var(--border));
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--green) 32%, transparent),
-      0 8px 24px -4px color-mix(in srgb, var(--green) 44%, transparent);
+      0 0 0 1px color-mix(in srgb, var(--notice-accent) 34%, transparent),
+      0 8px 26px -4px color-mix(in srgb, var(--notice-accent) 46%, transparent);
   }
 }
 
@@ -7580,21 +7580,45 @@ body {
   }
 }
 
+@keyframes sidebar-notice-feather {
+  0%, 100% {
+    transform: translateY(0) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-2.5px) rotate(6deg);
+  }
+}
+
 .sidebar-notice-card {
+  --notice-accent: var(--green);
+  --notice-accent-deep: color-mix(in srgb, var(--green) 78%, #047857);
+  --notice-pill-text: #03150e;
   position: relative;
   flex: none;
   margin: 8px 10px 10px;
   border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--green) 48%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--notice-accent) 50%, var(--border));
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--green) 16%, var(--surface2)) 0%,
-    color-mix(in srgb, var(--green) 6%, var(--surface)) 56%,
-    color-mix(in srgb, var(--green) 14%, var(--surface2)) 100%
+    color-mix(in srgb, var(--notice-accent) 16%, var(--surface2)) 0%,
+    color-mix(in srgb, var(--notice-accent) 6%, var(--surface)) 56%,
+    color-mix(in srgb, var(--notice-accent) 14%, var(--surface2)) 100%
   );
   overflow: hidden;
   animation: sidebar-notice-glow 3.6s ease-in-out infinite;
   transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.sidebar-notice-card[data-accent="lime"] {
+  --notice-accent: #c3f53c;
+  --notice-accent-deep: #96df1c;
+  --notice-pill-text: #071406;
+}
+
+[data-theme="light"] .sidebar-notice-card[data-accent="lime"] {
+  --notice-accent: #65a30d;
+  --notice-accent-deep: #4d7c0f;
+  --notice-pill-text: #ffffff;
 }
 
 .sidebar-notice-card::before {
@@ -7605,7 +7629,7 @@ body {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    color-mix(in srgb, var(--green) 22%, rgba(255, 255, 255, 0.16)) 50%,
+    color-mix(in srgb, var(--notice-accent) 24%, rgba(255, 255, 255, 0.16)) 50%,
     transparent 100%
   );
   pointer-events: none;
@@ -7622,19 +7646,19 @@ body {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    color-mix(in srgb, var(--green) 80%, #ffffff) 50%,
+    color-mix(in srgb, var(--notice-accent) 82%, #ffffff) 50%,
     transparent 100%
   );
-  opacity: 0.65;
+  opacity: 0.72;
   pointer-events: none;
 }
 
 .sidebar-notice-card:hover {
   transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--green) 85%, var(--border));
+  border-color: color-mix(in srgb, var(--notice-accent) 88%, var(--border));
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--green) 36%, transparent),
-    0 10px 26px -4px color-mix(in srgb, var(--green) 46%, transparent);
+    0 0 0 1px color-mix(in srgb, var(--notice-accent) 38%, transparent),
+    0 10px 26px -4px color-mix(in srgb, var(--notice-accent) 48%, transparent);
 }
 
 .sidebar-notice-header {
@@ -7655,7 +7679,7 @@ body {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--green) 82%, var(--text));
+  color: color-mix(in srgb, var(--notice-accent) 85%, var(--text));
 }
 
 .sidebar-notice-dot {
@@ -7663,8 +7687,8 @@ body {
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: var(--green);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--green) 75%, transparent);
+  background: var(--notice-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--notice-accent) 80%, transparent);
   flex-shrink: 0;
 }
 
@@ -7673,7 +7697,7 @@ body {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: var(--green);
+  background: var(--notice-accent);
   animation: sidebar-notice-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
@@ -7702,31 +7726,73 @@ body {
   position: relative;
   z-index: 1;
   display: block;
-  padding: 5px 11px 10px;
+  padding: 6px 11px 10px;
   color: inherit;
   text-decoration: none;
 }
 
+.sidebar-notice-main.has-icon {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sidebar-notice-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--notice-accent) 46%, transparent);
+  background: radial-gradient(
+    circle at 30% 25%,
+    color-mix(in srgb, var(--notice-accent) 28%, transparent) 0%,
+    color-mix(in srgb, var(--notice-accent) 10%, var(--surface)) 100%
+  );
+  color: var(--notice-accent);
+  box-shadow: 0 0 14px -3px color-mix(in srgb, var(--notice-accent) 55%, transparent);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.sidebar-notice-feather-svg {
+  display: block;
+  transform-origin: 25% 80%;
+  animation: sidebar-notice-feather 3.1s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--notice-accent) 50%, transparent));
+}
+
+.sidebar-notice-card:hover .sidebar-notice-badge {
+  transform: scale(1.06);
+  box-shadow: 0 0 18px -2px color-mix(in srgb, var(--notice-accent) 75%, transparent);
+}
+
+.sidebar-notice-copy {
+  min-width: 0;
+  flex: 1;
+}
+
 .sidebar-notice-lead {
-  font-size: 13px;
+  font-size: 12.8px;
   font-weight: 750;
-  line-height: 1.28;
+  line-height: 1.25;
   color: var(--text);
   letter-spacing: -0.01em;
 }
 
 .sidebar-notice-detail {
-  margin: 4px 0 0;
-  font-size: 11.5px;
+  margin: 3px 0 0;
+  font-size: 11.2px;
   font-weight: 500;
-  line-height: 1.38;
+  line-height: 1.35;
   color: color-mix(in srgb, var(--text) 78%, var(--muted));
 }
 
 .sidebar-notice-footer {
   margin-top: 9px;
   padding-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--green) 24%, var(--border));
+  border-top: 1px solid color-mix(in srgb, var(--notice-accent) 24%, var(--border));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -7741,15 +7807,15 @@ body {
   border-radius: 999px;
   background: linear-gradient(
     135deg,
-    var(--green) 0%,
-    color-mix(in srgb, var(--green) 78%, #047857) 100%
+    var(--notice-accent) 0%,
+    var(--notice-accent-deep) 100%
   );
-  color: #03150e;
+  color: var(--notice-pill-text);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: -0.01em;
   white-space: nowrap;
-  box-shadow: 0 2px 10px -2px color-mix(in srgb, var(--green) 60%, transparent);
+  box-shadow: 0 2px 12px -2px color-mix(in srgb, var(--notice-accent) 65%, transparent);
 }
 
 .sidebar-notice-cta {
@@ -7770,7 +7836,7 @@ body {
 }
 
 .sidebar-notice-card:hover .sidebar-notice-cta {
-  color: var(--green);
+  color: var(--notice-accent);
 }
 
 .sidebar-notice-card:hover .sidebar-notice-arrow {
@@ -7782,6 +7848,7 @@ body {
   .sidebar-notice-card,
   .sidebar-notice-card::before,
   .sidebar-notice-dot::after,
+  .sidebar-notice-feather-svg,
   .sidebar-notice-arrow {
     animation: none;
   }
