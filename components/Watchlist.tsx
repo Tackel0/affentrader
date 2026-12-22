@@ -1,6 +1,8 @@
 "use client";
 import {currentPriceAlertDraft} from "@/lib/alerts/priceDraft";
 import { SymbolPriceTrend } from "./SymbolPriceTrend";
+import { ToolbarNotice } from "./ToolbarNotice";
+import type { ToolbarNoticeConfig } from "@/lib/server/toolbarNotice";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
@@ -584,7 +586,15 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-const SymbolDetail = memo(function SymbolDetail({ symbol, onOpenAlert }: { symbol: string; onOpenAlert?: () => void }) {
+const SymbolDetail = memo(function SymbolDetail({
+  symbol,
+  onOpenAlert,
+  notice,
+}: {
+  symbol: string;
+  onOpenAlert?: () => void;
+  notice?: ToolbarNoticeConfig | null;
+}) {
   const quote = useChartStore((s) => s.quotes[symbol]);
   const usClose = useUsCloseReference([symbol], true);
   const usClosePrice = usClose.prices[symbol];
@@ -657,6 +667,7 @@ const SymbolDetail = memo(function SymbolDetail({ symbol, onOpenAlert }: { symbo
         Create price alert
         <Plus size={14} aria-hidden="true" />
       </button>
+      <ToolbarNotice notice={notice} />
       <p className="detail-source" title={quote ? new Date(quote.time).toISOString() : undefined}>
         {quote?.simulated ? "Simulated market data" : about.delayed ? "Delayed public data" : "Public exchange data"}
         {quote?.priceBasis && !quote.simulated ? ` · ${quotePriceLabel(quote)}` : ""}
@@ -670,11 +681,13 @@ export function Watchlist({
   tablet = false,
   onOpenChart,
   onClose,
+  notice,
 }: {
   phone?: boolean;
   tablet?: boolean;
   onOpenChart?: () => void;
   onClose?: () => void;
+  notice?: ToolbarNoticeConfig | null;
 } = {}) {
   const store = useWatchlistStore();
   const symbol = useChartStore((s) => s.symbol);
@@ -1367,10 +1380,10 @@ export function Watchlist({
         </div>,
         document.getElementById("native-chart-dialog-host") ?? document.body,
       )}
-      {!phone && <SymbolDetail symbol={symbol} />}
+      {!phone && <SymbolDetail symbol={symbol} notice={notice} />}
       {phone && details && createPortal(
         <Modal title="Symbol-Details" className="phone-action-sheet symbol-detail-sheet" onClose={() => setDetails(false)}>
-          <SymbolDetail symbol={symbol} onOpenAlert={() => setDetails(false)} />
+          <SymbolDetail symbol={symbol} onOpenAlert={() => setDetails(false)} notice={notice} />
         </Modal>,
         document.getElementById("native-chart-dialog-host") ?? document.body,
       )}

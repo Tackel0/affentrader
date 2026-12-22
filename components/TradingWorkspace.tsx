@@ -399,7 +399,6 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
           toggleSidebar={toggleSidebar}
           tabletStatus={isTablet ? feedBadge : undefined}
           tabletDeployment={isTablet ? deployment : undefined}
-          toolbarNotice={toolbarNotice}
         />
       ) : null}
       <input
@@ -522,6 +521,7 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
                   phone={phoneChart}
                   tablet={isTablet}
                   onOpenChart={phoneChart ? openChart : undefined}
+                  notice={toolbarNotice}
                   onClose={phoneChart || isTablet ? () => setSidebarOpen(false) : undefined}
                 />
               ) : sidebar === "alerts" ? (

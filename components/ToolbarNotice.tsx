@@ -48,43 +48,45 @@ export function ToolbarNotice({
   };
 
   return (
-    <div
-      className="toolbar-notice-pill"
-      role="region"
+    <aside
+      className="sidebar-notice-card"
       aria-label={notice.tag}
     >
+      <div className="sidebar-notice-header">
+        <span className="sidebar-notice-tag">
+          <span className="sidebar-notice-dot" aria-hidden="true" />
+          {notice.tag}
+        </span>
+        <button
+          type="button"
+          className="sidebar-notice-close"
+          aria-label={`Hinweis für ${notice.cooldownHours} Stunden ausblenden`}
+          title={`Für ${notice.cooldownHours} Std. ausblenden`}
+          onClick={handleDismiss}
+        >
+          <X size={13} />
+        </button>
+      </div>
       <a
         href={notice.url}
         target="_blank"
         rel="noopener noreferrer sponsored"
-        className="toolbar-notice-link"
+        className="sidebar-notice-body"
         title={notice.title}
       >
-        <span className="toolbar-notice-tag">{notice.tag}</span>
-        <span className="toolbar-notice-dot" aria-hidden="true" />
         {notice.lead ? (
-          <span className="toolbar-notice-lead">{notice.lead}</span>
+          <div className="sidebar-notice-lead">{notice.lead}</div>
         ) : null}
         {notice.detail ? (
-          <span className="toolbar-notice-detail">{notice.detail}</span>
+          <p className="sidebar-notice-detail">{notice.detail}</p>
         ) : null}
-        <strong className="toolbar-notice-highlight">{notice.highlight}</strong>
-        {notice.suffix ? (
-          <span className="toolbar-notice-suffix">{notice.suffix}</span>
-        ) : null}
-        <span className="toolbar-notice-arrow" aria-hidden="true">
-          →
-        </span>
+        <div className="sidebar-notice-footer">
+          <strong className="sidebar-notice-highlight">{notice.highlight}</strong>
+          <span className="sidebar-notice-cta">
+            {notice.suffix || "Ansehen"} <span aria-hidden="true">→</span>
+          </span>
+        </div>
       </a>
-      <button
-        type="button"
-        className="toolbar-notice-close"
-        aria-label={`Hinweis für ${notice.cooldownHours} Stunden ausblenden`}
-        title={`Für ${notice.cooldownHours} Std. ausblenden`}
-        onClick={handleDismiss}
-      >
-        <X size={12} />
-      </button>
-    </div>
+    </aside>
   );
 }

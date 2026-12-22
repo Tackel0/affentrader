@@ -45,8 +45,6 @@ import {
 } from "./WorkspaceMenus";
 import { RangeToolbar } from "./RangeToolbar";
 import { PhoneWorkspacePanelsSheet } from "./WorkspacePanelTabs";
-import { ToolbarNotice } from "./ToolbarNotice";
-import type { ToolbarNoticeConfig } from "@/lib/server/toolbarNotice";
 import type { BottomTab } from "@/types/trading";
 export function WorkspaceToolbar({
   onExport,
@@ -57,7 +55,6 @@ export function WorkspaceToolbar({
   phoneDeployment,
   tabletStatus,
   tabletDeployment,
-  toolbarNotice,
 }: {
   onExport: () => void;
   onImport: () => void;
@@ -67,7 +64,6 @@ export function WorkspaceToolbar({
   phoneDeployment?: ReactNode;
   tabletStatus?: { label: string; description: string; connected: boolean };
   tabletDeployment?: ReactNode;
-  toolbarNotice?: ToolbarNoticeConfig | null;
 }) {
   const symbol = useChartStore((s) => s.symbol),
     replay = useWorkspaceStore((s) => s.replay.active),
@@ -186,9 +182,7 @@ export function WorkspaceToolbar({
       <IconButton label="Redo drawing" className="tablet-wide-tool" onClick={() => command("redo")}>
         <Redo2 size={18} />
       </IconButton>
-      <div className="toolbar-notice-slot">
-        {!tabletStatus ? <ToolbarNotice notice={toolbarNotice} /> : null}
-      </div>
+      <span className="flex-1" />
       {tabletStatus ? (
         <span className="tablet-market-status" title={tabletStatus.description}>
           <span className={`status-dot ${tabletStatus.connected ? "green" : "amber"}`} aria-hidden="true" />
