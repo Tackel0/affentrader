@@ -7611,14 +7611,18 @@ body {
 
 .sidebar-notice-card[data-accent="lime"] {
   --notice-accent: #c3f53c;
-  --notice-accent-deep: #96df1c;
-  --notice-pill-text: #071406;
+  --notice-accent-deep: #a3e617;
+  --notice-pill-text: #050805;
+  --notice-badge-bg: linear-gradient(145deg, #c9f941 0%, #a5e819 100%);
+  --notice-badge-fg: #050805;
 }
 
 [data-theme="light"] .sidebar-notice-card[data-accent="lime"] {
   --notice-accent: #65a30d;
   --notice-accent-deep: #4d7c0f;
   --notice-pill-text: #ffffff;
+  --notice-badge-bg: linear-gradient(145deg, #c9f941 0%, #a5e819 100%);
+  --notice-badge-fg: #050805;
 }
 
 .sidebar-notice-card::before {
@@ -7741,18 +7745,19 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
   border-radius: 9px;
-  border: 1px solid color-mix(in srgb, var(--notice-accent) 46%, transparent);
-  background: radial-gradient(
-    circle at 30% 25%,
-    color-mix(in srgb, var(--notice-accent) 28%, transparent) 0%,
-    color-mix(in srgb, var(--notice-accent) 10%, var(--surface)) 100%
+  border: 1px solid color-mix(in srgb, var(--notice-accent) 75%, #ffffff);
+  background: var(
+    --notice-badge-bg,
+    linear-gradient(145deg, var(--notice-accent) 0%, var(--notice-accent-deep) 100%)
   );
-  color: var(--notice-accent);
-  box-shadow: 0 0 14px -3px color-mix(in srgb, var(--notice-accent) 55%, transparent);
+  color: var(--notice-badge-fg, var(--notice-pill-text));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 3px 14px -2px color-mix(in srgb, var(--notice-accent) 70%, transparent);
   transition: transform 180ms ease, box-shadow 180ms ease;
 }
 
@@ -7760,7 +7765,6 @@ body {
   display: block;
   transform-origin: 25% 80%;
   animation: sidebar-notice-feather 3.1s ease-in-out infinite;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--notice-accent) 50%, transparent));
 }
 
 .sidebar-notice-card:hover .sidebar-notice-badge {
