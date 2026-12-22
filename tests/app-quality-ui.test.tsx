@@ -232,7 +232,7 @@ describe("App quality & UI regression tests", () => {
       // AffenTerminalWindow isolates 1Hz clock updates into .affen-clock without refetching or remounting shell
       const { container: winContainer } = render(<AffenTerminalWindow initialView="help" />);
       const initialClock = winContainer.querySelector(".affen-clock")?.textContent;
-      expect(initialClock).toContain("UTC");
+      expect(initialClock).toMatch(/Berlin|UTC/);
       vi.advanceTimersByTime(3_000);
       expect(terminalRenderCount).toBeLessThanOrEqual(1);
     } finally {

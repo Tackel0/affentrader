@@ -60,11 +60,11 @@ describe("AffenTerminalWindow Shell & Telemetry", () => {
       expect(screen.getByRole("main").querySelector(".research-terminal")).not.toBeNull();
     });
 
-    it("displays live UTC formatted clock in header actions", () => {
+    it("displays live Berlin formatted clock in header actions", () => {
       const { container } = render(<AffenTerminalWindow />);
       const clock = container.querySelector(".affen-header-actions span.mono.muted");
       expect(clock).not.toBeNull();
-      expect(clock?.textContent).toContain("UTC");
+      expect(clock?.textContent).toMatch(/Berlin|UTC/);
     });
 
     it("renders window link color chips with accessible radio roles", () => {

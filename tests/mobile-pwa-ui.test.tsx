@@ -478,10 +478,12 @@ describe("Mobile PWA & Touch UI regressions", () => {
 
     const win = render(<AffenTerminalWindow initialView="help" />);
     await waitFor(() => expect(win.container.textContent).toContain("62"));
+    fireEvent.click(within(win.container).getByRole("tab", { name: "Aktien & Optionen" }));
     fireEvent.click(within(win.container).getByRole("button", { name: "Setups" }));
     await waitFor(() => expect(win.container.textContent).toContain("0 von 0 Setups"));
     fireEvent.click(within(win.container).getByRole("button", { name: "Module" }));
     fireEvent.click(document.querySelector<HTMLButtonElement>('[data-module-view="help"]')!);
+    fireEvent.click(within(win.container).getByRole("tab", { name: "Aktien & Optionen" }));
     fireEvent.click(within(win.container).getByRole("button", { name: "Setups" }));
     expect(win.container.textContent).toContain("0 von 0 Setups");
     expect(vi.mocked(global.fetch).mock.calls.filter(([url]) => String(url).includes("/api/terminal-opportunities"))).toHaveLength(1);
@@ -498,7 +500,7 @@ describe("Mobile PWA & Touch UI regressions", () => {
     const { container } = render(<ResearchTerminal externalWindow initialView="help" />);
     const root = container.querySelector(".research-terminal")!;
     expect(root.className).not.toContain("is-single-pane");
-    expect(container.querySelector(".terminal-tertiary-pane")).not.toBeNull();
+    expect(container.querySelector(".terminal-secondary-pane")).not.toBeNull();
 
     act(() => mm.setMatches(COMPACT_WORKSPACE_QUERY, true));
     expect(root.className).toContain("is-single-pane");
@@ -506,7 +508,7 @@ describe("Mobile PWA & Touch UI regressions", () => {
 
     act(() => mm.setMatches(COMPACT_WORKSPACE_QUERY, false));
     expect(root.className).not.toContain("is-single-pane");
-    expect(container.querySelector(".terminal-tertiary-pane")).not.toBeNull();
+    expect(container.querySelector(".terminal-secondary-pane")).not.toBeNull();
 
     // Topmost Modal captures Escape without dismissing an underlying useDismiss menu
     function PopoverWithModal() {
