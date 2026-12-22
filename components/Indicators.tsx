@@ -107,6 +107,7 @@ export function addStudy(def: IndicatorDefinition) {
 }
 const AI_LAYER_LABELS: Array<{ key: keyof AiAnalysisLayerConfig; label: string }> = [
   { key: "structure", label: "Struktur & Trend" },
+  { key: "elliott", label: "Elliott Wave" },
   { key: "zones", label: "OB & FVG" },
   { key: "levels", label: "S/R, Liq & POC" },
   { key: "fib", label: "Fib Pocket" },
@@ -186,7 +187,8 @@ function IndicatorPickerModal() {
     });
 
   const toggleAiLayer = (key: keyof AiAnalysisLayerConfig) => {
-    const nextLayers = { ...aiAnalysisLayers, [key]: !aiAnalysisLayers[key] };
+    const current = aiAnalysisLayers[key] ?? true;
+    const nextLayers = { ...aiAnalysisLayers, [key]: !current };
     useChartStore.getState().set({ aiAnalysisLayers: nextLayers });
     if (aiAnalysisReport) {
       setOverlay(PRIMARY_CELL, "ai-analysis", buildAiAnalysisOverlays(aiAnalysisReport, nextLayers));
@@ -608,17 +610,20 @@ function IndicatorPickerModal() {
               </label>
               <div className="indicator-smart-sublabel">Eingezeichnete Ebenen</div>
               <div className="ai-layers-bar" role="group" aria-label="AI Chartanalyse Ebenen">
-                {AI_LAYER_LABELS.map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    className={`ai-layer-chip${aiAnalysisLayers[item.key] ? " active" : ""}`}
-                    aria-pressed={aiAnalysisLayers[item.key]}
-                    onClick={() => toggleAiLayer(item.key)}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+                {AI_LAYER_LABELS.map((item) => {
+                  const active = aiAnalysisLayers[item.key] ?? true;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      className={`ai-layer-chip${active ? " active" : ""}`}
+                      aria-pressed={active}
+                      onClick={() => toggleAiLayer(item.key)}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
               </div>
               {aiAnalysisReport ? (
                 <div className="indicator-smart-ai-summary">
@@ -775,6 +780,14 @@ function IndicatorPickerModal() {
                 />
               </label>
               <label className="sync-option">
+                <span>Elliott Waves (1–5 &amp; A-B-C)</span>
+                <input
+                  type="checkbox"
+                  checked={patternOptions.elliott ?? true}
+                  onChange={(e) => patchPatternOptions({ elliott: e.target.checked })}
+                />
+              </label>
+              <label className="sync-option">
                 <span>Chart-Muster</span>
                 <input
                   type="checkbox"
@@ -819,7 +832,7 @@ function IndicatorPickerModal() {
                     />
                     <span>{p.name}</span>
                     <small className={p.bias === "bullish" ? "positive" : p.bias === "bearish" ? "negative" : "muted"}>
-                      {p.kind === "chart" ? "chart" : "candle"}
+                      {p.kind === "elliott" ? "EW" : p.kind === "chart" ? "chart" : "candle"}
                     </small>
                   </label>
                 ))}

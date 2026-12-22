@@ -25,6 +25,7 @@ function fmtPrice(p: number): string {
 
 const LAYER_LABELS: Array<{ key: keyof AiAnalysisLayerConfig; label: string }> = [
   { key: "structure", label: "Struktur & Trend" },
+  { key: "elliott", label: "Elliott Wave" },
   { key: "zones", label: "OB & FVG" },
   { key: "levels", label: "S/R, Liq & POC" },
   { key: "fib", label: "Fib Pocket" },
@@ -100,7 +101,8 @@ export function AiChartAnalysisButton() {
   };
 
   const toggleLayer = (key: keyof AiAnalysisLayerConfig) => {
-    const nextLayers = { ...layers, [key]: !layers[key] };
+    const current = layers[key] ?? true;
+    const nextLayers = { ...layers, [key]: !current };
     useChartStore.getState().set({ aiAnalysisLayers: nextLayers });
     if (report) {
       setOverlay(PRIMARY_CELL, "ai-analysis", buildAiAnalysisOverlays(report, nextLayers));
@@ -288,17 +290,20 @@ export function AiChartAnalysisButton() {
               </div>
 
               <div className="ai-layers-bar" role="group" aria-label="Eingezeichnete Ebenen">
-                {LAYER_LABELS.map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    className={`ai-layer-chip${layers[item.key] ? " active" : ""}`}
-                    aria-pressed={layers[item.key]}
-                    onClick={() => toggleLayer(item.key)}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+                {LAYER_LABELS.map((item) => {
+                  const active = layers[item.key] ?? true;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      className={`ai-layer-chip${active ? " active" : ""}`}
+                      aria-pressed={active}
+                      onClick={() => toggleLayer(item.key)}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
               </div>
 
               <ul className="ai-bullets">

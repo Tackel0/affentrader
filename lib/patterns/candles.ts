@@ -31,6 +31,8 @@ interface Context {
   bars: readonly OHLCV[];
   /** Average candle body over the lookback, used to call a candle "long". */
   avgBody: number[];
+  /** Average volume over 20 bars for volume-weighted confidence calibration. */
+  avgVol: number[];
   trend: (index: number) => Trend;
 }
 
@@ -49,11 +51,16 @@ function trailingMean(values: number[], length: number): number[] {
 function createContext(bars: readonly OHLCV[]): Context {
   const avgBody = trailingMean(bars.map(body), 14);
   const avgRange = trailingMean(bars.map(range), 14);
+  const avgVol = trailingMean(
+    bars.map((b) => (Number.isFinite(b.volume) && b.volume > 0 ? b.volume : 0)),
+    20,
+  );
   const closes = bars.map((b) => b.close);
   const slow = sma(closes, 10);
   return {
     bars,
     avgBody,
+    avgVol,
     trend: (index) => {
       // Direction of the prior move, judged on candles before `index`.
       const end = index - 1;
@@ -509,9 +516,16 @@ export function detectCandlePatterns(
     (p) => !options.ids || options.ids.includes(p.id),
   );
   for (let i = Math.max(options.from ?? 0, 2); i < bars.length; i++) {
+    const meanVol = context.avgVol[i] || 0;
+    const relVol = meanVol > 0 && bars[i].volume > 0 ? bars[i].volume / meanVol : 1;
+    const volDelta = relVol >= 1.45 ? 0.06 : relVol >= 1.2 ? 0.03 : relVol < 0.55 ? -0.04 : 0;
     for (const pattern of active) {
-      const confidence = pattern.match(context, i);
-      if (confidence === false) continue;
+      const baseConfidence = pattern.match(context, i);
+      if (baseConfidence === false) continue;
+      const confidence =
+        pattern.bias === "neutral"
+          ? baseConfidence
+          : Math.max(0.25, Math.min(0.95, baseConfidence + volDelta));
       hits.push({
         id: pattern.id,
         name: pattern.name,

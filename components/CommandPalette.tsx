@@ -256,11 +256,11 @@ function CommandPaletteModal() {
         id: "tool-patterns",
         group: "Chart & Tools",
         label: patternsOn
-          ? "Pattern Recognition im Chart ausblenden"
-          : "Pattern Recognition einschalten (Candle- & Chart-Muster)",
-        hint: "Erkennt Muster automatisch",
+          ? "Pattern Recognition & Elliott Waves ausblenden"
+          : "Pattern Recognition & Elliott Waves einschalten (1–5, A-B-C, Chart & Candles)",
+        hint: "Erkennt Elliott Waves, Chart- & Kerzenmuster inkl. Zielprojektion",
         shortcut: "Alt+P",
-        keywords: "pattern recognition muster candlestick chart engulfing hammer double top triangle flag",
+        keywords: "pattern recognition elliott wave wellen 1-5 abc impulse muster candlestick chart cup handle pennant double top triangle flag",
         icon: ScanSearch,
         run: () => {
           const next = !useChartStore.getState().patternsOn;

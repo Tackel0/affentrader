@@ -136,9 +136,17 @@ export function parseWorkspace(content: string): WorkspaceBackup {
     !["showWalls", "showGammaFlip", "showMaxPain", "showExpectedMove"].every(key => typeof walls[key] === "boolean")))
     throw new Error("Invalid options overlay preferences.");
   const layers = chart.aiAnalysisLayers;
-  if (layers !== undefined && (!record(layers) || Object.keys(layers).length !== 5 ||
-    !["structure", "zones", "levels", "fib", "tradePlan"].every(key => typeof layers[key] === "boolean")))
-    throw new Error("Invalid analysis layer preferences.");
+  if (layers !== undefined) {
+    const layerKeys = record(layers) ? Object.keys(layers) : [];
+    const requiredKeys = ["structure", "zones", "levels", "fib", "tradePlan"];
+    const allowedKeys = new Set([...requiredKeys, "elliott"]);
+    if (
+      !record(layers) ||
+      !requiredKeys.every((key) => typeof layers[key] === "boolean") ||
+      !layerKeys.every((key) => allowedKeys.has(key) && typeof layers[key] === "boolean")
+    )
+      throw new Error("Invalid analysis layer preferences.");
+  }
   if(chart.logarithmic!==undefined&&typeof chart.logarithmic!=="boolean")throw new Error("Invalid logarithmic chart scale.");
   if(chart.scaleMode!==undefined&&(!validScaleMode(chart.scaleMode)||chart.scaleMode!=="price"&&chart.logarithmic===true))throw new Error("Invalid price scale mode.");
   if(chart.legendCollapsed!==undefined&&typeof chart.legendCollapsed!=="boolean")throw new Error("Invalid indicator legend preference.");
@@ -416,6 +424,7 @@ function validateChartExtras(chart: JsonRecord) {
       !record(o) ||
       typeof o.candlestick !== "boolean" ||
       typeof o.chart !== "boolean" ||
+      (o.elliott !== undefined && typeof o.elliott !== "boolean") ||
       !Array.isArray(o.disabled) ||
       o.disabled.length > 200 ||
       !o.disabled.every((d) => text(d, 60)) ||

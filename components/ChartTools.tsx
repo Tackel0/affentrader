@@ -767,9 +767,18 @@ function DerivedForm({
   );
 }
 
+function fmtPatternPrice(price: number): string {
+  const abs = Math.abs(price);
+  if (abs >= 1000) return price.toLocaleString("en-US", { maximumFractionDigits: 1 });
+  if (abs >= 10) return price.toFixed(2);
+  if (abs >= 1) return price.toFixed(3);
+  return price.toFixed(5);
+}
+
 export function PatternsButton() {
   const on = useChartStore((s) => s.patternsOn);
   const [open, setOpen] = useState(false);
+  const [filterKind, setFilterKind] = useState<"all" | "elliott" | "chart" | "candlestick">("all");
   const ref = useDismiss(open, () => setOpen(false));
   const options = useChartStore((s) => s.patternOptions);
   const hits = useChartStore((s) => s.patternHits);
@@ -782,13 +791,24 @@ export function PatternsButton() {
         ? options.disabled.filter((d) => d !== id)
         : [...options.disabled, id],
     });
+  const elliottCount = hits.filter((h) => h.kind === "elliott").length;
+  const chartCount = hits.filter((h) => h.kind === "chart").length;
+  const candleCount = hits.filter((h) => h.kind === "candlestick").length;
+  const filteredHits = useMemo(() => {
+    const base = filterKind === "all" ? hits : hits.filter((h) => h.kind === filterKind);
+    return [...base].sort((a, b) => {
+      const rank = (k: PatternHit["kind"]) => (k === "elliott" ? 2 : k === "chart" ? 1 : 0);
+      if (filterKind === "all" && rank(a.kind) !== rank(b.kind)) return rank(b.kind) - rank(a.kind);
+      return b.endIndex - a.endIndex;
+    });
+  }, [hits, filterKind]);
   const label = `Patterns${on && hits.length ? ` (${hits.length})` : ""}`;
   return (
     <div ref={ref} className="toolbar-popover-host">
       <button
         className={`toolbar-button patterns-toolbar-button ${on ? "active" : ""}`}
         aria-label={label}
-        title="Pattern analysis"
+        title="Pattern Recognition (Elliott Waves, Chart- & Candlestick-Muster · Alt+P)"
         aria-pressed={on}
         onClick={() => setOpen(!open)}
       >
@@ -806,12 +826,20 @@ export function PatternsButton() {
             />
           </label>
           <label className="sync-option">
-            <span>Candlestick patterns</span>
-            <input type="checkbox" checked={options.candlestick} onChange={(e) => set({ candlestick: e.target.checked })} />
+            <span>Elliott Waves (1–5 &amp; A-B-C)</span>
+            <input
+              type="checkbox"
+              checked={options.elliott ?? true}
+              onChange={(e) => set({ elliott: e.target.checked })}
+            />
           </label>
           <label className="sync-option">
-            <span>Chart patterns</span>
+            <span>Chart patterns (Multi-Scale + Targets)</span>
             <input type="checkbox" checked={options.chart} onChange={(e) => set({ chart: e.target.checked })} />
+          </label>
+          <label className="sync-option">
+            <span>Candlestick patterns</span>
+            <input type="checkbox" checked={options.candlestick} onChange={(e) => set({ candlestick: e.target.checked })} />
           </label>
           <label className="sync-option">
             <span>Minimum confidence</span>
@@ -819,7 +847,7 @@ export function PatternsButton() {
               value={options.minConfidence}
               onChange={(e) => set({ minConfidence: Number(e.target.value) })}
             >
-              {[0.4, 0.5, 0.6, 0.7].map((v) => (
+              {[0.4, 0.5, 0.55, 0.6, 0.7].map((v) => (
                 <option key={v} value={v}>
                   {Math.round(v * 100)}%
                 </option>
@@ -829,14 +857,34 @@ export function PatternsButton() {
           <label className="sync-option">
             <span>Scan last bars</span>
             <select value={options.lookback} onChange={(e) => set({ lookback: Number(e.target.value) })}>
-              {[200, 400, 600, 1000, 2000].map((v) => (
+              {[200, 300, 400, 600, 1000, 2000].map((v) => (
                 <option key={v}>{v}</option>
               ))}
             </select>
           </label>
           <hr />
           <div className="popover-label">Detected ({hits.length})</div>
-          <PatternList hits={hits.slice(-40).reverse()} />
+          <div className="ai-layers-bar" role="group" aria-label="Pattern category filter">
+            {(
+              [
+                { id: "all", label: `Alle (${hits.length})` },
+                { id: "elliott", label: `Elliott (${elliottCount})` },
+                { id: "chart", label: `Chart (${chartCount})` },
+                { id: "candlestick", label: `Candles (${candleCount})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={`ai-layer-chip${filterKind === tab.id ? " active" : ""}`}
+                aria-pressed={filterKind === tab.id}
+                onClick={() => setFilterKind(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <PatternList hits={filteredHits.slice(0, 40)} />
           <hr />
           <div className="popover-label">Pattern catalog</div>
           <div className="pattern-catalog">
@@ -849,7 +897,7 @@ export function PatternsButton() {
                 />
                 <span>{p.name}</span>
                 <small className={p.bias === "bullish" ? "positive" : p.bias === "bearish" ? "negative" : "muted"}>
-                  {p.kind === "chart" ? "chart" : "candle"}
+                  {p.kind === "elliott" ? "EW" : p.kind === "chart" ? "chart" : "candle"}
                 </small>
               </label>
             ))}
@@ -871,7 +919,7 @@ function PatternList({ hits }: { hits: PatternHit[] }) {
       {hits.map((hit) => (
         <button
           key={hit.key}
-          title={hit.description}
+          title={hit.summary ?? hit.description}
           onClick={() =>
             useChartStore.getState().set({
               command: { id: Date.now(), kind: "goto", time: hit.time },
@@ -879,12 +927,12 @@ function PatternList({ hits }: { hits: PatternHit[] }) {
           }
         >
           <span className={hit.bias === "bullish" ? "positive" : hit.bias === "bearish" ? "negative" : "muted"}>
-            {hit.bias === "bullish" ? "▲" : hit.bias === "bearish" ? "▼" : "◆"}
+            {hit.kind === "elliott" ? "〰" : hit.bias === "bullish" ? "▲" : hit.bias === "bearish" ? "▼" : "◆"}
           </span>
           <span>{hit.name}</span>
           <small>
-            {new Date(hit.time).toISOString().slice(5, 16).replace("T", " ")} ·{" "}
-            {Math.round(hit.confidence * 100)}%{hit.confirmed ? "" : " · pending"}
+            {hit.targetPrice !== undefined ? `Ziel ${fmtPatternPrice(hit.targetPrice)} · ` : ""}
+            {Math.round(hit.confidence * 100)}%{hit.confirmed ? "" : " · aktiv"}
           </small>
         </button>
       ))}

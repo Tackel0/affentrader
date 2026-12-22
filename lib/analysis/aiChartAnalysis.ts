@@ -6,7 +6,7 @@ import type {
   OverlaySegment,
 } from "@/lib/chart/overlays";
 import type { OptionsAnalytics } from "@/lib/market/optionsAnalytics";
-import { detectPatterns, type PatternHit } from "@/lib/patterns";
+import { detectPatterns, elliottWaveOverlays, type PatternHit } from "@/lib/patterns";
 import type { OHLCV } from "@/types/trading";
 
 export type AnalysisBias = "bullish" | "bearish" | "neutral";
@@ -18,6 +18,7 @@ export interface AiAnalysisLayerConfig {
   levels: boolean;
   fib: boolean;
   tradePlan: boolean;
+  elliott?: boolean;
 }
 
 export const DEFAULT_AI_ANALYSIS_LAYERS: AiAnalysisLayerConfig = {
@@ -26,6 +27,7 @@ export const DEFAULT_AI_ANALYSIS_LAYERS: AiAnalysisLayerConfig = {
   levels: true,
   fib: true,
   tradePlan: true,
+  elliott: true,
 };
 
 export interface SwingPivot {
@@ -97,6 +99,17 @@ export interface HtfContext {
   summary: string;
 }
 
+export interface AiElliottWaveSummary {
+  name: string;
+  summary: string;
+  bias: AnalysisBias;
+  confidence: number;
+  fibScore: number;
+  targetPrice?: number;
+  invalidationPrice?: number;
+  overlays: OverlayPrimitive[];
+}
+
 export interface AiChartAnalysisReport {
   symbol: string;
   timeframe: string;
@@ -127,6 +140,7 @@ export interface AiChartAnalysisReport {
   zones: PriceZone[];
   levels: KeyLevelModel[];
   patterns: PatternHit[];
+  elliottWave?: AiElliottWaveSummary | null;
   // Narrative & actionable plan
   headline: string;
   bullets: string[];
@@ -919,10 +933,35 @@ export function analyzeChart(params: {
   const patterns = detectPatterns(windowBars, {
     candlestick: true,
     chart: true,
+    elliott: false,
     minConfidence: 0.55,
     lookback: Math.min(200, n),
     disabled: [],
   }).slice(-4);
+
+  const elliottHits = detectPatterns(windowBars, {
+    candlestick: false,
+    chart: false,
+    elliott: true,
+    minConfidence: 0.52,
+    lookback: Math.min(260, n),
+    disabled: [],
+  });
+  const topElliott = elliottHits.length
+    ? [...elliottHits].sort((a, b) => b.confidence - a.confidence)[0]
+    : null;
+  const elliottWave: AiElliottWaveSummary | null = topElliott
+    ? {
+        name: topElliott.name,
+        summary: topElliott.summary ?? topElliott.description,
+        bias: topElliott.bias,
+        confidence: Math.round(topElliott.confidence * 100),
+        fibScore: Math.round((topElliott.fibScore ?? topElliott.confidence) * 100),
+        targetPrice: topElliott.targetPrice,
+        invalidationPrice: topElliott.invalidationPrice,
+        overlays: elliottWaveOverlays([topElliott], windowBars),
+      }
+    : null;
 
   // Macro Trend Alignment (empirically highest-signal filter across Equities, Crypto & Commodities)
   const bullMacro =
@@ -956,6 +995,10 @@ export function analyzeChart(params: {
   for (const p of patterns) {
     if (p.bias === "bullish") score += 5;
     if (p.bias === "bearish") score -= 5;
+  }
+  if (elliottWave) {
+    if (elliottWave.bias === "bullish") score += 7;
+    if (elliottWave.bias === "bearish") score -= 7;
   }
 
   // Optional live Options Walls Confluence
@@ -1205,6 +1248,9 @@ export function analyzeChart(params: {
     bullets.push(`Eingezeichnete Schlüsselzonen: ${keySummaryParts.join(" · ")}.`);
   }
 
+  if (elliottWave) {
+    bullets.push(`Elliott Wave KI: ${elliottWave.summary}`);
+  }
   if (patterns.length) {
     const pNames = [...new Set(patterns.map((p) => p.name))].slice(0, 3).join(", ");
     bullets.push(`Erkannte Muster: ${pNames}.`);
@@ -1262,6 +1308,7 @@ export function analyzeChart(params: {
     zones,
     levels,
     patterns,
+    elliottWave,
     headline,
     bullets,
     optionsConfluence,
@@ -1421,6 +1468,10 @@ export function buildAiAnalysisOverlays(
         label: `AI TP2 $${fmtPrice(plan.target2)} (${plan.riskReward2.toFixed(1)}R)`,
       },
     );
+  }
+
+  if ((layers.elliott ?? true) && report.elliottWave?.overlays.length) {
+    primitives.push(...report.elliottWave.overlays);
   }
 
   return primitives;
