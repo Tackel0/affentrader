@@ -4,8 +4,8 @@ import {PositionActions} from "./PositionActions";
 import { symbolLabel } from "@/lib/symbolId";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, Crosshair, Lock, SlidersHorizontal } from "lucide-react";
-import { Modal } from "./ui";
+import { ArrowDown, ArrowUp, Crosshair, Lock, SlidersHorizontal, X } from "lucide-react";
+import { IconButton, Modal } from "./ui";
 import { useDomTrades } from "@/hooks/useDomTrades";
 import { useDomNavigation } from "@/hooks/useDomNavigation";
 import { useDomPriceGrid } from "@/hooks/useDomPriceGrid";
@@ -32,7 +32,7 @@ export { bookTick, buildLadder } from "@/lib/orderflow/depthLadder";
 const chartLineage = (state: ReturnType<typeof useChartStore.getState>) =>
   JSON.stringify([state.symbol, state.timeframe, state.feedMode, state.feedEpoch, state.marketEpochs[state.symbol] ?? 0, state.dataSources[`${state.symbol}:${state.timeframe}`]]);
 
-export function DomPanel() {
+export function DomPanel({ onClose }: { onClose?: () => void } = {}) {
   const role=usePaperRole();
   const symbol = useChartStore((s) => s.symbol);
   const priceSource=usePaperStore(s=>s.mode==="replay"?s.replaySource:s.liveSources[symbol]);
@@ -192,6 +192,11 @@ export function DomPanel() {
           <button className="button small" type="button" aria-label="DOM settings" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}><SlidersHorizontal size={14} aria-hidden="true"/> Settings</button>
           <button className="button small dom-paper-toggle" type="button" aria-expanded={paperOpen} aria-controls="dom-paper-tools" onClick={() => setPaperOpen(value => !value)}>Paper trade</button>
           {unlocked && <button className="button small dom-click-unlocked" type="button" onClick={() => { setUnlocked(false); setReview(null); }}><Lock size={14} aria-hidden="true"/> Lock ladder</button>}
+          {onClose ? (
+            <IconButton label="Close sidebar" className="sidebar-flow-close" onClick={onClose}>
+              <X size={16} />
+            </IconButton>
+          ) : null}
         </div>
       </header>
       {paperOpen && <section id="dom-paper-tools" className="dom-paper-tools" aria-label="DOM paper trading">

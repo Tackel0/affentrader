@@ -7652,3 +7652,31 @@ body {
 .sidebar-notice-card:hover .sidebar-notice-cta {
   color: var(--green);
 }
+
+/* Order flow & DOM panels hosted inside the right sidebar */
+.right-sidebar.sidebar-flow-panel {
+  overflow: hidden;
+}
+
+.right-sidebar.sidebar-flow-panel > .orderflow-dock,
+.right-sidebar.sidebar-flow-panel > .dom-panel {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.right-sidebar.sidebar-flow-panel .dom-heading {
+  padding: 8px 10px;
+  gap: 6px 8px;
+}
+
+.right-sidebar.sidebar-flow-panel .flow-nav {
+  padding: 6px 8px;
+  gap: 6px;
+}
+
+.sidebar-flow-close {
+  margin-left: auto;
+  flex-shrink: 0;
+}

@@ -302,6 +302,7 @@ export interface ToastMessage {
   tone: "success" | "error" | "info";
   time: number;
 }
+export type SidebarTab = "watchlist" | "alerts" | "objects" | "orderflow" | "dom";
 export type BottomTab =
   | "overview"
   | "pine"

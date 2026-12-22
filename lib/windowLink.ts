@@ -2,13 +2,17 @@ import { findIndicator } from "@/lib/indicators/catalog";
 import { isValidInterval, normalizeInterval } from "@/lib/market/intervals";
 import { isSymbolId } from "@/lib/symbolId";
 import { isLinkGroup, type LinkGroup } from "@/stores/useLinkStore";
-import type { BottomTab, ChartType } from "@/types/trading";
+import type { BottomTab, ChartType, SidebarTab } from "@/types/trading";
 
 const VALID_CHART_TYPES = new Set<ChartType>([
   "candles", "bars", "hollow", "volumecandles", "line", "linemarkers",
   "stepline", "area", "hlcarea", "baseline", "columns", "highlow",
   "heikinashi", "renko", "linebreak", "kagi", "range", "pointfigure",
   "footprint", "tpo",
+]);
+
+const VALID_SIDEBAR_TABS = new Set<SidebarTab>([
+  "watchlist", "alerts", "objects", "orderflow", "dom",
 ]);
 
 const VALID_BOTTOM_TABS = new Set<BottomTab>([
@@ -20,6 +24,8 @@ export interface WorkspaceLinkAction {
   symbol?: string;
   timeframe?: string;
   chartType?: ChartType;
+  sidebarOpen?: boolean;
+  sidebarTab?: SidebarTab;
   bottomOpen?: boolean;
   bottomTab?: BottomTab;
   addIndicators?: string[];
@@ -77,6 +83,16 @@ export function parseLinkMessage(data: unknown): LinkMessage | null {
     if (m.chartType !== undefined) {
       if (typeof m.chartType !== "string" || !VALID_CHART_TYPES.has(m.chartType as ChartType)) return null;
       out.chartType = m.chartType as ChartType;
+      hasAction = true;
+    }
+    if (m.sidebarOpen !== undefined) {
+      if (typeof m.sidebarOpen !== "boolean") return null;
+      out.sidebarOpen = m.sidebarOpen;
+      hasAction = true;
+    }
+    if (m.sidebarTab !== undefined) {
+      if (typeof m.sidebarTab !== "string" || !VALID_SIDEBAR_TABS.has(m.sidebarTab as SidebarTab)) return null;
+      out.sidebarTab = m.sidebarTab as SidebarTab;
       hasAction = true;
     }
     if (m.bottomOpen !== undefined) {

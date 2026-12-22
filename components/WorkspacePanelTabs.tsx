@@ -6,7 +6,20 @@ import type { BottomTab } from "@/types/trading";
 import { useDismiss } from "./WorkspaceMenus";
 import { IconButton, Modal } from "./ui";
 
-const PANELS = [
+const BOTTOM_PANELS = [
+  { id: "overview", name: "Market overview", icon: Activity },
+  { id: "pine", name: "Pine editor", icon: Code2 },
+  { id: "strategy", name: "Strategy tester", icon: BarChart3 },
+  { id: "trading", name: "Paper trading", icon: Wallet },
+  { id: "portfolio", name: "Portfolio", icon: PieChart },
+  { id: "screener", name: "Screener", icon: ListFilter },
+  { id: "terminal", name: "Terminal", icon: Terminal },
+  { id: "news", name: "News", icon: Newspaper },
+  { id: "calendar", name: "Calendar", icon: CalendarDays },
+  { id: "heatmap", name: "Heatmap", icon: LayoutGrid },
+] as const;
+
+const PHONE_PANELS = [
   { id: "overview", name: "Market overview", icon: Activity },
   { id: "pine", name: "Pine editor", icon: Code2 },
   { id: "strategy", name: "Strategy tester", icon: BarChart3 },
@@ -22,7 +35,7 @@ const PANELS = [
 ] as const;
 
 export function workspacePanelLabel(tab: BottomTab) {
-  return PANELS.find(panel => panel.id === tab)?.name ?? "Workspace";
+  return PHONE_PANELS.find(panel => panel.id === tab)?.name ?? "Workspace";
 }
 
 export function PhoneWorkspacePanelsSheet({
@@ -38,7 +51,7 @@ export function PhoneWorkspacePanelsSheet({
   return (
     <Modal title="Workspace-Module" className="phone-action-sheet phone-workspace-panels" onClose={onClose}>
       <div className="phone-panel-list">
-        {PANELS.map(panel => <button type="button" key={panel.id} data-panel={panel.id} onClick={() => {
+        {PHONE_PANELS.map(panel => <button type="button" key={panel.id} data-panel={panel.id} onClick={() => {
           onClose();
           onSelect(panel.id);
         }}><panel.icon size={18} /><span>{panel.name}</span></button>)}
@@ -108,10 +121,10 @@ export function WorkspacePanelTabs({ children }: { children: ReactNode }) {
         const index = buttons.indexOf(event.target as HTMLButtonElement);
         if (index < 0 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
         event.preventDefault();
-        const next = event.key === "Home" ? 0 : event.key === "End" ? PANELS.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + PANELS.length) % PANELS.length;
-        choose(PANELS[next].id, false); buttons[next].focus();
+        const next = event.key === "Home" ? 0 : event.key === "End" ? BOTTOM_PANELS.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + BOTTOM_PANELS.length) % BOTTOM_PANELS.length;
+        choose(BOTTOM_PANELS[next].id, false); buttons[next].focus();
       }}>
-        {PANELS.map(panel => <button key={panel.id} type="button" className={`panel-tab ${tab === panel.id && open ? "active" : ""}`}
+        {BOTTOM_PANELS.map(panel => <button key={panel.id} type="button" className={`panel-tab ${tab === panel.id && open ? "active" : ""}`}
           data-panel={panel.id} aria-pressed={tab === panel.id && open} tabIndex={tab === panel.id ? 0 : -1}
           onClick={() => choose(panel.id, true)}><panel.icon size={14} /><span>{panel.name}</span></button>)}
       </div>
@@ -129,7 +142,7 @@ export function WorkspacePanelTabs({ children }: { children: ReactNode }) {
           const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
           items[next].focus();
         }}>
-          {PANELS.map(panel => <button key={panel.id} type="button" role="menuitemradio" aria-checked={tab === panel.id && open} tabIndex={-1}
+          {BOTTOM_PANELS.map(panel => <button key={panel.id} type="button" role="menuitemradio" aria-checked={tab === panel.id && open} tabIndex={-1}
             onClick={() => { choose(panel.id, false); strip.current?.querySelector<HTMLElement>(`[data-panel="${panel.id}"]`)?.focus(); }}>
             <panel.icon size={16} /><span>{panel.name}</span>{tab === panel.id && open ? <Check size={14} /> : null}
           </button>)}

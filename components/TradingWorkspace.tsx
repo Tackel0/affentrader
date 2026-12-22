@@ -14,6 +14,7 @@ import {
   Bell,
   List,
   Layers,
+  Rows3,
   SquareTerminal,
   Terminal,
   ChartCandlestick,
@@ -48,7 +49,7 @@ import { CHANGELOG_RELEASES } from "@/lib/changelog";
 import { symbolLabel } from "@/lib/symbolId";
 import { isValidSymbolRoutePath, symbolToBookmarkPath } from "@/lib/market/symbolRoute";
 import { IosInstallPrompt } from "./IosInstallPrompt";
-import type { BottomTab, Timeframe } from "@/types/trading";
+import type { BottomTab, SidebarTab, Timeframe } from "@/types/trading";
 
 const LazyTradeArchive = lazy(() => import("./TradeArchive").then(({ TradeArchive }) => ({ default: TradeArchive })));
 const LazyChartSnapshotDialog = lazy(() => import("./ChartSnapshotDialog").then(({ ChartSnapshotDialog }) => ({ default: ChartSnapshotDialog })));
@@ -60,6 +61,8 @@ const LazySyncDialog = lazy(() => import("./SyncDialog").then(({ SyncDialog }) =
 const LazyAlertDialog = lazy(() => import("./Alerts").then(({ AlertDialog }) => ({ default: AlertDialog })));
 const LazyAlertsPanel = lazy(() => import("./Alerts").then(({ AlertsPanel }) => ({ default: AlertsPanel })));
 const LazyObjectSidebar = lazy(() => import("./ObjectSidebar").then(({ ObjectSidebar }) => ({ default: ObjectSidebar })));
+const LazyOrderFlowPanel = lazy(() => import("./OrderFlowPanel").then(({ OrderFlowPanel }) => ({ default: OrderFlowPanel })));
+const LazyDomPanel = lazy(() => import("./DomPanel").then(({ DomPanel }) => ({ default: DomPanel })));
 const LazyIndicatorPicker = lazy(() => import("./Indicators").then(({ IndicatorPicker }) => ({ default: IndicatorPicker })));
 const LazyIndicatorSettings = lazy(() => import("./Indicators").then(({ IndicatorSettings }) => ({ default: IndicatorSettings })));
 const LazySymbolSearch = lazy(() => import("./SymbolSearch").then(({ SymbolSearch }) => ({ default: SymbolSearch })));
@@ -81,10 +84,29 @@ export default function TradingWorkspace({ deployment, initialSidebar, initialSy
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     const isPhone = window.matchMedia(PHONE_CHART_QUERY).matches;
-    if (isPhone) {
-      const state = useChartStore.getState();
-      if (state.bottomOpen) state.set({ bottomOpen: false });
+    const isCompact = window.matchMedia(COMPACT_WORKSPACE_QUERY).matches;
+    const initialState = useChartStore.getState();
+    const migratedFlowTab =
+      initialState.bottomTab === "orderflow" || initialState.bottomTab === "dom"
+        ? initialState.bottomTab
+        : null;
+    const initialPatch: Partial<ReturnType<typeof useChartStore.getState>> = {
+      sidebarOpen: Boolean(initialSidebar) || !isCompact,
+    };
+    if (isPhone && initialState.bottomOpen) {
+      initialPatch.bottomOpen = false;
     }
+    if (migratedFlowTab) {
+      initialPatch.bottomTab = "overview";
+      if (initialState.bottomOpen) {
+        initialPatch.bottomOpen = false;
+        if (!isPhone && !initialSidebar) {
+          initialPatch.sidebarTab = migratedFlowTab;
+          initialPatch.sidebarOpen = true;
+        }
+      }
+    }
+    initialState.set(initialPatch);
     const setupId = new URLSearchParams(window.location.search).get("setup");
     const setup = setupId ? useSetupJournal.getState().records.find(row => row.id === setupId) : undefined;
     if (setup) {
@@ -170,6 +192,7 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
   const symbol = useChartStore((s) => s.symbol),
     status = useChartStore((s) => s.feedStatus),
     sidebar = useChartStore((s) => s.sidebarTab),
+    sidebarOpen = useChartStore((s) => s.sidebarOpen),
     bottomOpen = useChartStore((s) => s.bottomOpen),
     bottomTab = useChartStore((s) => s.bottomTab),
     activeDrawing = useChartStore((s) => s.drawing),
@@ -202,9 +225,7 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
       }
     }
   }, [symbol]);
-  const [sidebarOpen, setSidebarOpen] = useState(
-    () => Boolean(initialSidebar) || !window.matchMedia(COMPACT_WORKSPACE_QUERY).matches,
-  );
+  const setSidebarOpen = (open: boolean) => useChartStore.getState().set({ sidebarOpen: open });
   const [compactLayout, setCompactLayout] = useState(() => window.matchMedia(COMPACT_WORKSPACE_QUERY).matches);
   const [showChartGrid, setShowChartGrid] = useState(false);
   const [phoneChart, setPhoneChart] = useState(() => window.matchMedia(PHONE_CHART_QUERY).matches);
@@ -271,9 +292,9 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
     const adapt = () => {
       setCompactLayout(compact.matches);
       setShowChartGrid(false);
-      if (compact.matches) setSidebarOpen(false);
+      if (compact.matches) useChartStore.getState().set({ sidebarOpen: false });
     };
-    if (initialSidebar) setSidebarOpen(true);
+    if (initialSidebar) useChartStore.getState().set({ sidebarOpen: true });
     else adapt();
     compact.addEventListener("change", adapt);
     return () => compact.removeEventListener("change", adapt);
@@ -281,13 +302,22 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
   const toggleSidebar = (tab: SidebarTab = sidebar) => {
     const opening = !sidebarOpen || sidebar !== tab;
     if (opening) setDrawingToolsOpen(false);
-    setSidebarOpen(opening);
     useChartStore.getState().set({
+      sidebarOpen: opening,
       sidebarTab: tab,
       ...(opening && window.matchMedia(COMPACT_WORKSPACE_QUERY).matches ? { bottomOpen: false } : {}),
     });
   };
   const openPanel = (tab: BottomTab) => {
+    if (tab === "orderflow" || tab === "dom") {
+      setDrawingToolsOpen(false);
+      useChartStore.getState().set({
+        sidebarOpen: true,
+        sidebarTab: tab,
+        ...(window.matchMedia(COMPACT_WORKSPACE_QUERY).matches ? { bottomOpen: false } : {}),
+      });
+      return;
+    }
     if (window.matchMedia(COMPACT_WORKSPACE_QUERY).matches) {
       setSidebarOpen(false);
       setDrawingToolsOpen(false);
@@ -478,13 +508,17 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
         {sidebarOpen ? (
           <aside
             ref={sidebarRef}
-            className={`right-sidebar${phoneChart && sidebar === "watchlist" ? " phone-watchlist" : ""}${isTablet ? " tablet-right-sidebar" : ""}`}
+            className={`right-sidebar${phoneChart && sidebar === "watchlist" ? " phone-watchlist" : ""}${isTablet ? " tablet-right-sidebar" : ""}${sidebar === "orderflow" || sidebar === "dom" ? " sidebar-flow-panel" : ""}`}
             aria-label={
               sidebar === "watchlist"
                 ? "Watchlist sidebar"
                 : sidebar === "alerts"
                   ? "Alerts sidebar"
-                  : "Object tree sidebar"
+                  : sidebar === "orderflow"
+                    ? "Order flow sidebar"
+                    : sidebar === "dom"
+                      ? "DOM sidebar"
+                      : "Object tree sidebar"
             }
           >
             <div
@@ -511,7 +545,11 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
                   ? "Watchlist"
                   : sidebar === "alerts"
                     ? "Alerts"
-                    : "Object Tree"
+                    : sidebar === "orderflow"
+                      ? "Order Flow"
+                      : sidebar === "dom"
+                        ? "DOM"
+                        : "Object Tree"
               }
               resetKey={sidebar}
               compact
@@ -527,6 +565,14 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
               ) : sidebar === "alerts" ? (
                 <Suspense fallback={<p className="form-help" role="status">Loading alerts…</p>}>
                   <LazyAlertsPanel onClose={phoneChart || isTablet ? () => setSidebarOpen(false) : undefined} />
+                </Suspense>
+              ) : sidebar === "orderflow" ? (
+                <Suspense fallback={<p className="form-help" role="status">Loading order flow…</p>}>
+                  <LazyOrderFlowPanel onClose={phoneChart || isTablet ? () => setSidebarOpen(false) : undefined} />
+                </Suspense>
+              ) : sidebar === "dom" ? (
+                <Suspense fallback={<p className="form-help" role="status">Loading DOM…</p>}>
+                  <LazyDomPanel onClose={phoneChart || isTablet ? () => setSidebarOpen(false) : undefined} />
                 </Suspense>
               ) : (
                 <Suspense fallback={<p className="form-help" role="status">Loading object tree…</p>}>
@@ -695,8 +741,6 @@ function ToastManager() {
 
 
 
-type SidebarTab = "watchlist" | "alerts" | "objects";
-
 function WorkspaceNavigation({
   sidebar,
   toggleSidebar,
@@ -720,7 +764,7 @@ function WorkspaceNavigation({
 }) {
   const panel = useChartStore(s => s.bottomOpen ? s.bottomTab : null);
   const alertCount = useAlertStore(s => s.alerts.filter(a => a.status === "active").length);
-  const toggleBottom = (tab: "orderflow" | "terminal" | "pine") => {
+  const toggleBottom = (tab: "terminal" | "pine") => {
     if (tablet && panel === tab) {
       useChartStore.getState().set({ bottomOpen: false });
       return;
@@ -763,11 +807,15 @@ function WorkspaceNavigation({
             <ListTree size={20} />
             <span className="compact-nav-label" aria-hidden="true">Objekte</span>
           </IconButton>
-          {tablet ? <span className="tablet-rail-divider" aria-hidden="true" /> : null}
-          <IconButton label="Order flow panel" aria-pressed={panel === "orderflow"} onClick={() => toggleBottom("orderflow")}>
+          <IconButton label="Order flow" aria-pressed={sidebar === "orderflow"} onClick={() => toggleSidebar("orderflow")}>
             <Layers size={20} />
             <span className="compact-nav-label" aria-hidden="true">Flow</span>
           </IconButton>
+          <IconButton label="Depth of market (DOM)" aria-pressed={sidebar === "dom"} onClick={() => toggleSidebar("dom")}>
+            <Rows3 size={20} />
+            <span className="compact-nav-label" aria-hidden="true">DOM</span>
+          </IconButton>
+          {tablet ? <span className="tablet-rail-divider" aria-hidden="true" /> : null}
           <IconButton label="Terminal" className={tablet ? "tablet-rail-tool" : "compact-nav-only"} aria-pressed={panel === "terminal"} onClick={() => toggleBottom("terminal")}>
             <Terminal size={20} />
             <span className="compact-nav-label" aria-hidden="true">Terminal</span>

@@ -41,6 +41,7 @@ import type {
   OHLCV,
   OrderBook,
   Quote,
+  SidebarTab,
   Tick,
   Timeframe,
   ToastMessage,
@@ -118,7 +119,8 @@ interface ChartState {
   pwaInstallOpen: boolean;
   settingsId: string | null;
   alertDraft: AlertDraft | null;
-  sidebarTab: "watchlist" | "alerts" | "objects";
+  sidebarTab: SidebarTab;
+  sidebarOpen: boolean;
   objectPanelTab: "objects" | "data";
   /** Per-symbol object tree (groups and names) for drawings. */
   drawingTrees: Record<string, DrawingTreeState>;
@@ -223,6 +225,7 @@ export const useChartStore = create<ChartState>()(
       settingsId: null,
       alertDraft: null,
       sidebarTab: "watchlist",
+      sidebarOpen: false,
       objectPanelTab: "objects",
       drawingTrees: {},
       drawingsVersion: 0,

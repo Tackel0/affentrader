@@ -549,16 +549,16 @@ export function OpportunitiesHub({
                   symbol: target.symbol,
                   timeframe: "15m",
                   chartType: target.chartType,
-                  bottomOpen: true,
-                  bottomTab: "orderflow",
+                  sidebarOpen: true,
+                  sidebarTab: "orderflow",
                   ...(extras.length ? { indicators: [...store.indicators, ...extras] } : {}),
                 });
                 broadcastWorkspaceAction({
                   symbol: target.symbol,
                   timeframe: "15m",
                   chartType: target.chartType,
-                  bottomOpen: true,
-                  bottomTab: "orderflow",
+                  sidebarOpen: true,
+                  sidebarTab: "orderflow",
                   addIndicators: target.studies,
                   ...(toastPayload ? { toast: toastPayload } : {}),
                 });

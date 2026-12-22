@@ -2,8 +2,8 @@
 import { accountScopedName } from "@/lib/accountScope";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, CircleHelp, SlidersHorizontal } from "lucide-react";
-import { Modal } from "./ui";
+import { ChevronDown, CircleHelp, SlidersHorizontal, X } from "lucide-react";
+import { IconButton, Modal } from "./ui";
 import { useChartStore } from "@/stores/useChartStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import { bookLastTrade, captureTimeSales, combineTapeRows, countNewRetainedTrades, filterTimeSales, timeSalesCsv, timeSalesHighlight, timeSalesMinuteBalance, timeSalesPage, timeSalesTotals, validTapeFilters } from "@/lib/orderflow/timeSales";
@@ -37,7 +37,7 @@ const LIVE_TAPE_REFRESH_MS = 100;
 const emptyRevision = () => 0;
 const subscribeNothing = () => () => {};
 
-export function OrderFlowPanel() {
+export function OrderFlowPanel({ onClose }: { onClose?: () => void } = {}) {
   const [pane, setPane] = useState<"tape" | "book">("tape");
   const switchRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
@@ -200,6 +200,11 @@ export function OrderFlowPanel() {
             <button type="button" className="button small" aria-pressed={type === "tpo"} onClick={() => useChartStore.getState().set({ chartType: type === "tpo" ? "candles" : "tpo" })}>TPO profile</button>
           </div>
         </details>
+        {onClose ? (
+          <IconButton label="Close sidebar" className="sidebar-flow-close" onClick={onClose}>
+            <X size={16} />
+          </IconButton>
+        ) : null}
       </header>
       {tapeVisible && <section className="trade-tape" aria-label="Time and sales" style={{
         "--tape-buy": tapeStyle.bid,

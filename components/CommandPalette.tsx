@@ -108,6 +108,10 @@ function CommandPaletteModal() {
     const items: PaletteAction[] = [];
 
     const openPanel = (tab: BottomTab) => {
+      if (tab === "orderflow" || tab === "dom") {
+        useChartStore.getState().set({ sidebarOpen: true, sidebarTab: tab });
+        return;
+      }
       useChartStore.getState().set({ bottomOpen: true, bottomTab: tab });
     };
 

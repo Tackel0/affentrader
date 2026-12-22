@@ -136,12 +136,24 @@ export function useWindowLink() {
           const extras = message.addIndicators?.length
             ? buildMissingOrderflowIndicators(store.indicators, message.addIndicators)
             : [];
+          const routedSidebarTab =
+            message.sidebarTab ??
+            (message.bottomTab === "orderflow" || message.bottomTab === "dom" ? message.bottomTab : undefined);
+          const routedSidebarOpen =
+            message.sidebarOpen ??
+            (message.bottomTab === "orderflow" || message.bottomTab === "dom" ? message.bottomOpen : undefined);
+          const nextBottomTab =
+            message.bottomTab === "orderflow" || message.bottomTab === "dom" ? undefined : message.bottomTab;
+          const nextBottomOpen =
+            message.bottomTab === "orderflow" || message.bottomTab === "dom" ? undefined : message.bottomOpen;
           store.set({
             ...(message.symbol !== undefined ? { symbol: message.symbol } : {}),
             ...(message.timeframe !== undefined ? { timeframe: message.timeframe } : {}),
             ...(message.chartType !== undefined ? { chartType: message.chartType } : {}),
-            ...(message.bottomOpen !== undefined ? { bottomOpen: message.bottomOpen } : {}),
-            ...(message.bottomTab !== undefined ? { bottomTab: message.bottomTab } : {}),
+            ...(routedSidebarOpen !== undefined ? { sidebarOpen: routedSidebarOpen } : {}),
+            ...(routedSidebarTab !== undefined ? { sidebarTab: routedSidebarTab } : {}),
+            ...(nextBottomOpen !== undefined ? { bottomOpen: nextBottomOpen } : {}),
+            ...(nextBottomTab !== undefined ? { bottomTab: nextBottomTab } : {}),
             ...(extras.length ? { indicators: [...store.indicators, ...extras] } : {}),
           });
           if (message.toast) {

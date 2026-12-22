@@ -907,15 +907,15 @@ export function ResearchTerminal({
         store.set({
           symbol: resolved.symbol,
           chartType: resolved.chartType,
-          bottomOpen: true,
-          bottomTab: "orderflow",
+          sidebarOpen: true,
+          sidebarTab: "orderflow",
           ...(extras.length ? { indicators: [...store.indicators, ...extras] } : {}),
         });
         broadcastWorkspaceAction({
           symbol: resolved.symbol,
           chartType: resolved.chartType,
-          bottomOpen: true,
-          bottomTab: "orderflow",
+          sidebarOpen: true,
+          sidebarTab: "orderflow",
           addIndicators: resolved.studies,
           ...(resolved.notice
             ? {

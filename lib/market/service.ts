@@ -412,7 +412,9 @@ export class MarketService {
       return;
     }
     if (typeof document !== "undefined" && document.hidden) return;
-    const needsBookUi = state.bottomOpen && (state.bottomTab === "orderflow" || state.bottomTab === "dom");
+    const needsBookUi =
+      (state.sidebarOpen && (state.sidebarTab === "orderflow" || state.sidebarTab === "dom")) ||
+      (state.bottomOpen && (state.bottomTab === "orderflow" || state.bottomTab === "dom"));
     if (!needsBookUi) return;
     const now = Date.now();
     if (now - this.lastBookFlushAt >= MOBILE_BOOK_FLUSH_MS && !this.deferredBookTimer) {
@@ -454,7 +456,10 @@ export class MarketService {
       if (typeof document !== "undefined" && document.hidden && isCompactTouchRuntime()) return;
       const mobile = isCompactTouchRuntime();
       const now = Date.now();
-      const needsTape = !mobile || (state.bottomOpen && (state.bottomTab === "orderflow" || state.bottomTab === "dom"));
+      const needsTape =
+        !mobile ||
+        (state.sidebarOpen && (state.sidebarTab === "orderflow" || state.sidebarTab === "dom")) ||
+        (state.bottomOpen && (state.bottomTab === "orderflow" || state.bottomTab === "dom"));
       const refreshTrades = needsTape && (!mobile || now - this.lastTradeDisplayAt >= MOBILE_TRADE_DISPLAY_MS);
       const trades = refreshTrades ? this.tradesFor(pending.symbol) : state.trades;
       if (refreshTrades) this.lastTradeDisplayAt = now;
