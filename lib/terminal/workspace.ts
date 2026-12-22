@@ -14,6 +14,7 @@ export interface TerminalModuleMeta {
 }
 
 export const TERMINAL_MODULES: readonly TerminalModuleMeta[] = [
+  { id: "home", label: "Übersicht (Hauptseite)", selectLabel: "HOME · Übersicht", command: "HOME", paneTitle: "ÜBERSICHT · MAKRO & MÄRKTE", group: "Märkte" },
   { id: "opps", label: "Trade-Möglichkeiten", selectLabel: "OPPS · Setups", command: "OPPS", paneTitle: "TRADE SETUPS", group: "Aktien-Research" },
   { id: "fa", label: "Fundamentals (FA)", selectLabel: "FA · Value", command: "FA", paneTitle: "FUNDAMENTALS", group: "Aktien-Research" },
   { id: "scan", label: "Stock bases", selectLabel: "SCAN · Bases", command: "SCAN", paneTitle: "STOCK BASES", group: "Aktien-Research" },
@@ -40,6 +41,8 @@ export interface AutocompleteItem {
 }
 
 export const BASE_AUTOCOMPLETE_ITEMS: readonly AutocompleteItem[] = [
+  { key: "HOME", description: "Hauptseite · Wichtigste Märkte, OAT–Bund & US10Y Spreads, Öl & Termine", category: "VIEW" },
+  { key: "SPREADS", description: "Anleihen-Spreads (FR–DE OAT–Bund, IT–DE BTP–Bund, US 10Y–2Y, HY OAS)", category: "VIEW" },
   { key: "OPPS", description: "Trade-Möglichkeiten & Setups Hub (F2)", category: "VIEW" },
   { key: "JOURNAL", description: "Setup-Watchlist und Signal-Historie", category: "VIEW" },
   { key: "INSIDER", description: "SEC Form 4 Recherche", category: "VIEW" },

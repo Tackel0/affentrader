@@ -2173,6 +2173,9 @@ button.dom-size:enabled:hover {
   flex-shrink: 0;
 }
 .terminal-category-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   height: 26px;
   padding: 0 10px;
   border: 0;
@@ -2778,7 +2781,7 @@ button.dom-size:enabled:hover {
   }
   .terminal-category-tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     width: 100%;
     padding: 2px;
   }

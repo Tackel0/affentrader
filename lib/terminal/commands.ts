@@ -2,6 +2,7 @@ import { isYahooTicker } from "@/lib/symbolId";
 import { parseOrderTokens } from "./orders";
 
 export type TerminalView =
+  | "home"
   | "opps"
   | "journal"
   | "insiders"
@@ -82,6 +83,16 @@ export function parseTerminalCommand(raw: string, currentTicker = "AAPL"): Parse
       case "CLS":
       case "RESET":
         return { kind: "clear" };
+      case "HOME":
+      case "OVERVIEW":
+      case "START":
+      case "DASHBOARD":
+      case "SUMMARY":
+      case "SPREADS":
+      case "OAT":
+      case "BUND":
+      case "OIL":
+        return { kind: "view", view: "home" };
       case "OPPS":
       case "OPPORTUNITIES":
       case "SETUPS":

@@ -13,6 +13,7 @@ import {
   Gauge,
   Globe2,
   HelpCircle,
+  Home,
   LayoutGrid,
   MessagesSquare,
   Newspaper,
@@ -52,6 +53,7 @@ const COMPACT_GROUP_ORDER: Record<ModuleGroup, readonly TerminalView[]> = {
 };
 
 const icons: Record<TerminalView, typeof LayoutGrid> = {
+  home: Home,
   opps: TrendingUp,
   journal: BookOpen,
   optionsflow: Activity,
@@ -72,6 +74,7 @@ const icons: Record<TerminalView, typeof LayoutGrid> = {
 };
 
 const shortLabels: Record<TerminalView, string> = {
+  home: "Übersicht",
   opps: "Setups",
   journal: "Journal",
   optionsflow: "Optionen",
@@ -140,9 +143,19 @@ export function TerminalShortcuts({
   return (
     <div className="terminal-nav-bar">
       <div className="terminal-category-tabs" role="tablist" aria-label="Terminal-Kategorien">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === "home"}
+          className={`terminal-category-tab terminal-home-tab${view === "home" ? " active" : ""}`}
+          onClick={() => onSelect("home")}
+        >
+          <Home size={12} aria-hidden="true" />
+          <span>{compact ? "Start" : "Übersicht"}</span>
+        </button>
         {TERMINAL_MODULE_GROUPS.map((group) => {
-          const isSelected = activeGroup === group;
-          const hasActiveView = groupForView(view) === group;
+          const isSelected = view !== "home" && activeGroup === group;
+          const hasActiveView = view !== "home" && groupForView(view) === group;
           return (
             <button
               key={group}

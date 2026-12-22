@@ -9,8 +9,8 @@ export default async function TerminalPage({ searchParams }: PageProps<"/termina
   const { view, ticker } = await searchParams;
   const firstView = Array.isArray(view) ? view[0] : view;
   const firstTicker = Array.isArray(ticker) ? ticker[0] : ticker;
-  const rawView = (firstView ?? "opps").toLowerCase() as TerminalView;
-  const initialView: TerminalView = VALID_VIEWS.has(rawView) ? rawView : "opps";
+  const rawView = (firstView ?? "home").toLowerCase() as TerminalView;
+  const initialView: TerminalView = VALID_VIEWS.has(rawView) ? rawView : "home";
   const initialTicker = firstTicker?.replace(/^YF:/i, "").trim().toUpperCase() || "QCOM";
   return (
     <AffenTerminalWindow
