@@ -21,10 +21,19 @@ function AffenUtcClock() {
   const [clock, setClock] = useState("");
   useEffect(() => {
     const updateClock = () => {
-      setClock(new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC");
+      try {
+        const formatted = new Intl.DateTimeFormat("de-DE", {
+          timeZone: "Europe/Berlin",
+          hour: "2-digit",
+          minute: "2-digit",
+        }).format(new Date());
+        setClock(`${formatted} Berlin`);
+      } catch {
+        setClock(new Date().toISOString().slice(11, 16) + " UTC");
+      }
     };
     updateClock();
-    const timer = setInterval(updateClock, 1000);
+    const timer = setInterval(updateClock, 15_000);
     return () => clearInterval(timer);
   }, []);
   return <span className="mono muted affen-clock">{clock}</span>;

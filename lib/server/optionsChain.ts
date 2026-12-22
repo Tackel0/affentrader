@@ -1,7 +1,9 @@
 import YahooFinance from "yahoo-finance2";
 import {
   computeOptionsAnalytics,
+  impliedVolatilityFromPrice,
   resolveOptionsTarget,
+  yearsToExpiry,
   type OptionsAnalytics,
   type RawOptionContract,
 } from "@/lib/market/optionsAnalytics";
@@ -425,12 +427,23 @@ async function fetchNasdaqFallbackOptions(
     if (!exp || !(strike > 0)) continue;
     expirySet.add(exp);
 
+    const timeYears = yearsToExpiry(exp, now);
+
     const callOi = num(r.c_Openinterest);
     const callVol = num(r.c_Volume);
     const callBid = num(r.c_Bid);
     const callAsk = num(r.c_Ask);
     const callLast = num(r.c_Last);
     if (callOi > 0 || callVol > 0 || callAsk > 0 || callLast > 0) {
+      const callMid = callBid > 0 && callAsk >= callBid ? (callBid + callAsk) / 2 : callLast || callAsk || callBid;
+      const callIv =
+        impliedVolatilityFromPrice({
+          marketPrice: callMid,
+          spot,
+          strike,
+          timeYears,
+          type: "call",
+        }) ?? 0.3;
       allContracts.push({
         contractSymbol: `${cleanTicker}${exp.replace(/-/g, "").slice(2)}C${Math.round(strike * 1000)}`,
         optionType: "call",
@@ -438,7 +451,7 @@ async function fetchNasdaqFallbackOptions(
         expiration: exp,
         openInterest: callOi,
         volume: callVol,
-        impliedVolatility: 0.3, // Fallback baseline when Nasdaq summary omits IV
+        impliedVolatility: callIv,
         bid: callBid,
         ask: callAsk,
         lastPrice: callLast,
@@ -451,6 +464,15 @@ async function fetchNasdaqFallbackOptions(
     const putAsk = num(r.p_Ask);
     const putLast = num(r.p_Last);
     if (putOi > 0 || putVol > 0 || putAsk > 0 || putLast > 0) {
+      const putMid = putBid > 0 && putAsk >= putBid ? (putBid + putAsk) / 2 : putLast || putAsk || putBid;
+      const putIv =
+        impliedVolatilityFromPrice({
+          marketPrice: putMid,
+          spot,
+          strike,
+          timeYears,
+          type: "put",
+        }) ?? 0.3;
       allContracts.push({
         contractSymbol: `${cleanTicker}${exp.replace(/-/g, "").slice(2)}P${Math.round(strike * 1000)}`,
         optionType: "put",
@@ -458,7 +480,7 @@ async function fetchNasdaqFallbackOptions(
         expiration: exp,
         openInterest: putOi,
         volume: putVol,
-        impliedVolatility: 0.3,
+        impliedVolatility: putIv,
         bid: putBid,
         ask: putAsk,
         lastPrice: putLast,

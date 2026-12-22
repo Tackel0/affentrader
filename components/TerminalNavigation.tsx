@@ -1,14 +1,56 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Activity, BookOpen, Check, Gauge, Globe2, LayoutGrid, MessagesSquare, Search, TrendingUp, Users } from "lucide-react";
+import {
+  Activity,
+  BarChart3,
+  BookOpen,
+  Calendar,
+  Check,
+  Flame,
+  Gauge,
+  Globe2,
+  HelpCircle,
+  LayoutGrid,
+  MessagesSquare,
+  Newspaper,
+  Radar,
+  Scale,
+  Search,
+  Sigma,
+  TrendingUp,
+  Users,
+} from "lucide-react";
 import type { TerminalView } from "@/lib/terminal/commands";
-import { TERMINAL_MODULE_GROUPS, TERMINAL_MODULES, type TerminalLayoutMode } from "@/lib/terminal/workspace";
+import {
+  TERMINAL_MODULE_GROUPS,
+  TERMINAL_MODULES,
+  type TerminalLayoutMode,
+} from "@/lib/terminal/workspace";
 import { Modal } from "./ui";
 
-const shortcuts = ["opps", "journal", "optionsflow", "insiders"] as const;
-const icons = {
+type ModuleGroup = (typeof TERMINAL_MODULE_GROUPS)[number];
+
+const CATEGORY_LABELS: Record<ModuleGroup, string> = {
+  "Aktien-Research": "Aktien & Optionen",
+  Märkte: "Märkte",
+  Werkzeuge: "Analyse",
+};
+
+const COMPACT_CATEGORY_LABELS: Record<ModuleGroup, string> = {
+  "Aktien-Research": "Aktien",
+  Märkte: "Märkte",
+  Werkzeuge: "Analyse",
+};
+
+const COMPACT_GROUP_ORDER: Record<ModuleGroup, readonly TerminalView[]> = {
+  "Aktien-Research": ["opps", "optionsflow", "fa", "insiders", "journal"],
+  Märkte: ["markets", "heatmap", "news", "macro", "osint"],
+  Werkzeuge: ["noise", "compare", "capm", "help", "opps"],
+};
+
+const icons: Record<TerminalView, typeof LayoutGrid> = {
   opps: TrendingUp,
   journal: BookOpen,
   optionsflow: Activity,
@@ -16,27 +58,124 @@ const icons = {
   markets: Globe2,
   social: MessagesSquare,
   noise: Gauge,
-};
-const shortLabels: Record<TerminalView, string> = {
-  opps: "Setups", journal: "Journal", optionsflow: "Optionsflow", insiders: "Insider", markets: "Märkte",
-  fa: "Fundamentals", scan: "Stock bases", compare: "Compare", capm: "CAPM", macro: "Makro", social: "Social",
-  noise: "NoiseMeter", news: "News", heatmap: "Heatmap", osint: "OSINT", help: "Befehle",
+  fa: BarChart3,
+  scan: LayoutGrid,
+  compare: Scale,
+  capm: Sigma,
+  macro: Calendar,
+  news: Newspaper,
+  heatmap: Flame,
+  osint: Radar,
+  help: HelpCircle,
 };
 
-export function TerminalShortcuts({ view, onSelect }: { view: TerminalView; onSelect: (view: TerminalView) => void }) {
-  const pinned: readonly TerminalView[] = shortcuts;
-  const context = pinned.includes(view) ? "markets" : view;
-  return <nav className="panel-tabs terminal-shortcuts" aria-label="Terminal-Schnellnavigation">
-    {[...pinned, context].map(id => {
-      const Icon = id in icons ? icons[id as keyof typeof icons] : LayoutGrid;
-      const item = TERMINAL_MODULES.find(module => module.id === id)!;
-      return <button type="button" key={id} className={view === id ? "active" : ""}
-        data-terminal-view={id} aria-current={view === id ? "page" : undefined} title={item.label}
-        onClick={() => onSelect(id)}>
-        <Icon size={15} aria-hidden="true" /><span>{shortLabels[id]}</span>
-      </button>;
-    })}
-  </nav>;
+const shortLabels: Record<TerminalView, string> = {
+  opps: "Setups",
+  journal: "Journal",
+  optionsflow: "Optionen",
+  insiders: "Insider",
+  markets: "Märkte",
+  fa: "Fundamentals",
+  scan: "Stock bases",
+  compare: "Compare",
+  capm: "CAPM",
+  macro: "Makro",
+  social: "Social",
+  noise: "NoiseMeter",
+  news: "News",
+  heatmap: "Heatmap",
+  osint: "OSINT",
+  help: "Befehle",
+};
+
+function groupForView(view: TerminalView): ModuleGroup {
+  return TERMINAL_MODULES.find((m) => m.id === view)?.group ?? "Aktien-Research";
+}
+
+function useCompactNav(): boolean {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 768px), (pointer: coarse)");
+    const sync = () => setCompact(mq.matches);
+    sync();
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", sync);
+      return () => mq.removeEventListener("change", sync);
+    }
+    mq.addListener(sync);
+    return () => mq.removeListener(sync);
+  }, []);
+  return compact;
+}
+
+export function TerminalShortcuts({
+  view,
+  onSelect,
+}: {
+  view: TerminalView;
+  onSelect: (view: TerminalView) => void;
+}) {
+  const compact = useCompactNav();
+  const [activeGroup, setActiveGroup] = useState<ModuleGroup>(() => groupForView(view));
+
+  useEffect(() => {
+    setActiveGroup(groupForView(view));
+  }, [view]);
+
+  const visibleIds = useMemo<readonly TerminalView[]>(() => {
+    if (compact) {
+      const base = [...COMPACT_GROUP_ORDER[activeGroup]];
+      if (groupForView(view) === activeGroup && !base.includes(view)) {
+        base[base.length - 1] = view;
+      }
+      return base;
+    }
+    return TERMINAL_MODULES.filter((m) => m.group === activeGroup).map((m) => m.id);
+  }, [activeGroup, compact, view]);
+
+  return (
+    <div className="terminal-nav-bar">
+      <div className="terminal-category-tabs" role="tablist" aria-label="Terminal-Kategorien">
+        {TERMINAL_MODULE_GROUPS.map((group) => {
+          const isSelected = activeGroup === group;
+          const hasActiveView = groupForView(view) === group;
+          return (
+            <button
+              key={group}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              className={`terminal-category-tab${isSelected ? " active" : ""}${hasActiveView ? " has-current" : ""}`}
+              onClick={() => setActiveGroup(group)}
+            >
+              {compact ? COMPACT_CATEGORY_LABELS[group] : CATEGORY_LABELS[group]}
+            </button>
+          );
+        })}
+      </div>
+      <nav className="panel-tabs terminal-shortcuts" aria-label="Terminal-Schnellnavigation">
+        {visibleIds.map((id) => {
+          const Icon = icons[id] ?? LayoutGrid;
+          const item = TERMINAL_MODULES.find((module) => module.id === id)!;
+          return (
+            <button
+              type="button"
+              key={id}
+              className={view === id ? "active" : ""}
+              data-terminal-view={id}
+              aria-current={view === id ? "page" : undefined}
+              title={item.label}
+              onClick={() => onSelect(id)}
+            >
+              <Icon size={14} aria-hidden="true" />
+              <span>{shortLabels[id]}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
 }
 
 const layouts = [

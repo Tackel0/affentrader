@@ -400,7 +400,7 @@ export function ResearchTerminal({
   const [view, setView] = useState<TerminalView>(initialView);
   const [opportunitiesVisited, setOpportunitiesVisited] = useState(initialView === "opps");
   const [layoutMode, setLayoutMode] = useState<TerminalLayoutMode>(
-    defaultLayout ?? (externalWindow ? "split-3" : "single"),
+    defaultLayout ?? (externalWindow ? "split-2" : "single"),
   );
   const [layoutReady, setLayoutReady] = useState(!externalWindow || defaultLayout !== undefined);
   const [activePane, setActivePane] = useState<TerminalPaneId>("p1");

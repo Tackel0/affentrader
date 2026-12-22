@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { BellPlus, Layers, RefreshCw } from "lucide-react";
+import { BellPlus, Layers, RefreshCw, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
 import { optionsBiasLabels, optionsFlowTicker } from "@/lib/market/optionsFlow";
 import {
   formatCompactCount,
@@ -9,16 +9,42 @@ import {
   type OptionsAnalytics,
   type StrikeLadderRow,
 } from "@/lib/market/optionsAnalytics";
+import {
+  analyzeOptionsAssistant,
+  backtestOptionsStrategies,
+  type OptionStrategyIdea,
+  type OptionsBacktestResult,
+} from "@/lib/market/optionsAssistant";
 import { useOptionsChain } from "@/hooks/useOptionsChain";
 import { useOptionsFlow } from "@/hooks/useOptionsFlow";
 import { useAlpacaStore } from "@/stores/useAlpacaStore";
 import { useChartStore } from "@/stores/useChartStore";
 import { formatPrice } from "@/lib/symbols";
 
-type OptionsTab = "walls" | "unusual" | "chain" | "opra";
+type OptionsTab = "assistant" | "walls" | "unusual" | "chain" | "opra";
 type ProfileMetric = "oi" | "gex" | "volume";
 
 const QUICK_TICKERS = ["SPY", "QQQ", "NVDA", "AAPL", "TSLA", "MSFT", "BTC", "ETH"];
+
+const REGIME_LABELS = {
+  pinning: "Gamma-Pinning (Range)",
+  breakout: "Neg. Gamma (Vol-Expansion)",
+  "trend-up": "Bullish Momentum",
+  "trend-down": "Bearish Druck",
+} as const;
+
+const BIAS_LABELS = {
+  bullish: "Bullish",
+  bearish: "Bearish",
+  neutral: "Neutral",
+} as const;
+
+const VOL_VERDICT_LABELS = {
+  expensive: "IV teuer · Prämie verkaufen",
+  fair: "IV fair bewertet",
+  cheap: "IV günstig · Debit / Gamma",
+  unknown: "IV-Vergleich lädt…",
+} as const;
 
 function fmtStrike(price: number): string {
   return price >= 1000
@@ -28,6 +54,13 @@ function fmtStrike(price: number): string {
 
 function fmtSignedPct(pct: number): string {
   return `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
+}
+
+function fmtUsd(amount: number): string {
+  const abs = Math.abs(amount);
+  const sign = amount > 0 ? "+" : amount < 0 ? "−" : "";
+  if (abs >= 10_000) return `${sign}$${(abs / 1_000).toFixed(1)}k`;
+  return `${sign}$${abs.toFixed(abs >= 100 ? 0 : 2)}`;
 }
 
 function fmtIv(iv: number | null): string {
@@ -41,6 +74,111 @@ function fmtGreek(v: number | null, digits = 2): string {
 function toChartSymbol(analytics: OptionsAnalytics): string {
   if (analytics.assetClass === "crypto") return `${analytics.display}USDT`;
   return `YF:${analytics.ticker}`;
+}
+
+function PayoffChart({
+  strategy,
+  spot,
+}: {
+  strategy: OptionStrategyIdea;
+  spot: number;
+}) {
+  const pts = strategy.payoffCurve;
+  if (pts.length < 2) return null;
+
+  const svgW = 540;
+  const svgH = 176;
+  const padL = 54;
+  const padR = 16;
+  const padT = 16;
+  const padB = 26;
+  const plotW = svgW - padL - padR;
+  const plotH = svgH - padT - padB;
+
+  const minSpot = pts[0].spot;
+  const maxSpot = pts[pts.length - 1].spot;
+  const spanSpot = Math.max(1e-6, maxSpot - minSpot);
+  const pnls = pts.map((p) => p.pnlUsd);
+  const rawMax = Math.max(0, ...pnls);
+  const rawMin = Math.min(0, ...pnls);
+  const padY = Math.max(10, (rawMax - rawMin) * 0.14);
+  const maxPnl = rawMax + padY;
+  const minPnl = rawMin - padY;
+  const spanPnl = Math.max(1, maxPnl - minPnl);
+
+  const xOf = (s: number) => padL + ((s - minSpot) / spanSpot) * plotW;
+  const yOf = (v: number) => padT + ((maxPnl - v) / spanPnl) * plotH;
+  const zeroY = yOf(0);
+  const spotX = xOf(Math.min(maxSpot, Math.max(minSpot, spot)));
+
+  const linePath = pts
+    .map((p, i) => `${i === 0 ? "M" : "L"}${xOf(p.spot).toFixed(1)},${yOf(p.pnlUsd).toFixed(1)}`)
+    .join(" ");
+
+  const posArea = `${pts
+    .map((p, i) => `${i === 0 ? "M" : "L"}${xOf(p.spot).toFixed(1)},${yOf(Math.max(0, p.pnlUsd)).toFixed(1)}`)
+    .join(" ")} L${xOf(maxSpot).toFixed(1)},${zeroY.toFixed(1)} L${xOf(minSpot).toFixed(1)},${zeroY.toFixed(1)} Z`;
+
+  const negArea = `${pts
+    .map((p, i) => `${i === 0 ? "M" : "L"}${xOf(p.spot).toFixed(1)},${yOf(Math.min(0, p.pnlUsd)).toFixed(1)}`)
+    .join(" ")} L${xOf(maxSpot).toFixed(1)},${zeroY.toFixed(1)} L${xOf(minSpot).toFixed(1)},${zeroY.toFixed(1)} Z`;
+
+  return (
+    <div className="options-payoff-wrap">
+      <svg
+        viewBox={`0 0 ${svgW} ${svgH}`}
+        className="options-payoff-svg"
+        role="img"
+        aria-label={`Payoff-Profil bei Verfall für ${strategy.name}`}
+      >
+        <path d={posArea} className="options-payoff-pos" />
+        <path d={negArea} className="options-payoff-neg" />
+        <line x1={padL} y1={zeroY} x2={svgW - padR} y2={zeroY} className="options-payoff-zero" />
+        <line
+          x1={spotX}
+          y1={padT}
+          x2={spotX}
+          y2={svgH - padB}
+          stroke="#ff9e00"
+          strokeWidth={1.3}
+          strokeDasharray="3 3"
+        />
+        {strategy.breakevens.map((be) => {
+          const bx = xOf(be);
+          if (bx < padL || bx > svgW - padR) return null;
+          return (
+            <g key={be}>
+              <circle cx={bx} cy={zeroY} r={3.5} fill="#38bdf8" />
+              <text x={bx} y={zeroY - 7} textAnchor="middle" className="options-payoff-be">
+                BE {fmtStrike(be)}
+              </text>
+            </g>
+          );
+        })}
+        <path d={linePath} fill="none" stroke="var(--accent)" strokeWidth={2} />
+
+        <text x={padL - 6} y={padT + 9} textAnchor="end" className="options-svg-val">
+          {fmtUsd(rawMax)}
+        </text>
+        <text x={padL - 6} y={zeroY + 3} textAnchor="end" className="options-svg-val">
+          $0
+        </text>
+        <text x={padL - 6} y={svgH - padB} textAnchor="end" className="options-svg-val">
+          {fmtUsd(rawMin)}
+        </text>
+
+        <text x={padL} y={svgH - 7} textAnchor="start" className="options-svg-val">
+          {fmtStrike(minSpot)}
+        </text>
+        <text x={spotX} y={svgH - 7} textAnchor="middle" className="options-payoff-spot">
+          Spot {fmtStrike(spot)}
+        </text>
+        <text x={svgW - padR} y={svgH - 7} textAnchor="end" className="options-svg-val">
+          {fmtStrike(maxSpot)}
+        </text>
+      </svg>
+    </div>
+  );
 }
 
 function StrikeProfileChart({
@@ -261,8 +399,14 @@ export function OptionsFlowPanel({
   const [input, setInput] = useState(defaultTicker);
   const [ticker, setTicker] = useState(defaultTicker);
   const [expiry, setExpiry] = useState("near");
-  const [tab, setTab] = useState<OptionsTab>("walls");
+  const [tab, setTab] = useState<OptionsTab>("assistant");
   const [metric, setMetric] = useState<ProfileMetric>("oi");
+  const [selectedStrategyIdx, setSelectedStrategyIdx] = useState(0);
+  const [historyState, setHistoryState] = useState<{
+    key: string;
+    closes: number[];
+    loading: boolean;
+  }>({ key: "", closes: [], loading: false });
 
   useEffect(() => {
     const resolved = resolveOptionsTarget(initialTicker);
@@ -275,6 +419,81 @@ export function OptionsFlowPanel({
 
   const pendingTarget = resolveOptionsTarget(input);
   const { data, loading, error, refresh } = useOptionsChain(ticker, expiry, true);
+
+  // Fetch free 1-year daily closes once options chain data loads (for IV-vs-RV edge & walk-forward backtest)
+  const historyKey = data ? `${data.assetClass}:${data.ticker}` : "";
+  useEffect(() => {
+    if (!data || !historyKey) return;
+    if (historyState.key === historyKey && historyState.closes.length > 0) return;
+
+    const controller = new AbortController();
+    setHistoryState({ key: historyKey, closes: [], loading: true });
+
+    const loadHistory = async () => {
+      try {
+        let closes: number[] = [];
+        if (data.assetClass === "crypto") {
+          const res = await fetch(
+            `/api/market?resource=klines&symbol=${encodeURIComponent(`${data.display}USDT`)}&interval=1d&limit=260`,
+            { signal: controller.signal },
+          );
+          if (res.ok) {
+            const rows = (await res.json()) as unknown[];
+            if (Array.isArray(rows)) {
+              closes = rows
+                .map((r) => (Array.isArray(r) ? Number(r[4]) : NaN))
+                .filter((n) => Number.isFinite(n) && n > 0);
+            }
+          }
+        } else {
+          const period2 = Math.floor(Date.now() / 1000);
+          const period1 = period2 - 390 * 86_400;
+          const res = await fetch(
+            `/api/yahoo?kind=chart&symbol=${encodeURIComponent(data.ticker)}&interval=1d&period1=${period1}&period2=${period2}`,
+            { signal: controller.signal },
+          );
+          if (res.ok) {
+            const payload = (await res.json()) as { rows?: unknown[] };
+            if (Array.isArray(payload?.rows)) {
+              closes = payload.rows
+                .map((r) => (Array.isArray(r) ? Number(r[4]) : NaN))
+                .filter((n) => Number.isFinite(n) && n > 0);
+            }
+          }
+        }
+        if (!controller.signal.aborted) {
+          setHistoryState({ key: historyKey, closes, loading: false });
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setHistoryState({ key: historyKey, closes: [], loading: false });
+        }
+      }
+    };
+
+    void loadHistory();
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historyKey]);
+
+  const activeCloses = historyState.key === historyKey ? historyState.closes : [];
+
+  const assistantReport = useMemo(
+    () => (data ? analyzeOptionsAssistant(data, activeCloses) : null),
+    [data, activeCloses],
+  );
+
+  const backtestResult: OptionsBacktestResult | null = useMemo(
+    () => (activeCloses.length >= 45 ? backtestOptionsStrategies(activeCloses, { horizonDays: 14 }) : null),
+    [activeCloses],
+  );
+
+  useEffect(() => {
+    setSelectedStrategyIdx(0);
+  }, [data?.ticker, expiry]);
+
+  const activeStrategy =
+    assistantReport?.strategies[selectedStrategyIdx] ?? assistantReport?.strategies[0] ?? null;
 
   // Optional Alpaca OPRA live tape (kept cleanly for users with Alpaca OPRA credentials)
   const opraTicker = optionsFlowTicker(`YF:${ticker}`);
@@ -341,15 +560,6 @@ export function OptionsFlowPanel({
     if (target.assetClass === "equity") onTickerSelect?.(target.display);
   };
 
-  const skewLabel =
-    data?.skew25 === null || data?.skew25 === undefined
-      ? "—"
-      : data.skew25 > 0.025
-        ? "Put-Skew (Crash-Schutz)"
-        : data.skew25 < -0.02
-          ? "Call-Skew (Upside-Chase)"
-          : "Ausgeglichen";
-
   return (
     <section className="terminal-research-list options-suite" aria-label="Optionsflow">
       <form
@@ -414,7 +624,7 @@ export function OptionsFlowPanel({
           ))}
         </div>
         <span className="options-source-pill">
-          {data ? data.source : "Yahoo Finance / Deribit · Kein API-Key nötig"}
+          {data ? data.source : "Yahoo Finance / Nasdaq / Deribit · Kostenlos ohne API-Key"}
         </span>
       </div>
 
@@ -423,7 +633,7 @@ export function OptionsFlowPanel({
 
       {data && (
         <>
-          <div className="options-kpi-grid">
+          <div className="options-kpi-grid options-kpi-grid-4">
             <article className="options-kpi-card call">
               <header>
                 <span>Call Wall (Widerstand)</span>
@@ -472,7 +682,7 @@ export function OptionsFlowPanel({
 
             <article className="options-kpi-card gamma">
               <header>
-                <span>Gamma Flip / Net GEX</span>
+                <span>Gamma Flip · Max Pain</span>
                 {data.gammaFlip !== null && (
                   <button
                     type="button"
@@ -489,63 +699,30 @@ export function OptionsFlowPanel({
               <p>
                 <span className={`options-regime-badge ${data.gammaRegime}`}>
                   {data.gammaRegime === "positive"
-                    ? "Pos. Gamma (Pinning)"
+                    ? "Pos. Gamma"
                     : data.gammaRegime === "negative"
-                      ? "Neg. Gamma (Vol-Trend)"
+                      ? "Neg. Gamma"
                       : "Neutral"}
                 </span>{" "}
-                <span className="mono">{formatCompactUsd(data.netGexUsd)}</span>
-              </p>
-            </article>
-
-            <article className="options-kpi-card pain">
-              <header>
-                <span>Max Pain</span>
-                {data.maxPain !== null && (
-                  <button
-                    type="button"
-                    className="options-alert-btn"
-                    title="Preis-Alert auf Max Pain setzen"
-                    aria-label="Alert auf Max Pain setzen"
-                    onClick={() => createLevelAlert("Max Pain", data.maxPain!)}
-                  >
-                    <BellPlus size={13} />
-                  </button>
-                )}
-              </header>
-              <strong className="mono">{data.maxPain !== null ? fmtStrike(data.maxPain) : "—"}</strong>
-              <p className="mono">
-                {data.maxPainDistancePct !== null ? `${fmtSignedPct(data.maxPainDistancePct)} zum Spot` : "—"}
+                <span className="mono">
+                  {data.maxPain !== null ? `MP ${fmtStrike(data.maxPain)}` : formatCompactUsd(data.netGexUsd)}
+                </span>
               </p>
             </article>
 
             <article className="options-kpi-card em">
               <header>
-                <span>Expected Move (±1σ)</span>
+                <span>Expected Move · IV / RV</span>
               </header>
               <strong className="mono">
-                {data.expectedMovePct !== null && data.expectedMoveUsd !== null
-                  ? `±${data.expectedMovePct.toFixed(1)}% (±$${data.expectedMoveUsd.toFixed(data.expectedMoveUsd >= 100 ? 0 : 2)})`
-                  : "—"}
+                {data.expectedMovePct !== null ? `±${data.expectedMovePct.toFixed(1)}%` : "—"} · IV {fmtIv(data.atmIv)}
               </strong>
               <p className="mono">
-                {data.expectedLow !== null && data.expectedHigh !== null
-                  ? `${fmtStrike(data.expectedLow)} – ${fmtStrike(data.expectedHigh)}`
-                  : "—"}
-              </p>
-            </article>
-
-            <article className="options-kpi-card">
-              <header>
-                <span>P/C Ratio · IV · 25Δ Skew</span>
-              </header>
-              <strong className="mono">
-                {data.pcRatioOi !== null ? `OI ${data.pcRatioOi.toFixed(2)}` : "OI —"} · IV {fmtIv(data.atmIv)}
-              </strong>
-              <p>
-                Vol P/C <span className="mono">{data.pcRatioVol !== null ? data.pcRatioVol.toFixed(2) : "—"}</span> ·{" "}
-                {skewLabel}
-                {data.skew25 !== null ? ` (${data.skew25 >= 0 ? "+" : ""}${(data.skew25 * 100).toFixed(1)}pp)` : ""}
+                {assistantReport?.realizedVol20Pct !== null && assistantReport?.realizedVol20Pct !== undefined
+                  ? `20T-RV ${assistantReport.realizedVol20Pct.toFixed(1)}% · P/C ${data.pcRatioOi !== null ? data.pcRatioOi.toFixed(2) : "—"}`
+                  : data.expectedLow !== null && data.expectedHigh !== null
+                    ? `${fmtStrike(data.expectedLow)} – ${fmtStrike(data.expectedHigh)}`
+                    : `P/C ${data.pcRatioOi !== null ? data.pcRatioOi.toFixed(2) : "—"}`}
               </p>
             </article>
           </div>
@@ -554,11 +731,20 @@ export function OptionsFlowPanel({
             <button
               type="button"
               role="tab"
+              aria-selected={tab === "assistant"}
+              className={tab === "assistant" ? "active" : ""}
+              onClick={() => setTab("assistant")}
+            >
+              <Sparkles size={13} aria-hidden="true" /> Optionen-Assistent
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={tab === "walls"}
               className={tab === "walls" ? "active" : ""}
               onClick={() => setTab("walls")}
             >
-              Walls &amp; GEX Profil
+              Walls &amp; GEX
             </button>
             <button
               type="button"
@@ -567,7 +753,7 @@ export function OptionsFlowPanel({
               className={tab === "unusual" ? "active" : ""}
               onClick={() => setTab("unusual")}
             >
-              Unusual Activity ({data.unusual.length})
+              Unusual ({data.unusual.length})
             </button>
             <button
               type="button"
@@ -576,7 +762,7 @@ export function OptionsFlowPanel({
               className={tab === "chain" ? "active" : ""}
               onClick={() => setTab("chain")}
             >
-              Optionskette &amp; Greeks
+              Kette &amp; Greeks
             </button>
             <button
               type="button"
@@ -585,9 +771,201 @@ export function OptionsFlowPanel({
               className={tab === "opra" ? "active" : ""}
               onClick={() => setTab("opra")}
             >
-              OPRA Live-Tape
+              OPRA Tape
             </button>
           </div>
+
+          {tab === "assistant" && assistantReport && (
+            <div className="options-assistant-view">
+              <article className={`options-assistant-banner bias-${assistantReport.bias}`}>
+                <div className="options-assistant-head">
+                  <div className="options-assistant-badges">
+                    <span className={`options-bias-pill ${assistantReport.bias}`}>
+                      {assistantReport.bias === "bullish" ? (
+                        <TrendingUp size={13} aria-hidden="true" />
+                      ) : assistantReport.bias === "bearish" ? (
+                        <TrendingDown size={13} aria-hidden="true" />
+                      ) : null}
+                      {BIAS_LABELS[assistantReport.bias]}
+                    </span>
+                    <span className="options-meta-pill">{REGIME_LABELS[assistantReport.regime]}</span>
+                    <span className={`options-vol-pill ${assistantReport.volVerdict}`}>
+                      {VOL_VERDICT_LABELS[assistantReport.volVerdict]}
+                      {assistantReport.ivRvRatio !== null ? ` (${assistantReport.ivRvRatio.toFixed(2)}×)` : ""}
+                    </span>
+                  </div>
+                  <span className="mono options-confidence">Konfidenz {assistantReport.confidence}%</span>
+                </div>
+                <p className="options-assistant-summary">{assistantReport.summary}</p>
+                {assistantReport.signals.length > 0 && (
+                  <div className="options-signal-tags">
+                    {assistantReport.signals.map((sig) => (
+                      <span key={sig} className="options-signal-tag">
+                        {sig}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </article>
+
+              {assistantReport.strategies.length > 0 ? (
+                <div className="options-strategy-showcase">
+                  <div className="options-strategy-pills" role="tablist" aria-label="Empfohlene Optionsstrategien">
+                    {assistantReport.strategies.map((strat, idx) => (
+                      <button
+                        key={strat.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeStrategy?.id === strat.id}
+                        className={`options-strategy-pill${activeStrategy?.id === strat.id ? " active" : ""}`}
+                        onClick={() => setSelectedStrategyIdx(idx)}
+                      >
+                        <span className="options-strategy-rank">#{idx + 1}</span>
+                        <strong>{strat.name}</strong>
+                        <span className="mono options-strategy-pop">PoP {strat.popPct.toFixed(0)}%</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {activeStrategy && (
+                    <article className="options-strategy-detail">
+                      <header className="options-strategy-detail-head">
+                        <div>
+                          <h4>{activeStrategy.name}</h4>
+                          <span className="form-help">
+                            {activeStrategy.style === "credit" ? "Credit-Struktur (Prämien-Einnahme)" : "Debit-Struktur (Konvexität)"} · Verfall{" "}
+                            <span className="mono">{activeStrategy.expiration}</span> ({activeStrategy.dteDays} DTE)
+                          </span>
+                        </div>
+                        <span className={`options-style-badge ${activeStrategy.style}`}>
+                          {activeStrategy.netCashflowUsd >= 0
+                            ? `Credit ${fmtUsd(activeStrategy.netCashflowUsd)}`
+                            : `Debit ${fmtUsd(Math.abs(activeStrategy.netCashflowUsd))}`}
+                        </span>
+                      </header>
+
+                      <div className="options-strategy-metrics">
+                        <div>
+                          <span>Max. Gewinn</span>
+                          <strong className="mono positive">
+                            {activeStrategy.maxProfitUsd !== null ? fmtUsd(activeStrategy.maxProfitUsd) : "Unbegrenzt"}
+                          </strong>
+                        </div>
+                        <div>
+                          <span>Max. Risiko</span>
+                          <strong className="mono negative">{fmtUsd(-Math.abs(activeStrategy.maxLossUsd))}</strong>
+                        </div>
+                        <div>
+                          <span>Gewinnchance (BS)</span>
+                          <strong className="mono">{activeStrategy.popPct.toFixed(1)}%</strong>
+                        </div>
+                        <div>
+                          <span>Breakeven{activeStrategy.breakevens.length > 1 ? "s" : ""}</span>
+                          <strong className="mono">
+                            {activeStrategy.breakevens.length > 0
+                              ? activeStrategy.breakevens.map(fmtStrike).join(" / ")
+                              : "—"}
+                          </strong>
+                        </div>
+                        <div>
+                          <span>Netto Δ / Θ/Tag</span>
+                          <strong className="mono">
+                            {activeStrategy.netDelta >= 0 ? "+" : ""}
+                            {activeStrategy.netDelta.toFixed(2)} / {activeStrategy.netThetaPerDay >= 0 ? "+" : ""}
+                            {activeStrategy.netThetaPerDay.toFixed(2)}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div className="options-strategy-body">
+                        <div className="options-legs-box">
+                          <h5>Konkrete Legs (echte Live-Strikes)</h5>
+                          <ul className="options-legs-list">
+                            {activeStrategy.legs.map((leg, i) => (
+                              <li key={`${leg.action}-${leg.optionType}-${leg.strike}-${i}`}>
+                                <span className={`options-leg-action ${leg.action.toLowerCase()}`}>{leg.action}</span>
+                                <span className="mono">
+                                  <strong>
+                                    {leg.optionType === "call" ? "CALL" : "PUT"} {fmtStrike(leg.strike)}
+                                  </strong>
+                                </span>
+                                <span className="mono">@ ${leg.price.toFixed(2)}</span>
+                                <span className="mono muted">
+                                  Δ {leg.delta >= 0 ? "+" : ""}
+                                  {leg.delta.toFixed(2)} · OI {formatCompactCount(leg.openInterest)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="options-strategy-rationale">{activeStrategy.rationale}</p>
+                          <p className="form-help">{activeStrategy.riskNote}</p>
+                        </div>
+
+                        <PayoffChart strategy={activeStrategy} spot={data.spot} />
+                      </div>
+                    </article>
+                  )}
+                </div>
+              ) : (
+                <p className="form-help">Zu wenige liquide Strikes für eine Multi-Leg-Struktur in diesem Verfall.</p>
+              )}
+
+              <article className="options-backtest-card">
+                <header>
+                  <div>
+                    <strong>Walk-Forward Backtest (1 Jahr · Kostenlose Marktdaten)</strong>
+                    <p className="form-help">
+                      {historyState.loading
+                        ? `Lade 1-Jahres-Tageskerzen für ${data.display}…`
+                        : backtestResult
+                          ? `${backtestResult.barsUsed} Handelstage · ${backtestResult.horizonDays}T-Verfall · ${backtestResult.slippagePct}% Slippage · Ø IV ${backtestResult.avgIvPct.toFixed(1)}% vs. RV ${backtestResult.avgRvPct.toFixed(1)}% · strikt ohne Look-Ahead`
+                          : "Zu wenig Kurshistorie für den Walk-Forward Backtest verfügbar."}
+                    </p>
+                  </div>
+                </header>
+                {backtestResult && (
+                  <div className="options-table-wrap">
+                    <table className="options-table options-backtest-table">
+                      <thead>
+                        <tr>
+                          <th>Strategie</th>
+                          <th>Trades</th>
+                          <th>Win-Rate</th>
+                          <th>Profit-Faktor</th>
+                          <th>Ø ROR</th>
+                          <th>Gesamt</th>
+                          <th>Max DD</th>
+                          <th>Sharpe</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[backtestResult.adaptive, ...backtestResult.strategies].map((row) => (
+                          <tr key={row.id} className={row.id === "adaptive" ? "row-adaptive" : ""}>
+                            <td>
+                              <strong>{row.name}</strong>
+                            </td>
+                            <td className="mono">{row.trades}</td>
+                            <td className="mono">{row.winRatePct.toFixed(1)}%</td>
+                            <td className="mono">{row.profitFactor >= 99 ? "∞" : row.profitFactor.toFixed(2)}</td>
+                            <td className={`mono ${row.avgReturnOnRiskPct >= 0 ? "positive" : "negative"}`}>
+                              {row.avgReturnOnRiskPct >= 0 ? "+" : ""}
+                              {row.avgReturnOnRiskPct.toFixed(1)}%
+                            </td>
+                            <td className={`mono ${row.totalReturnPct >= 0 ? "positive" : "negative"}`}>
+                              {row.totalReturnPct >= 0 ? "+" : ""}
+                              {row.totalReturnPct.toFixed(1)}%
+                            </td>
+                            <td className="mono negative">−{row.maxDrawdownPct.toFixed(1)}%</td>
+                            <td className="mono">{row.sharpe.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </article>
+            </div>
+          )}
 
           {tab === "walls" && (
             <div className="options-walls-view">

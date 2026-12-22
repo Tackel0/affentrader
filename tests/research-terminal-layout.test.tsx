@@ -27,7 +27,7 @@ describe("ResearchTerminal Layout & Pane Management", () => {
   // Tier 1: Feature Coverage (Happy Paths)
   // ==========================================
   describe("Tier 1: Feature Coverage", () => {
-    it("initializes with flat single-pane default for embedded mode and split-3 for external", () => {
+    it("initializes with flat single-pane default for embedded mode and split-2 for external", () => {
       // Embedded window defaults to single-pane to avoid nested drawer chrome
       const { container: embeddedContainer } = render(<ResearchTerminal externalWindow={false} />);
       const embeddedRoot = embeddedContainer.querySelector(".research-terminal");
@@ -36,12 +36,29 @@ describe("ResearchTerminal Layout & Pane Management", () => {
       expect(embeddedRoot?.className).toContain("is-single-pane");
       expect(embeddedGrid?.className).toContain("layout-single");
 
-      // External window
+      // External window defaults to calmer 2-pane view
       const { container: externalContainer } = render(<ResearchTerminal externalWindow={true} />);
       const externalRoot = externalContainer.querySelector(".research-terminal");
       const externalGrid = externalContainer.querySelector(".terminal-workspace-grid");
       expect(externalRoot?.className).not.toContain("is-embedded");
-      expect(externalGrid?.className).toContain("layout-split-3");
+      expect(externalGrid?.className).toContain("layout-split-2");
+    });
+
+    it("exposes categories directly in the navigation bar without opening the Module modal", async () => {
+      const { container } = render(<ResearchTerminal externalWindow={true} initialView="opps" />);
+      const catBar = container.querySelector(".terminal-category-tabs") as HTMLElement;
+      expect(catBar).not.toBeNull();
+      const maerkteTab = within(catBar).getByRole("tab", { name: "Märkte" });
+      await act(async () => {
+        fireEvent.click(maerkteTab);
+      });
+      const shortcuts = container.querySelector(".terminal-shortcuts") as HTMLElement;
+      const heatmapBtn = within(shortcuts).getByRole("button", { name: "Heatmap" });
+      await act(async () => {
+        fireEvent.click(heatmapBtn);
+      });
+      expect(heatmapBtn.getAttribute("aria-current")).toBe("page");
+      expect(container.querySelector(".terminal-primary-pane .pane-title")?.textContent).toContain("HEATMAP");
     });
 
     it("switches layout mode via segmented buttons (1-Pane, 2-Pane, 3-Pane)", async () => {
@@ -246,7 +263,7 @@ describe("ResearchTerminal Layout & Pane Management", () => {
   describe("Tier 4: Real-World Workflow", () => {
     it("cycles through full institutional multi-pane desktop workflow", async () => {
       // Start in 3-Pane external mode
-      const { container } = render(<ResearchTerminal externalWindow={true} initialView="opps" />);
+      const { container } = render(<ResearchTerminal externalWindow={true} defaultLayout="split-3" initialView="opps" />);
       const grid = container.querySelector(".terminal-workspace-grid")!;
       expect(grid.className).toContain("layout-split-3");
       expect(container.querySelector(".terminal-secondary-pane")).not.toBeNull();
@@ -283,7 +300,7 @@ describe("ResearchTerminal Layout & Pane Management", () => {
   // ==========================================
   describe("Tier 4: Bloomberg Tile Headers, Maximize/Close & Active Pane Routing", () => {
     it("switches pane views via TerminalTileHeader select and promotes P3 into P2 on close", async () => {
-      const { container } = render(<ResearchTerminal externalWindow={true} />);
+      const { container } = render(<ResearchTerminal externalWindow={true} defaultLayout="split-3" />);
       const grid = container.querySelector(".terminal-workspace-grid") as HTMLElement;
       expect(grid.className).toContain("layout-split-3");
 
@@ -322,7 +339,7 @@ describe("ResearchTerminal Layout & Pane Management", () => {
     });
 
     it("maximizes and restores individual panes via TerminalTileHeader controls", async () => {
-      const { container } = render(<ResearchTerminal externalWindow={true} />);
+      const { container } = render(<ResearchTerminal externalWindow={true} defaultLayout="split-3" />);
       const grid = container.querySelector(".terminal-workspace-grid") as HTMLElement;
 
       const p2 = container.querySelector(".terminal-secondary-pane") as HTMLElement;

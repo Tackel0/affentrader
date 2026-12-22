@@ -532,7 +532,78 @@ export function blackScholesGreeks(params: {
   };
 }
 
-function yearsToExpiry(expirationIso: string, nowMs: number): number {
+/**
+ * Computes European Black-Scholes option fair value.
+ */
+export function blackScholesPrice(params: {
+  spot: number;
+  strike: number;
+  timeYears: number;
+  iv: number;
+  rate?: number;
+  type: "call" | "put";
+}): number {
+  const { spot, strike, type } = params;
+  if (!(spot > 0) || !(strike > 0)) return 0;
+  const r = params.rate ?? 0.045;
+  const T = Math.max(params.timeYears, 0);
+  if (T <= 1e-6) {
+    return type === "call" ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
+  }
+  const sigma = Math.min(Math.max(params.iv, 0.005), 5.0);
+  const sqrtT = Math.sqrt(T);
+  const d1 = (Math.log(spot / strike) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
+  const d2 = d1 - sigma * sqrtT;
+  const disc = Math.exp(-r * T);
+  const price =
+    type === "call"
+      ? spot * normalCdf(d1) - strike * disc * normalCdf(d2)
+      : strike * disc * normalCdf(-d2) - spot * normalCdf(-d1);
+  return Number.isFinite(price) ? Math.max(0, price) : 0;
+}
+
+/**
+ * Inverts Black-Scholes to recover Implied Volatility (decimal) from a live option market price.
+ * Uses safeguarded Newton-Raphson with bisection fallback; returns null if price is below intrinsic.
+ */
+export function impliedVolatilityFromPrice(params: {
+  marketPrice: number;
+  spot: number;
+  strike: number;
+  timeYears: number;
+  rate?: number;
+  type: "call" | "put";
+}): number | null {
+  const { marketPrice, spot, strike, timeYears, type } = params;
+  const r = params.rate ?? 0.045;
+  if (!(marketPrice > 0) || !(spot > 0) || !(strike > 0) || !(timeYears > 0)) return null;
+  const T = Math.max(timeYears, 1 / 3650);
+  const disc = Math.exp(-r * T);
+  const intrinsic = type === "call" ? Math.max(0, spot - strike * disc) : Math.max(0, strike * disc - spot);
+  const maxVal = type === "call" ? spot : strike * disc;
+  if (marketPrice <= intrinsic + 1e-4 || marketPrice >= maxVal) return null;
+
+  let lo = 0.02;
+  let hi = 4.0;
+  const f = (sigma: number) => blackScholesPrice({ spot, strike, timeYears: T, iv: sigma, rate: r, type }) - marketPrice;
+  if (f(lo) > 0) return lo;
+  if (f(hi) < 0) return null;
+
+  let sigma = Math.min(Math.max(Math.sqrt((2 * Math.PI) / T) * (marketPrice / spot), 0.08), 1.5);
+  for (let iter = 0; iter < 24; iter++) {
+    const diff = f(sigma);
+    if (Math.abs(diff) < 1e-4) return sigma;
+    if (diff > 0) hi = sigma;
+    else lo = sigma;
+    const { vega } = blackScholesGreeks({ spot, strike, timeYears: T, iv: sigma, rate: r, type });
+    const dPriceDSigma = vega * 100;
+    const newton = dPriceDSigma > 1e-5 ? sigma - diff / dPriceDSigma : Number.NaN;
+    sigma = Number.isFinite(newton) && newton > lo && newton < hi ? newton : 0.5 * (lo + hi);
+  }
+  return 0.5 * (lo + hi);
+}
+
+export function yearsToExpiry(expirationIso: string, nowMs: number): number {
   // Options expire ~16:00 ET (20:00 UTC) for US equities, 08:00 UTC for Deribit
   const expMs = Date.parse(`${expirationIso}T20:00:00Z`);
   if (!Number.isFinite(expMs)) return 7 / 365;
