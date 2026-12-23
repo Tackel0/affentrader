@@ -947,21 +947,36 @@ async function tapWorkspaceTarget(cdp, selector, minSize = 44) {
 }
 
 async function chooseTouchChartLayout(cdp, label) {
+  const directLayout = '.tablet-layout-control [aria-label="Layout setup"]';
+  const hasDirect = (await cdp.send("Runtime.evaluate", {
+    expression: `(() => {
+      const btn = document.querySelector(${JSON.stringify(directLayout)});
+      const rect = btn?.getBoundingClientRect();
+      return Boolean(rect && rect.width >= 36 && rect.height >= 36);
+    })()`,
+    returnByValue: true,
+  })).result?.value;
   const menu = '.toolbar-mobile-overflow [aria-label="More chart controls"]';
-  const layout = '.mobile-chart-controls [aria-label="Layout setup"]';
-  await tapWorkspaceTarget(cdp, menu, 36);
-  await waitForPagePredicate(cdp, `!!document.querySelector(${JSON.stringify(layout)})`, "touch chart layout menu");
-  await cdp.send("Runtime.evaluate", { expression: `document.querySelector(${JSON.stringify(layout)})?.scrollIntoView({ block: "nearest" })` });
-  await tapWorkspaceTarget(cdp, layout, 36);
+  if (hasDirect) {
+    await tapWorkspaceTarget(cdp, directLayout, 36);
+  } else {
+    const layout = '.mobile-chart-controls [aria-label="Layout setup"]';
+    await tapWorkspaceTarget(cdp, menu, 36);
+    await waitForPagePredicate(cdp, `!!document.querySelector(${JSON.stringify(layout)})`, "touch chart layout menu");
+    await cdp.send("Runtime.evaluate", { expression: `document.querySelector(${JSON.stringify(layout)})?.scrollIntoView({ block: "nearest" })` });
+    await tapWorkspaceTarget(cdp, layout, 36);
+  }
   const choice = `.layout-popover button[aria-label="${label}"]`;
   await waitForPagePredicate(cdp, `!!document.querySelector(${JSON.stringify(choice)})`, `${label} layout choice`);
   await cdp.send("Runtime.evaluate", { expression: `document.querySelector(${JSON.stringify(choice)})?.scrollIntoView({ block: "nearest" })` });
   await tapWorkspaceTarget(cdp, choice, 36);
-  const close = await cdp.send("Runtime.evaluate", {
-    expression: `document.querySelector(${JSON.stringify(menu)})?.getAttribute("aria-expanded") === "true"`,
-    returnByValue: true,
-  });
-  if (close.result?.value) await tapWorkspaceTarget(cdp, menu, 36);
+  if (!hasDirect) {
+    const close = await cdp.send("Runtime.evaluate", {
+      expression: `document.querySelector(${JSON.stringify(menu)})?.getAttribute("aria-expanded") === "true"`,
+      returnByValue: true,
+    });
+    if (close.result?.value) await tapWorkspaceTarget(cdp, menu, 36);
+  }
 }
 
 async function verifyFocusedChartLayout(cdp, minWidth) {
@@ -1077,8 +1092,14 @@ async function run() {
   const loadable = !opts.baseUrl && existsSync(loadablePath)
     ? JSON.parse(readFileSync(loadablePath, "utf8"))
     : null;
-  const pineChunks = loadable?.["lib/indicators/engineOptions.ts -> @luxalgo/vela-pinets"]?.files ?? [];
-  const strategyChunks = loadable?.["components/BottomPanel.tsx -> ./StrategyTester"]?.files.filter(path => path.endsWith(".js")) ?? [];
+  const loadableLookup = (key) => {
+    if (!loadable) return undefined;
+    if (loadable[key]) return loadable[key];
+    const [src, target] = key.split(" -> ");
+    return target ? loadable[`${src.replaceAll("/", "\\")} -> ${target}`] : undefined;
+  };
+  const pineChunks = loadableLookup("lib/indicators/engineOptions.ts -> @luxalgo/vela-pinets")?.files ?? [];
+  const strategyChunks = loadableLookup("components/BottomPanel.tsx -> ./StrategyTester")?.files.filter(path => path.endsWith(".js")) ?? [];
   if (loadable && !strategyChunks.length) throw new Error("Strategy tester is missing its on-demand JavaScript chunk");
   const chromePath = resolveChromePath();
   if (!existsSync(chromePath)) {
@@ -1611,12 +1632,35 @@ async function run() {
         return;
       }
       const opened = await cdp.send("Runtime.evaluate", { expression: `(() => {
+        if (${JSON.stringify(tab)} === "orderflow") {
+          const railBtn = document.querySelector('nav.utility-rail [aria-label="Order flow"]');
+          if (!railBtn) return false;
+          if (railBtn.getAttribute("aria-pressed") !== "true") railBtn.click();
+          return true;
+        }
+        if (${JSON.stringify(tab)} === "dom") {
+          const railBtn = document.querySelector('nav.utility-rail [aria-label="Depth of market (DOM)"]');
+          if (!railBtn) return false;
+          if (railBtn.getAttribute("aria-pressed") !== "true") railBtn.click();
+          return true;
+        }
         const button = document.querySelector('.workspace-panel-strip button[data-panel=${JSON.stringify(tab)}]');
         if (!button) return false;
         if (!button.classList.contains("active")) button.click();
         return true;
       })()`, returnByValue: true });
       if (!opened.result?.value) throw new Error(`Could not locate workspace panel ${tab}`);
+    };
+
+    const closeFlowSidebar = async (railLabel) => {
+      await cdp.send("Runtime.evaluate", {
+        expression: `(() => {
+          const closeBtn = document.querySelector('.right-sidebar [aria-label="Close sidebar"]');
+          if (closeBtn) { closeBtn.click(); return; }
+          const railBtn = document.querySelector(${JSON.stringify(`nav.utility-rail [aria-label="${railLabel}"]`)});
+          if (railBtn && railBtn.getAttribute("aria-pressed") === "true") railBtn.click();
+        })()`,
+      });
     };
 
     const verifyOrderflowDock = async (vp) => {
@@ -1628,8 +1672,8 @@ async function run() {
       await openWorkspacePanel("orderflow");
       await waitForPagePredicate(
         cdp,
-        '!!document.querySelector(\'.bottom-panel.expanded[data-tab="orderflow"] .detailed-orderflow\')',
-        `${vp.name} BottomPanel Order flow loaded`,
+        '!!document.querySelector(\'.right-sidebar[aria-label="Order flow sidebar"] .detailed-orderflow\')',
+        `${vp.name} Sidebar Order flow loaded`,
       );
       await settleUi(cdp, 300);
       if (vp.mobile) {
@@ -1642,13 +1686,32 @@ async function run() {
       if ((vp.width === 390 || vp.name === "844x390") && !opts.liveApis) {
         activeLabel = "mobile orderflow and DOM controls";
         await waitForPagePredicate(cdp, 'window.__publishMarketFixture()', "exchange fixture arrives");
-        await waitForPagePredicate(cdp, `(() => {
-          const tape = document.querySelector('.trade-tape'), row = tape?.querySelector('tbody tr'), dock = tape?.closest('.bottom-panel-content');
-          const frame = dock?.getBoundingClientRect(), trade = row?.getBoundingClientRect();
-          return frame && trade && trade.top >= frame.top && trade.bottom <= frame.bottom && tape.scrollWidth <= tape.clientWidth;
-        })()`, "trade rows are visible without opening settings or scrolling sideways");
+        try {
+          await waitForPagePredicate(cdp, `(() => {
+            const tape = document.querySelector('.trade-tape'), row = tape?.querySelector('tbody tr'), dock = tape?.closest('.right-sidebar, .bottom-panel-content');
+            const frame = dock?.getBoundingClientRect(), trade = row?.getBoundingClientRect();
+            return frame && trade && trade.top >= frame.top && trade.bottom <= frame.bottom && tape.scrollWidth <= tape.clientWidth;
+          })()`, "trade rows are visible without opening settings or scrolling sideways");
+        } catch (error) {
+          const diag = await cdp.send("Runtime.evaluate", {
+            returnByValue: true,
+            expression: `(() => {
+              const tape = document.querySelector('.trade-tape'), row = tape?.querySelector('tbody tr'), dock = tape?.closest('.right-sidebar, .bottom-panel-content');
+              return {
+                hasTape: !!tape,
+                hasRow: !!row,
+                hasDock: !!dock,
+                frame: dock?.getBoundingClientRect()?.toJSON?.(),
+                trade: row?.getBoundingClientRect()?.toJSON?.(),
+                tapeScrollWidth: tape?.scrollWidth,
+                tapeClientWidth: tape?.clientWidth,
+              };
+            })()`,
+          });
+          throw new Error(`${error.message} :: ${JSON.stringify(diag.result?.value)}`, { cause: error });
+        }
       }
-      recordAudit(vp, "/ + BottomPanel(orderflow)", await inspectViewportDom(cdp, vp.mobile));
+      recordAudit(vp, "/ + Sidebar(orderflow)", await inspectViewportDom(cdp, vp.mobile));
       if (vp.name === "844x390" && !opts.liveApis) {
         await tapWorkspaceTarget(cdp, '.flow-chart-tools summary', 36);
         await waitForPagePredicate(cdp, `!!document.querySelector('.flow-chart-tools[open] button')`, "landscape chart tools open beside the tape title");
@@ -1676,16 +1739,11 @@ async function run() {
         recordAudit(vp, "/ order book view", await inspectViewportDom(cdp, true));
         await tapWorkspaceTarget(cdp, '.flow-switch button:first-child', 36);
       }
-      await cdp.send("Runtime.evaluate", {
-        expression: 'document.querySelector(\'.bottom-panel button[aria-label="Collapse bottom panel"]\').click()',
-      });
+      await closeFlowSidebar("Order flow");
       await waitForPagePredicate(
         cdp,
-        `(() => {
-          const dock = document.querySelector('.bottom-panel[data-tab="orderflow"]:not(.expanded)');
-          return document.querySelector('.phone-workspace') ? !document.querySelector('.bottom-panel') : !!dock && dock.offsetHeight <= 40;
-        })()`,
-        `${vp.name} Order flow collapses to its toolbar`,
+        '!document.querySelector(\'.right-sidebar[aria-label="Order flow sidebar"]\')',
+        `${vp.name} Order flow sidebar closes`,
       );
 
       if (vp.width === 390 && !opts.liveApis) {
@@ -1718,7 +1776,12 @@ async function run() {
         await waitForPagePredicate(cdp, 'window.__publishMarketFixture()', "refresh the locked paper ladder");
         await waitForPagePredicate(cdp, `!!document.querySelector('.dom-paper-tools button[aria-pressed="false"]') && !!document.querySelector('.dom-ladder span.dom-size') && !document.querySelector('.dom-ladder button.dom-size')`, "paper trading opens with ladder actions locked");
         await tapWorkspaceTarget(cdp, '.dom-paper-toggle', 36);
-        await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(\'.bottom-panel button[aria-label="Collapse bottom panel"]\').click()' });
+        await closeFlowSidebar("Depth of market (DOM)");
+        await waitForPagePredicate(
+          cdp,
+          '!document.querySelector(\'.right-sidebar[aria-label="DOM sidebar"]\')',
+          `${vp.name} DOM sidebar closes`,
+        );
       }
     };
 
@@ -2424,7 +2487,7 @@ async function run() {
           const rect = nav.getBoundingClientRect();
           const usable = [...nav.querySelectorAll("button")].filter(button => button.getClientRects().length > 0);
           return Math.abs(rect.right - innerWidth) <= 2 && rect.width >= 44 && rect.width <= 56
-            && usable.length === 6 && usable.every(button => button.offsetWidth >= 36 && button.offsetHeight >= 36);
+            && usable.length === 7 && usable.every(button => button.offsetWidth >= 36 && button.offsetHeight >= 36);
         })()`, `${vp.name} TradingView-style right vertical tablet navigation rail`);
       } else {
         await waitForPagePredicate(cdp, `(() => {

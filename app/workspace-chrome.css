@@ -8103,9 +8103,26 @@ body {
   gap: 6px;
 }
 
+@media (max-width: 768px), (max-width: 1366px) and (pointer: coarse) {
+  .phone-workspace .right-sidebar.sidebar-flow-panel:not(.collapsed) {
+    width: 100% !important;
+    height: clamp(248px, var(--panel-height, 55dvh), max(248px, 68dvh));
+    max-height: max(248px, 68dvh);
+  }
+}
+
 .sidebar-flow-close {
   margin-left: auto;
   flex-shrink: 0;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .sidebar-flow-close {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
 }
 
 /* TradingView-style currency selector directly above the chart's Y-axis */
@@ -8212,11 +8229,16 @@ body {
   letter-spacing: 0.04em;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px), (pointer: coarse) {
   .chart-currency-trigger {
-    min-width: 48px;
-    height: 24px;
-    padding: 0 5px;
+    min-width: 52px;
+    min-height: 36px;
+    height: 36px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+  .chart-currency-menu button {
+    min-height: 38px;
   }
 }
 
