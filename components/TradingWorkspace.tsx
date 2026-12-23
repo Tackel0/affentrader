@@ -497,6 +497,7 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
               onImport={() => workspaceFile.current?.click()}
               deployment={deployment}
               phoneStatus={feedBadge}
+              supportUrl={toolbarNotice?.icon === "coffee" ? toolbarNotice.url : undefined}
             />
           ) : !focusMode ? <RangeToolbar /> : null}
           {!focusMode ? (

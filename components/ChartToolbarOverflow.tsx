@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import {MoreHorizontal,Search,Plus,Bell,BellPlus,ChevronsLeft,SlidersHorizontal,Camera,Maximize,PanelRight,Undo2,Redo2,CalendarDays,Wallet,ListTree,Star,LayoutGrid,Terminal,Menu,Download} from "lucide-react";
+import {MoreHorizontal,Search,Plus,Bell,BellPlus,ChevronsLeft,SlidersHorizontal,Camera,Maximize,PanelRight,Undo2,Redo2,CalendarDays,Wallet,ListTree,Star,LayoutGrid,Terminal,Menu,Download,Coffee,ArrowUpRight} from "lucide-react";
 import {IconButton} from "./ui";
 import {useDismiss,LayoutMenu,SavedLayoutsMenu,IndicatorTemplateMenu} from "./WorkspaceMenus";
 import {PatternsButton} from "./ChartTools";
@@ -22,6 +22,7 @@ export function ChartToolbarOverflow({toggleSidebar, phone}:{
     openTerminal: () => void;
     openMainMenu: () => void;
     alertCount: number;
+    supportUrl?: string;
   };
 }){
   const [open,setOpen]=useState(false),ref=useDismiss(open,()=>setOpen(false));
@@ -60,6 +61,20 @@ export function ChartToolbarOverflow({toggleSidebar, phone}:{
             <span>Menü</span>
           </button>
         </div>
+        <a
+          className="phone-hub-coffee"
+          href={phone.supportUrl || "https://buymeacoffee.com/tackel"}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={()=>setOpen(false)}
+        >
+          <Coffee size={16} aria-hidden="true" />
+          <span className="phone-hub-coffee-label">Buy me a coffee</span>
+          <span className="phone-hub-coffee-cta">
+            Support
+            <ArrowUpRight size={13} aria-hidden="true" />
+          </span>
+        </a>
         <div className="phone-hub-sep" />
         <button type="button" onClick={()=>{setOpen(false);phone.showRanges();}}><CalendarDays size={18}/><span>Zeitraum und Zeitzone</span></button>
         {tradingButtons && <button type="button" aria-pressed={phone.tradingOpen} onClick={()=>{setOpen(false);phone.toggleTrading();}}>
