@@ -569,7 +569,6 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
   const isTouchDevice =
     typeof window !== "undefined" &&
     (Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) ||
-      Boolean(window.matchMedia?.("(hover: none)")?.matches) ||
       (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024));
   const shouldAutoFocusInput = Boolean(seed) || !isTouchDevice;
   return (
