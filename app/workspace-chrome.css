@@ -778,6 +778,13 @@ html[data-theme="light"] body:has(.trading-app.phone-workspace) {
   letter-spacing: 0.01em;
 }
 .phone-workspace :is(.utility-rail .icon-button, .phone-chart-actions button) { touch-action: manipulation; }
+.phone-workspace { touch-action: manipulation; }
+.chart-grid,
+.chart-section,
+.vela-container,
+.vela-container canvas {
+  touch-action: none;
+}
 .phone-workspace .utility-rail .icon-button > * { pointer-events: none; }
 .workspace-toolbar.tv-toolbar.phone-chart-actions {
   display: grid;

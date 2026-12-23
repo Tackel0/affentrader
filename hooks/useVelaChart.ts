@@ -398,13 +398,31 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
             });
           }
         };
-        host.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
         const blockSafariGesture = (event: Event) => {
-          event.preventDefault();
+          const target = event.target;
+          if (
+            target instanceof Element &&
+            (host.contains(target) || target.closest(".chart-section, .chart-grid, .phone-workspace"))
+          ) {
+            event.preventDefault();
+          }
         };
-        host.addEventListener("gesturestart", blockSafariGesture, { passive: false });
-        host.addEventListener("gesturechange", blockSafariGesture, { passive: false });
-        host.addEventListener("gestureend", blockSafariGesture, { passive: false });
+        const blockMultiTouchPageZoom = (event: TouchEvent) => {
+          if (event.touches.length < 2) return;
+          const target = event.target;
+          if (
+            target instanceof Element &&
+            (host.contains(target) || target.closest(".chart-section, .chart-grid"))
+          ) {
+            event.preventDefault();
+          }
+        };
+        host.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
+        document.addEventListener("touchstart", blockMultiTouchPageZoom, { capture: true, passive: false });
+        document.addEventListener("touchmove", blockMultiTouchPageZoom, { capture: true, passive: false });
+        document.addEventListener("gesturestart", blockSafariGesture, { capture: true, passive: false });
+        document.addEventListener("gesturechange", blockSafariGesture, { capture: true, passive: false });
+        document.addEventListener("gestureend", blockSafariGesture, { capture: true, passive: false });
         host.addEventListener("pointerdown", onPointerDown, true);
         host.addEventListener("pointermove", onPointerMove, true);
         host.addEventListener("click", scaleClick, true);
@@ -413,9 +431,11 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
         off.push(() => {
           scaleGesture.cancel();
           host.removeEventListener("touchstart", onTouchStart, true);
-          host.removeEventListener("gesturestart", blockSafariGesture);
-          host.removeEventListener("gesturechange", blockSafariGesture);
-          host.removeEventListener("gestureend", blockSafariGesture);
+          document.removeEventListener("touchstart", blockMultiTouchPageZoom, true);
+          document.removeEventListener("touchmove", blockMultiTouchPageZoom, true);
+          document.removeEventListener("gesturestart", blockSafariGesture, true);
+          document.removeEventListener("gesturechange", blockSafariGesture, true);
+          document.removeEventListener("gestureend", blockSafariGesture, true);
           host.removeEventListener("pointerdown", onPointerDown, true);
           host.removeEventListener("pointermove", onPointerMove, true);
           host.removeEventListener("dblclick", scaleClick, true);
