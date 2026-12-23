@@ -35,6 +35,7 @@ if(changes.length)process.stdout.write(`Vela viewport: adapted ${changes.length}
 await import("./patch-vela-readout.mjs");
 await import("./patch-vela-color-picker.mjs");
 await import("./patch-vela-fixed-profile.mjs");
+await import("./patch-vela-touch-pinch.mjs");
 await import("./patch-vela-anchored-vwap.mjs");
 await import("./patch-vela-settings-navigation.mjs");
 await import("./patch-vela-profile-worker.mjs");

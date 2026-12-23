@@ -177,7 +177,7 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
             priceStyle: state.chartType,
             logScale: state.logarithmic,
             theme: chartTheme(useWorkspaceStore.getState().theme),
-            animations: phoneChart ? { intro: false, zoom: 0, pan: 0 } : { intro: false, zoom: 100, pan: 80 },
+            animations: phoneChart ? { intro: false, zoom: 0, pan: 110 } : { intro: false, zoom: 100, pan: 80 },
             currentPriceLine: true,
             ...(phoneChart ? { nativeBackend: "canvas2d" as const } : {}),
           },
@@ -399,6 +399,12 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
           }
         };
         host.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
+        const blockSafariGesture = (event: Event) => {
+          event.preventDefault();
+        };
+        host.addEventListener("gesturestart", blockSafariGesture, { passive: false });
+        host.addEventListener("gesturechange", blockSafariGesture, { passive: false });
+        host.addEventListener("gestureend", blockSafariGesture, { passive: false });
         host.addEventListener("pointerdown", onPointerDown, true);
         host.addEventListener("pointermove", onPointerMove, true);
         host.addEventListener("click", scaleClick, true);
@@ -407,6 +413,9 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
         off.push(() => {
           scaleGesture.cancel();
           host.removeEventListener("touchstart", onTouchStart, true);
+          host.removeEventListener("gesturestart", blockSafariGesture);
+          host.removeEventListener("gesturechange", blockSafariGesture);
+          host.removeEventListener("gestureend", blockSafariGesture);
           host.removeEventListener("pointerdown", onPointerDown, true);
           host.removeEventListener("pointermove", onPointerMove, true);
           host.removeEventListener("dblclick", scaleClick, true);
