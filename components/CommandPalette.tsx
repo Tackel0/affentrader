@@ -422,6 +422,42 @@ function CommandPaletteModal() {
         },
       },
       {
+        id: "app-currency-eur",
+        group: "App",
+        label: "Chart-Währung auf EUR (€) umstellen",
+        hint: "Rechnet Y-Achse & OHLC live in Euro um (EZB-Kurs)",
+        keywords: "waehrung currency euro eur umrechnen y-achse preis",
+        icon: Activity,
+        run: () => {
+          useChartStore.getState().set({ displayCurrency: "EUR" });
+          useChartStore.getState().toast("Anzeigewährung: EUR", "Y-Achse & OHLC werden in Euro angezeigt.", "success");
+        },
+      },
+      {
+        id: "app-currency-usd",
+        group: "App",
+        label: "Chart-Währung auf USD ($) umstellen",
+        hint: "Rechnet Y-Achse & OHLC live in US-Dollar um",
+        keywords: "waehrung currency dollar usd umrechnen y-achse preis",
+        icon: Activity,
+        run: () => {
+          useChartStore.getState().set({ displayCurrency: "USD" });
+          useChartStore.getState().toast("Anzeigewährung: USD", "Y-Achse & OHLC werden in US-Dollar angezeigt.", "success");
+        },
+      },
+      {
+        id: "app-currency-native",
+        group: "App",
+        label: "Chart-Währung auf Original zurücksetzen",
+        hint: "Zeigt die native Börsenwährung des Symbols",
+        keywords: "waehrung currency original native reset zuruecksetzen",
+        icon: Activity,
+        run: () => {
+          useChartStore.getState().set({ displayCurrency: "NATIVE" });
+          useChartStore.getState().toast("Originalwährung aktiv", "Chart zeigt wieder die native Börsenwährung.", "info");
+        },
+      },
+      {
         id: "app-tz-berlin",
         group: "App",
         label: "Zeitzone: Deutschland (Berlin · MEZ/MESZ)",

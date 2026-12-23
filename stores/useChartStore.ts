@@ -27,6 +27,7 @@ import {
   type AiAnalysisLayerConfig,
   type AiChartAnalysisReport,
 } from "@/lib/analysis/aiChartAnalysis";
+import type { DisplayCurrency } from "@/lib/market/displayCurrency";
 import type {
   AlertDraft,
   BottomTab,
@@ -83,6 +84,8 @@ interface ChartState {
   session: "regular" | "extended";
   /** `UTC`, an IANA zone, `exchange` (each symbol's own) or `local`. */
   timezone: string;
+  /** Optional display currency override above the Y-axis (`NATIVE` keeps the symbol's own quote currency). */
+  displayCurrency: DisplayCurrency;
   /** Fold dividends into daily and coarser prices (stocks and ETFs). */
   adjustDividends: boolean;
   /** Dividends and splits of the symbols that have them, keyed by symbol. */
@@ -193,6 +196,7 @@ export const useChartStore = create<ChartState>()(
       favoriteIntervals: ["1m", "5m", "15m", "1h", "4h", "1D"],
       session: "regular",
       timezone: "Europe/Berlin",
+      displayCurrency: "NATIVE",
       adjustDividends: false,
       marketEvents: {},
       compareOpen: false,
@@ -288,6 +292,7 @@ export const useChartStore = create<ChartState>()(
         favoriteIntervals: s.favoriteIntervals,
         session: s.session,
         timezone: s.timezone,
+        displayCurrency: s.displayCurrency,
         adjustDividends: s.adjustDividends,
         drawings: s.drawings,
         drawingPreferences: s.drawingPreferences,

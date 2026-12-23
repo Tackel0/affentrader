@@ -697,7 +697,7 @@ svg {
 .price-alert-hint {
   position: absolute;
   right: 8px;
-  top: 8px;
+  top: 34px;
   z-index: 4;
   border: 1px solid #69728a;
   display: flex;

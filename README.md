@@ -12,6 +12,9 @@ A self-hosted charting workspace for crypto, stocks from 18 exchanges, tokenized
   <a href="https://affenterminal.livelydesert-dd29fc84.germanywestcentral.azurecontainerapps.io/">
     <img src="https://img.shields.io/badge/Live%20Web%20App-%C3%96ffnen-089981?style=for-the-badge&logo=safari&logoColor=white" alt="Live Web App öffnen" />
   </a>
+  <a href="https://buymeacoffee.com/tackel">
+    <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Unterst%C3%BCtzen-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=111111" alt="Buy Me a Coffee – Projekt unterstützen" />
+  </a>
 </p>
 
 > **Mobile Apps (iPhone &amp; Android):**
@@ -110,6 +113,13 @@ Use Node.js 22.12 or newer. No exchange account, API key, or browser login is ne
 Features that store data on, or send requests from, the server (server-side alerts, webhooks, push subscriptions, publishing scripts) require an access key. It is created on first use (or by `Start-Affentrader.cmd`, which prints it) and stored in `.data/access-key.txt`. Paste it into the **Server** field of the alert form or the Community scripts dialog. Keep `.data/` private and out of version control; it holds the key, alert rules, VAPID push keys, synced workspaces and published scripts. Set `AFFENTRADER_DATA` to move it.
 
 If you expose the app beyond your own machine, put it behind HTTPS and an authenticating proxy: reading shared scripts and the sync endpoint are protected only by unguessable keys, not by user accounts.
+
+- **Elliott Wave AI Pattern Recognition &amp; Multi-Scale Chart Patterns (`Alt+P` / `Alt+X`):** Classical rule-enforced Elliott Wave counts (5-wave impulses `0→1→2→3→4→5`, active Wave `4→(5)` setups with Fibonacci target boxes &amp; W1 invalidation, and `A-B-C` ZigZag corrections) alongside multi-scale chart formations (Cup &amp; Handle, Pennants, Broadening Wedge, measured-move targets) and volume-weighted candlestick scoring.
+- **Instant Y-Axis Currency Switcher (`USD` / `EUR` / `CHF` / `GBP` / `JPY`):** Click the currency pill directly above the chart's Y-axis to convert the price scale, live price badge, crosshair and OHLC readout on the fly using ECB reference FX rates — ideal when reading USD/English articles and comparing prices in EUR (or vice versa) without reloading the chart.
+
+## Support
+
+TradingLook / Affentrader is completely free and open to use in the browser. If it saves you time or money and you'd like to help cover server costs, you can optionally [buy me a coffee](https://buymeacoffee.com/tackel) ☕.
 
 ## Beyond the original charting core
 

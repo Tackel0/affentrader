@@ -18,6 +18,7 @@ import { validateTiming } from "@/lib/alerts/schedule";
 import { isPineOrderFill } from "@/lib/alerts/pineValidation";
 import { isSymbolId } from "@/lib/symbolId";
 import { isValidZone } from "@/lib/timezones";
+import { isDisplayCurrency } from "@/lib/market/displayCurrency";
 import { LAYOUTS } from "@/stores/useWorkspaceStore";
 import { parseStrategyDocument } from "@/lib/strategy/settings";
 import { parseDrawingPreferences } from "@/lib/drawings/preferences";
@@ -97,6 +98,7 @@ export function parseWorkspace(content: string): WorkspaceBackup {
         "favoriteIntervals",
         "session",
         "timezone",
+        "displayCurrency",
         "chartTrading",
         "adjustDividends",
         "drawings",
@@ -439,6 +441,8 @@ function validateChartExtras(chart: JsonRecord) {
     throw new Error("Invalid trading session.");
   if(chart.chartTrading!==undefined&&!validChartTrading(chart.chartTrading))throw new Error("Invalid chart trading preferences.");
   if (chart.timezone !== undefined && !isValidZone(chart.timezone)) throw new Error("Invalid time zone.");
+  if (chart.displayCurrency !== undefined && !isDisplayCurrency(chart.displayCurrency))
+    throw new Error("Invalid display currency.");
   if (chart.adjustDividends !== undefined && typeof chart.adjustDividends !== "boolean")
     throw new Error("Invalid adjustment flag.");
   if (

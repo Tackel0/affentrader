@@ -22,7 +22,10 @@ import { barChange, formatBarChange } from "@/lib/chart/barChange";
 import { useAlpacaStore } from "@/stores/useAlpacaStore";
 import { ChartCoverage } from "./ChartCoverage";
 import { ChartContextMenu } from "./ChartContextMenu";
+import { ChartCurrencyButton } from "./ChartCurrencyButton";
 import { providerOf } from "@/lib/symbolId";
+import { useFxRates } from "@/hooks/useFxRates";
+import { formatConvertedPrice, resolveCurrencyConversion } from "@/lib/market/displayCurrency";
 interface OhlcReadoutProps {
   readout: ReturnType<typeof useVelaChart>["readout"];
   loading: boolean;
@@ -32,6 +35,13 @@ interface OhlcReadoutProps {
 }
 
 const OhlcReadout = memo(function OhlcReadout({ readout, loading, interrupted, unavailable, replay }: OhlcReadoutProps) {
+  const symbol = useChartStore((s) => s.symbol);
+  const displayCurrency = useChartStore((s) => s.displayCurrency);
+  const fx = useFxRates();
+  const conv = useMemo(
+    () => resolveCurrencyConversion(symbol, displayCurrency, fx.rates),
+    [symbol, displayCurrency, fx.rates],
+  );
   const savedPreferences = useChartStore((s) => s.statusLine);
   const preferences = useMemo(() => statusLinePreferences(savedPreferences), [savedPreferences]);
   const hidden = !preferences.ohlc && !preferences.volume && !preferences.barChange;
@@ -43,6 +53,10 @@ const OhlcReadout = memo(function OhlcReadout({ readout, loading, interrupted, u
   const change = useChartStore(useShallow(state => bar && preferences.barChange
     ? barChange(state.candles, bar, replay ? replayCursor ?? -Infinity : Infinity) : null));
   const positive = !bar || bar.close >= bar.open;
+  const showPrice = (value: number) =>
+    conv.converted
+      ? formatConvertedPrice(value, conv.rate, undefined, conv.activeCurrency, false)
+      : formatPrice(value);
   return (
     <div
       className={`ohlc-strip mono ${positive ? "positive" : "negative"}`}
@@ -53,12 +67,17 @@ const OhlcReadout = memo(function OhlcReadout({ readout, loading, interrupted, u
           {preferences.ohlc ? (["open", "high", "low", "close"] as const).map((key, index) => (
             <span key={key} className={`ohlc-${key}`}>
               <small>{["O", "H", "L", "C"][index]}</small>
-              {formatPrice(bar[key])}
+              {showPrice(bar[key])}
             </span>
           )) : null}
+          {conv.converted && conv.activeCurrency ? (
+            <span className="ohlc-currency-pill" title={`Umgerechnet von ${conv.nativeCurrency} nach ${conv.activeCurrency}`}>
+              {conv.activeCurrency}
+            </span>
+          ) : null}
           {preferences.barChange && change ? <span className={`bar-change ${change.difference > 0 ? "positive" : change.difference < 0 ? "negative" : "muted"}`}
-            aria-label="Bar change" title={`Previous close: ${formatPrice(change.previousClose)} (${new Date(change.previousTime).toISOString()})`}>
-            {formatBarChange(change)}
+            aria-label="Bar change" title={`Previous close: ${showPrice(change.previousClose)} (${new Date(change.previousTime).toISOString()})`}>
+            {formatBarChange(conv.converted ? { ...change, difference: change.difference * conv.rate } : change)}
           </span> : null}
           {preferences.volume ? <span className="ohlc-volume">
             <small>Vol</small>
@@ -183,6 +202,7 @@ export function ChartCanvas({ compact = false, tradingControls = true }: { compa
           <RotateCcw size={14} />
         </IconButton>
       </div>
+      <ChartCurrencyButton symbol={symbol} />
       <button
         className="price-alert-hint"
         title="Create an alert at the current price. Click the price scale for a custom price."

@@ -36,6 +36,9 @@ import { symbolLabel } from "@/lib/symbolId";
 import type { WorkspaceCell } from "@/types/workspace";
 import { ChartCanvas } from "./ChartCanvas";
 import { ChartContextMenu } from "./ChartContextMenu";
+import { ChartCurrencyButton } from "./ChartCurrencyButton";
+import { applyChartDisplayCurrency } from "@/lib/market/displayCurrency";
+import { useFxRates } from "@/hooks/useFxRates";
 import { DrawingFavorites } from "./DrawingFavorites";
 import { IconButton } from "./ui";
 import { bindPriceScale, priceScaleHost } from "@/lib/chart/priceScale";
@@ -306,9 +309,14 @@ function SatelliteChart({
     };
   }, [signature, epoch, symbolEpoch]);
   const timezone = useChartStore((s) => s.timezone);
+  const displayCurrency = useChartStore((s) => s.displayCurrency);
+  const fx = useFxRates();
   useEffect(() => {
     if (chartRef.current) applyTimezone(chartRef.current, timezone, cell.symbol);
   }, [timezone, cell.symbol]);
+  useEffect(() => {
+    if (chartRef.current) applyChartDisplayCurrency(chartRef.current, cell.symbol, displayCurrency, fx.rates);
+  }, [loading, cell.symbol, displayCurrency, fx.rates]);
   const quoteReady = !loading && !error && chartRef.current?.market.symbol === cell.symbol && chartRef.current.market.timeframe === cell.timeframe;
   return (
     <section
@@ -335,6 +343,7 @@ function SatelliteChart({
         <ChartPositionBar symbol={cell.symbol} cellId={cell.id}/>
       </div>
       <div className="vela-container" ref={ref} tabIndex={-1} />
+      <ChartCurrencyButton symbol={cell.symbol} />
       <ChartContextMenu host={ref} chart={quoteReady ? chartRef.current : null} symbol={cell.symbol} timeframe={cell.timeframe} />
       <ChartCoverage cellId={cell.id} host={ref}/>
       <DerivedChartIssue layerId={cell.id} owner={cell.id} symbol={cell.symbol} timeframe={cell.timeframe} type={cell.chartType}/>

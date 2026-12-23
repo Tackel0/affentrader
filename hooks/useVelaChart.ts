@@ -34,6 +34,8 @@ import { chartDataCsv, chartDataFilename } from "@/lib/chart/chartDataCsv";
 import { downloadFile } from "@/lib/files";
 import { isChartControl, priceScaleGesture } from "@/lib/chart/controls";
 import { applyTimezone } from "@/lib/chart/timezone";
+import { applyChartDisplayCurrency } from "@/lib/market/displayCurrency";
+import { useFxRates } from "@/hooks/useFxRates";
 import { footprintBarCount, footprintWindow } from "@/lib/orderflow/layout";
 import { bindDrawingPreferences, nativeDrawingTool } from "@/lib/drawings/preferences";
 import { invalidateCanvasLayers } from "@/lib/chart/canvasLayer";
@@ -92,7 +94,9 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
     drawing = useChartStore((s) => s.drawing),
     indicators = useChartStore((s) => s.indicators),
     command = useChartStore((s) => s.command),
-    feedEpoch = useChartStore((s) => s.feedEpoch);
+    feedEpoch = useChartStore((s) => s.feedEpoch),
+    displayCurrency = useChartStore((s) => s.displayCurrency);
+  const fx = useFxRates();
   const signatures = useRef(new Map<string, string>());
   const identity = useRef<{ symbol: string; timeframe: string } | null>(null);
   const restoringDrawings = useRef(false), marketChange = useRef(0);
@@ -580,6 +584,10 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
       cancelled = true;
     };
   }, [chart, symbol, timeframe, feedEpoch]);
+  useEffect(() => {
+    if (!chart) return;
+    applyChartDisplayCurrency(chart, symbol, displayCurrency, fx.rates);
+  }, [chart, symbol, displayCurrency, fx.rates]);
   useEffect(() => {
     if (!chart) return;
     chart.renderer.set("priceStyle", chartType);
