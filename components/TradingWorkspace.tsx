@@ -46,7 +46,6 @@ import { ModuleErrorBoundary } from "./ModuleErrorBoundary";
 import { downloadFile } from "@/lib/files";
 import { useSetupJournal } from "@/stores/useSetupJournal";
 import { CHANGELOG_RELEASES } from "@/lib/changelog";
-import { symbolLabel } from "@/lib/symbolId";
 import { isValidSymbolRoutePath, symbolToBookmarkPath } from "@/lib/market/symbolRoute";
 import { formatChartTabTitle } from "@/lib/chart/tabTitle";
 import { useFxRates } from "@/hooks/useFxRates";
