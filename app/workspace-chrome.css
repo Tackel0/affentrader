@@ -7589,6 +7589,33 @@ body {
   }
 }
 
+@keyframes sidebar-notice-steam {
+  0% {
+    transform: translateY(2px) scaleY(0.85);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.95;
+  }
+  75% {
+    transform: translateY(-2.2px) scaleY(1.08);
+    opacity: 0.65;
+  }
+  100% {
+    transform: translateY(-3.5px) scaleY(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes sidebar-notice-mug {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-1.5px) rotate(-3deg);
+  }
+}
+
 .sidebar-notice-card {
   --notice-accent: var(--green);
   --notice-accent-deep: color-mix(in srgb, var(--green) 78%, #047857);
@@ -7623,6 +7650,22 @@ body {
   --notice-pill-text: #ffffff;
   --notice-badge-bg: linear-gradient(145deg, #c9f941 0%, #a5e819 100%);
   --notice-badge-fg: #050805;
+}
+
+.sidebar-notice-card[data-accent="coffee"] {
+  --notice-accent: #ffdd00;
+  --notice-accent-deep: #f59e0b;
+  --notice-pill-text: #1b1204;
+  --notice-badge-bg: linear-gradient(145deg, #ffe433 0%, #f59e0b 100%);
+  --notice-badge-fg: #1b1204;
+}
+
+[data-theme="light"] .sidebar-notice-card[data-accent="coffee"] {
+  --notice-accent: #d97706;
+  --notice-accent-deep: #b45309;
+  --notice-pill-text: #ffffff;
+  --notice-badge-bg: linear-gradient(145deg, #ffe433 0%, #f59e0b 100%);
+  --notice-badge-fg: #1b1204;
 }
 
 .sidebar-notice-card::before {
@@ -7767,6 +7810,35 @@ body {
   animation: sidebar-notice-feather 3.1s ease-in-out infinite;
 }
 
+.sidebar-notice-coffee-svg {
+  display: block;
+  transform-origin: 50% 80%;
+  animation: sidebar-notice-mug 3.4s ease-in-out infinite;
+}
+
+.sidebar-notice-coffee-svg .coffee-steam {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: sidebar-notice-steam 2.2s ease-in-out infinite;
+}
+
+.sidebar-notice-coffee-svg .coffee-steam-2 {
+  animation-delay: 0.45s;
+}
+
+.sidebar-notice-coffee-svg .coffee-steam-3 {
+  animation-delay: 0.9s;
+}
+
+.footer-support-link {
+  color: #f5c542;
+  font-weight: 600;
+}
+
+[data-theme="light"] .footer-support-link {
+  color: #b45309;
+}
+
 .sidebar-notice-card:hover .sidebar-notice-badge {
   transform: scale(1.06);
   box-shadow: 0 0 18px -2px color-mix(in srgb, var(--notice-accent) 75%, transparent);
@@ -7853,6 +7925,8 @@ body {
   .sidebar-notice-card::before,
   .sidebar-notice-dot::after,
   .sidebar-notice-feather-svg,
+  .sidebar-notice-coffee-svg,
+  .sidebar-notice-coffee-svg .coffee-steam,
   .sidebar-notice-arrow {
     animation: none;
   }

@@ -632,6 +632,17 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
           <a href="/risikohinweis">Keine Anlageberatung</a>
           <a href="/impressum">Impressum</a>
           <a href="/datenschutz">Datenschutz</a>
+          {toolbarNotice?.icon === "coffee" ? (
+            <a
+              href={toolbarNotice.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="footer-support-link"
+              title={toolbarNotice.title}
+            >
+              ☕ Support
+            </a>
+          ) : null}
         </nav>
         <span className="status-divider">|</span>
         <span>Browser workspace</span>

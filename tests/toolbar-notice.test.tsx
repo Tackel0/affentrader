@@ -67,6 +67,16 @@ describe("ToolbarNotice", () => {
       }),
     });
     expect(styled).toEqual({ ...SAMPLE_NOTICE, accent: "lime", icon: "feather" });
+
+    const coffee = readToolbarNotice({
+      AFFENTRADER_TOOLBAR_NOTICE_JSON: JSON.stringify({
+        ...SAMPLE_NOTICE,
+        tag: "Support",
+        accent: "coffee",
+        icon: "coffee",
+      }),
+    });
+    expect(coffee).toEqual({ ...SAMPLE_NOTICE, tag: "Support", accent: "coffee", icon: "coffee" });
   });
 
   it("renders nothing when no notice config is provided", () => {

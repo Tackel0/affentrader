@@ -1,5 +1,5 @@
-export type ToolbarNoticeAccent = "emerald" | "lime";
-export type ToolbarNoticeIcon = "dot" | "feather";
+export type ToolbarNoticeAccent = "emerald" | "lime" | "coffee";
+export type ToolbarNoticeIcon = "dot" | "feather" | "coffee";
 
 export interface ToolbarNoticeConfig {
   url: string;
@@ -69,9 +69,13 @@ export function readToolbarNotice(
   const cooldownHours =
     Number.isFinite(rawHours) && rawHours > 0 && rawHours <= 720 ? rawHours : 48;
   const accent: ToolbarNoticeAccent | undefined =
-    parsed.accent === "lime" || parsed.accent === "emerald" ? parsed.accent : undefined;
+    parsed.accent === "lime" || parsed.accent === "emerald" || parsed.accent === "coffee"
+      ? parsed.accent
+      : undefined;
   const icon: ToolbarNoticeIcon | undefined =
-    parsed.icon === "feather" || parsed.icon === "dot" ? parsed.icon : undefined;
+    parsed.icon === "feather" || parsed.icon === "dot" || parsed.icon === "coffee"
+      ? parsed.icon
+      : undefined;
 
   return {
     url,
