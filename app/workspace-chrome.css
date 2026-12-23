@@ -2086,18 +2086,18 @@ body {
   position: absolute;
   inset: 0;
   border-radius: 22px;
-  background: rgba(18, 22, 30, 0.28);
-  -webkit-backdrop-filter: blur(14px) saturate(170%);
-  backdrop-filter: blur(14px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  background: rgba(18, 22, 30, 0.14);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
+  backdrop-filter: blur(8px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   pointer-events: none;
   z-index: 0;
 }
 [data-theme="light"] .phone-workspace .native-drawing-rail::before {
-  background: rgba(255, 255, 255, 0.34);
-  border: 1px solid rgba(15, 23, 42, 0.13);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 .phone-workspace .native-drawing-rail .native-drawing-host {
   position: relative;
@@ -2158,19 +2158,19 @@ body {
   border-radius: 16px !important;
   padding: 6px !important;
   gap: 3px !important;
-  background: rgba(14, 18, 26, 0.42) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(175%) !important;
-  backdrop-filter: blur(16px) saturate(175%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.2) !important;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  background: rgba(14, 18, 26, 0.24) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(145%) !important;
+  backdrop-filter: blur(10px) saturate(145%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
   max-width: calc(100vw - 74px - env(safe-area-inset-left) - env(safe-area-inset-right)) !important;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }
 [data-theme="light"] .phone-workspace .native-drawing-rail .vela-dtb-flyout {
-  background: rgba(255, 255, 255, 0.48) !important;
-  border: 1px solid rgba(15, 23, 42, 0.14) !important;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.82) !important;
+  background: rgba(255, 255, 255, 0.28) !important;
+  border: 1px solid rgba(15, 23, 42, 0.11) !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.72) !important;
 }
 .phone-workspace .native-drawing-rail .vela-dtb-item {
   min-height: 40px !important;
@@ -2224,16 +2224,16 @@ body {
   width: min(280px, calc(100vw - 72px - env(safe-area-inset-left) - env(safe-area-inset-right)));
   z-index: 45;
   border-radius: 18px;
-  background: rgba(14, 18, 26, 0.46) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(175%);
-  backdrop-filter: blur(16px) saturate(175%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  background: rgba(14, 18, 26, 0.28) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(145%);
+  backdrop-filter: blur(10px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 [data-theme="light"] .phone-workspace .native-drawing-rail .drawing-rail-actions .drawing-catalog {
-  background: rgba(255, 255, 255, 0.52) !important;
-  border-color: rgba(15, 23, 42, 0.14);
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.32) !important;
+  border-color: rgba(15, 23, 42, 0.11);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 .phone-workspace .workspace-main.drawing-rail-open .chart-heading {
   left: calc(max(8px, env(safe-area-inset-left)) + 56px);
@@ -2697,11 +2697,11 @@ body {
   z-index: 26;
   padding: 3px 5px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--tv-dialog, var(--surface)) 54%, transparent);
-  -webkit-backdrop-filter: blur(12px) saturate(145%);
-  backdrop-filter: blur(12px) saturate(145%);
-  border: 1px solid color-mix(in srgb, var(--border) 45%, rgba(255, 255, 255, 0.24));
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  background: color-mix(in srgb, var(--tv-dialog, var(--surface)) 34%, transparent);
+  -webkit-backdrop-filter: blur(8px) saturate(135%);
+  backdrop-filter: blur(8px) saturate(135%);
+  border: 1px solid color-mix(in srgb, var(--border) 35%, rgba(255, 255, 255, 0.16));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 .drawing-favorites.is-collapsed {
   padding: 2px 5px 2px 3px;
@@ -2712,12 +2712,12 @@ body {
   gap: 1px;
   padding: 2px 3px;
   max-width: calc(100% - 16px);
-  background: color-mix(in srgb, var(--tv-dialog, var(--surface)) 30%, transparent);
-  -webkit-backdrop-filter: blur(10px) saturate(140%);
-  backdrop-filter: blur(10px) saturate(140%);
-  border-color: color-mix(in srgb, var(--border) 34%, rgba(255, 255, 255, 0.2));
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  opacity: 0.92;
+  background: color-mix(in srgb, var(--tv-dialog, var(--surface)) 16%, transparent);
+  -webkit-backdrop-filter: blur(6px) saturate(130%);
+  backdrop-filter: blur(6px) saturate(130%);
+  border-color: color-mix(in srgb, var(--border) 26%, rgba(255, 255, 255, 0.14));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  opacity: 0.88;
 }
 .phone-workspace .drawing-favorites:active,
 .phone-workspace .drawing-favorites:focus-within {
@@ -2741,12 +2741,12 @@ body {
 
 /* Compact translucent selected-object mini toolbar (Vela DrawingSettingsPopup) on iPhone */
 .phone-workspace .vela-dpop {
-  background: color-mix(in srgb, var(--tv-dialog, var(--surface)) 40%, transparent) !important;
-  -webkit-backdrop-filter: blur(10px) saturate(145%);
-  backdrop-filter: blur(10px) saturate(145%);
-  border: 1px solid color-mix(in srgb, var(--border) 38%, rgba(255, 255, 255, 0.22)) !important;
+  background: color-mix(in srgb, var(--tv-dialog, var(--surface)) 22%, transparent) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(135%);
+  backdrop-filter: blur(8px) saturate(135%);
+  border: 1px solid color-mix(in srgb, var(--border) 30%, rgba(255, 255, 255, 0.16)) !important;
   border-radius: 14px !important;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
   max-width: calc(100% - 12px);
 }
 .phone-workspace .vela-dpop > div:first-child {
@@ -8154,8 +8154,8 @@ body {
   height: 22px;
   padding: 0 6px;
   border-radius: 5px;
-  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+  background: color-mix(in srgb, var(--surface) 38%, transparent);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   color: var(--muted);
