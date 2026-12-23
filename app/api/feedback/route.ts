@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { JsonStore } from "@/lib/server/storage";
 import { isAuthorized, isSameOriginRequest } from "@/lib/server/security";
+import { sendFeedbackEmail } from "@/lib/server/feedbackEmail";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -122,6 +123,11 @@ export async function POST(request: Request) {
     );
   }
 
+  const emailResult = await sendFeedbackEmail(entry).catch((error) => ({
+    sent: false,
+    error: error instanceof Error ? error.message : String(error),
+  }));
+
   console.info(
     "[feedback]",
     JSON.stringify({
@@ -130,6 +136,8 @@ export async function POST(request: Request) {
       hasContact: Boolean(entry.contact),
       symbol: entry.context?.symbol,
       timeframe: entry.context?.timeframe,
+      emailSent: emailResult.sent,
+      ...(emailResult.error ? { emailError: emailResult.error } : {}),
       message: entry.message.slice(0, 300),
     }),
   );
