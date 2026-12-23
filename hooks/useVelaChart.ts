@@ -337,8 +337,41 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
         );
         const host = container.current;
         const scaleGesture = priceScaleGesture();
+        let lastTouchAt = 0;
+        let pointerOrigin: { x: number; y: number; type: string } | null = null;
+        let pointerDragged = false;
+        const onTouchStart = () => {
+          lastTouchAt = Date.now();
+          scaleGesture.cancel();
+        };
+        const onPointerDown = (event: PointerEvent) => {
+          if (event.pointerType === "touch" || event.pointerType === "pen") {
+            lastTouchAt = Date.now();
+            scaleGesture.cancel();
+          }
+          pointerOrigin = { x: event.clientX, y: event.clientY, type: event.pointerType };
+          pointerDragged = false;
+        };
+        const onPointerMove = (event: PointerEvent) => {
+          if (!pointerOrigin || pointerDragged) return;
+          if (Math.hypot(event.clientX - pointerOrigin.x, event.clientY - pointerOrigin.y) > 6) {
+            pointerDragged = true;
+            scaleGesture.cancel();
+          }
+        };
         const scaleClick = (event: MouseEvent) => {
           if (event.type === "dblclick" || event.detail > 1) { scaleGesture.cancel(); return; }
+          const coarseTouch =
+            pointerOrigin?.type === "touch" ||
+            pointerOrigin?.type === "pen" ||
+            Date.now() - lastTouchAt < 1000 ||
+            Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
+          // Never open price alerts from taps/long-presses on the Y-axis on touch devices,
+          // nor after a mouse drag (e.g. vertical scale zoom).
+          if (coarseTouch || pointerDragged) { scaleGesture.cancel(); return; }
+          // Require an intentional gesture on the price scale (right-click for alert, Shift+click for limit order)
+          // so plain single clicks near the Y-axis never pop up the alert dialog by accident.
+          if (event.type !== "contextmenu" && !event.shiftKey) { scaleGesture.cancel(); return; }
           const rect = host.getBoundingClientRect();
           if (event.clientX - rect.left < rect.width - 78) { scaleGesture.cancel(); return; }
           // Vela puts its own Auto/Log buttons over the bottom of the price scale; let them work.
@@ -365,11 +398,17 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
             });
           }
         };
+        host.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
+        host.addEventListener("pointerdown", onPointerDown, true);
+        host.addEventListener("pointermove", onPointerMove, true);
         host.addEventListener("click", scaleClick, true);
         host.addEventListener("contextmenu", scaleClick, true);
         host.addEventListener("dblclick", scaleClick, true);
         off.push(() => {
           scaleGesture.cancel();
+          host.removeEventListener("touchstart", onTouchStart, true);
+          host.removeEventListener("pointerdown", onPointerDown, true);
+          host.removeEventListener("pointermove", onPointerMove, true);
           host.removeEventListener("dblclick", scaleClick, true);
           host.removeEventListener("click", scaleClick, true);
           host.removeEventListener("contextmenu", scaleClick, true);

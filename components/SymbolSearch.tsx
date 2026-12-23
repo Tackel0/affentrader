@@ -566,6 +566,12 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
     const timer = setTimeout(finishEnter, 450);
     return () => clearTimeout(timer);
   }, [pendingEnter, waitingForResult]);
+  const isTouchDevice =
+    typeof window !== "undefined" &&
+    (Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) ||
+      Boolean(window.matchMedia?.("(hover: none)")?.matches) ||
+      (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024));
+  const shouldAutoFocusInput = Boolean(seed) || !isTouchDevice;
   return (
     <Modal
       title={
@@ -577,7 +583,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
       }
       onClose={close}
       className="search-modal"
-      initialFocusSelector='input[aria-label="Search symbols"]'
+      initialFocusSelector={shouldAutoFocusInput ? 'input[aria-label="Search symbols"]' : undefined}
     >
       <div className="search-field">
         <Search size={19} />

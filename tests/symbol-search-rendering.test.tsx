@@ -18,11 +18,17 @@ const { renderBadge, loadCatalog, loadBybit, loadHyperliquid, yahooSearch, snaps
 vi.mock("@/hooks/useSymbolCatalog", () => ({ loadSymbolCatalog: loadCatalog }));
 vi.mock("@/hooks/useHyperliquidCatalog", () => ({ hyperliquidCatalog: loadHyperliquid }));
 vi.mock("@/lib/market/bybitClient", () => ({ loadBybitCatalog: loadBybit }));
-vi.mock("@/lib/market/yahooClient", () => ({ yahooSearch }));
+vi.mock("@/lib/market/yahooClient", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/market/yahooClient")>()),
+  yahooSearch,
+}));
 vi.mock("@/lib/market/searchMarketSnapshots", () => ({ searchMarketSnapshots: snapshot }));
+vi.mock("@/components/SymbolVenueSwitcher", () => ({
+  CurrentAssetVenuesStrip: () => null,
+}));
 vi.mock("@/components/ui", () => ({
-  Modal: ({ children, title, onClose }: { children: ReactNode; title: string; onClose?: () => void }) => (
-    <section aria-label={title}>
+  Modal: ({ children, title, onClose, initialFocusSelector }: { children: ReactNode; title: string; onClose?: () => void; initialFocusSelector?: string }) => (
+    <section aria-label={title} data-initial-focus={initialFocusSelector ?? ""}>
       {onClose ? <button type="button" aria-label="Close modal" onClick={onClose} /> : null}
       {children}
     </section>
@@ -715,4 +721,33 @@ it("adds symbols directly into the targeted watchlist section and resets searchS
   fireEvent.click(getByRole("button", { name: "Close modal" }));
   expect(useChartStore.getState().searchOpen).toBe(false);
   expect(useChartStore.getState().searchSectionIndex).toBeUndefined();
+});
+
+it("does not auto-focus the search input on touch devices unless opened with a keyboard seed", () => {
+  loadCatalog.mockResolvedValue(SYMBOLS);
+  const originalMatchMedia = window.matchMedia;
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: query === "(pointer: coarse)",
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+  try {
+    useChartStore.setState({ searchOpen: true, searchTarget: "chart", searchSeed: undefined });
+    const { getByRole, unmount } = render(<SymbolSearch />);
+    expect(getByRole("region", { name: "Symbol search" }).getAttribute("data-initial-focus")).toBe("");
+    unmount();
+
+    useChartStore.setState({ searchOpen: true, searchTarget: "chart", searchSeed: "N" });
+    const seeded = render(<SymbolSearch />);
+    expect(seeded.getByRole("region", { name: "Symbol search" }).getAttribute("data-initial-focus")).toBe(
+      'input[aria-label="Search symbols"]',
+    );
+  } finally {
+    window.matchMedia = originalMatchMedia;
+  }
 });

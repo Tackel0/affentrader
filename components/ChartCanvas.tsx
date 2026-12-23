@@ -205,7 +205,7 @@ export function ChartCanvas({ compact = false, tradingControls = true }: { compa
       <ChartCurrencyButton symbol={symbol} />
       <button
         className="price-alert-hint"
-        title="Create an alert at the current price. Click the price scale for a custom price."
+        title="Create an alert at the current price. Right-click the price scale for a custom price."
         aria-label="Create alert at current price"
         onClick={() =>
           useChartStore

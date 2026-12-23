@@ -64,7 +64,7 @@ export function Modal({
       return style.display !== "none" && style.visibility !== "hidden";
     };
     const initialFocus = initialFocusSelector ? el?.querySelector<HTMLElement>(initialFocusSelector) : undefined;
-    (initialFocus ?? el?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR))?.focus();
+    (initialFocus ?? el?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR))?.focus({ preventScroll: true });
     const handle = (e: KeyboardEvent) => {
       if (modalStack[modalStack.length - 1] !== token) return;
       if (e.key === "Escape") {
