@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import {MoreHorizontal,Search,Plus,Bell,BellPlus,ChevronsLeft,SlidersHorizontal,Camera,Maximize,PanelRight,Undo2,Redo2,CalendarDays,Wallet,ListTree,Star,LayoutGrid,Terminal,Menu,Download,Coffee,ArrowUpRight} from "lucide-react";
+import {MoreHorizontal,Plus,Bell,BellPlus,ChevronsLeft,SlidersHorizontal,Camera,Maximize,PanelRight,Undo2,Redo2,CalendarDays,Wallet,ListTree,Star,LayoutGrid,Terminal,Menu,Download,Coffee,ArrowUpRight} from "lucide-react";
 import {IconButton} from "./ui";
 import {useDismiss,LayoutMenu,SavedLayoutsMenu,IndicatorTemplateMenu} from "./WorkspaceMenus";
 import {PatternsButton} from "./ChartTools";
@@ -10,8 +10,9 @@ import {ChartCoverageMenuItem} from "./ChartCoverage";
 import {currentPriceAlertDraft} from "@/lib/alerts/priceDraft";
 import {useChartStore} from "@/stores/useChartStore";
 import {useWorkspaceStore} from "@/stores/useWorkspaceStore";
-export function ChartToolbarOverflow({toggleSidebar, phone}:{
+export function ChartToolbarOverflow({toggleSidebar, phone, tablet = false}:{
   toggleSidebar:()=>void;
+  tablet?: boolean;
   phone?: {
     showRanges: () => void;
     tradingOpen: boolean;
@@ -81,21 +82,29 @@ export function ChartToolbarOverflow({toggleSidebar, phone}:{
           <Wallet size={18}/><span>{phone.tradingOpen ? "Chart-Handel ausblenden" : "Chart-Handel einblenden"}</span>
         </button>}
         {phone.openObjects ? <button type="button" onClick={()=>{setOpen(false);phone.openObjects?.();}}><ListTree size={18}/><span>Objektbaum</span></button> : null}
-      </> : <button type="button" onClick={()=>{setOpen(false);useChartStore.getState().set({searchOpen:true,searchTarget:"chart"});}}><Search size={18}/><span>Symbol search</span></button>}
+      </> : null}
       <ChartCoverageMenuItem onSelect={() => setOpen(false)} />
-      <button type="button" onClick={()=>{setOpen(false);useChartStore.getState().set({compareOpen:true});}}><Plus size={18}/><span>Compare symbol</span></button>
-      {!phone ? <button type="button" onClick={()=>{setOpen(false);useChartStore.getState().set({alertDraft:currentPriceAlertDraft()});}}><Bell size={18}/><span>Create alert</span></button> : null}
-      <button type="button" aria-pressed={replay} onClick={()=>{setOpen(false);useWorkspaceStore.getState().commandReplay(replay?"stop":"start");}}><ChevronsLeft size={18}/><span>{replay?"Stop replay":"Bar Replay"}</span></button>
-      <button type="button" onClick={()=>command("settings")}><SlidersHorizontal size={18}/><span>Chart settings</span></button>
-      <div className="mobile-controls-component"><IndicatorTemplateMenu/></div>
-      <div className="mobile-controls-component"><PatternsButton/></div>
-      <div className="mobile-controls-component"><OptionsWallsButton/></div>
-      <div className="mobile-controls-component"><AiChartAnalysisButton/></div>
-      <div className="mobile-controls-component"><LayoutMenu/></div>
+      {phone ? (
+        <>
+          <button type="button" onClick={()=>{setOpen(false);useChartStore.getState().set({compareOpen:true});}}><Plus size={18}/><span>Compare symbol</span></button>
+          <button type="button" aria-pressed={replay} onClick={()=>{setOpen(false);useWorkspaceStore.getState().commandReplay(replay?"stop":"start");}}><ChevronsLeft size={18}/><span>{replay?"Stop replay":"Bar Replay"}</span></button>
+          <button type="button" onClick={()=>command("settings")}><SlidersHorizontal size={18}/><span>Chart settings</span></button>
+          <div className="mobile-controls-component"><IndicatorTemplateMenu/></div>
+          <div className="mobile-controls-component"><PatternsButton/></div>
+          <div className="mobile-controls-component"><OptionsWallsButton/></div>
+          <div className="mobile-controls-component"><AiChartAnalysisButton/></div>
+          <div className="mobile-controls-component"><LayoutMenu/></div>
+        </>
+      ) : !tablet ? (
+        <>
+          <button type="button" onClick={()=>command("settings")}><SlidersHorizontal size={18}/><span>Chart settings</span></button>
+          <div className="mobile-controls-component"><LayoutMenu/></div>
+        </>
+      ) : null}
       <div className="mobile-controls-component"><SavedLayoutsMenu/></div>
-      <button type="button" onClick={()=>command("undo")}><Undo2 size={18}/><span>Undo drawing</span></button>
-      <button type="button" onClick={()=>command("redo")}><Redo2 size={18}/><span>Redo drawing</span></button>
-      {!phone ? <button type="button" onClick={()=>{setOpen(false);toggleSidebar();}}><PanelRight size={18}/><span>Toggle sidebar</span></button> : null}
+      <button type="button" className={tablet ? "tablet-overflow-undo" : undefined} onClick={()=>command("undo")}><Undo2 size={18}/><span>Undo drawing</span></button>
+      <button type="button" className={tablet ? "tablet-overflow-undo" : undefined} onClick={()=>command("redo")}><Redo2 size={18}/><span>Redo drawing</span></button>
+      {!phone && !tablet ? <button type="button" onClick={()=>{setOpen(false);toggleSidebar();}}><PanelRight size={18}/><span>Toggle sidebar</span></button> : null}
       <button type="button" onClick={()=>{setOpen(false);useChartStore.getState().set({chartExportOpen:true});}}><Download size={18}/><span>Chartdaten exportieren (CSV / JSON)</span></button>
       <button type="button" onClick={()=>command("snapshot")}><Camera size={18}/><span>Take a snapshot</span></button>
       <button type="button" onClick={()=>{setOpen(false);void(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>useChartStore.getState().toast("Full screen unavailable","Use your browser full screen shortcut."));}}><Maximize size={18}/><span>Full screen</span></button>

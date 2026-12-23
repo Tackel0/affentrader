@@ -147,7 +147,10 @@ export function WorkspaceToolbar({
         <ChartNoAxesCombined size={20} />
         <span>Indicators</span>
       </button>
-      <div className="desktop-chart-tools"><IndicatorTemplateMenu /><OptionsWallsButton /><AiChartAnalysisButton /><PatternsButton /></div>
+      <IndicatorTemplateMenu />
+      <AiChartAnalysisButton />
+      <PatternsButton />
+      <div className="desktop-chart-tools"><OptionsWallsButton /></div>
       <span className="toolbar-divider" />
       <button
         className="toolbar-button"
@@ -257,7 +260,7 @@ export function WorkspaceToolbar({
           <PanelRightOpen size={19} />
         )}
       </IconButton>
-      <ChartToolbarOverflow toggleSidebar={toggleSidebar}/>
+      <ChartToolbarOverflow toggleSidebar={toggleSidebar} tablet={Boolean(tabletStatus)} />
     </div>
   );
 }

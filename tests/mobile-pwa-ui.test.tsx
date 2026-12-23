@@ -569,12 +569,36 @@ describe("Mobile PWA & Touch UI regressions", () => {
     });
     expect((container.querySelector(".watchlist-row.dynamic") as HTMLElement).style.height).toBe("40px");
 
-    // ChartToolbarOverflow exposes Compare symbol, Create alert, and Bar Replay in mobile overflow
-    const overflow = render(<ChartToolbarOverflow toggleSidebar={vi.fn()} />);
-    fireEvent.click(within(overflow.container).getByRole("button", { name: "More chart controls" }));
-    expect(within(overflow.container).getByRole("button", { name: "Compare symbol" })).toBeTruthy();
-    expect(within(overflow.container).getByRole("button", { name: "Create alert" })).toBeTruthy();
-    expect(within(overflow.container).getByRole("button", { name: /Bar Replay|Stop replay/i })).toBeTruthy();
+    // Tablet overflow stays clean without duplicating top-bar/right-rail controls
+    const tabletOverflow = render(<ChartToolbarOverflow toggleSidebar={vi.fn()} tablet />);
+    fireEvent.click(within(tabletOverflow.container).getByRole("button", { name: "More chart controls" }));
+    expect(within(tabletOverflow.container).queryByRole("button", { name: "Create alert" })).toBeNull();
+    expect(within(tabletOverflow.container).queryByRole("button", { name: /Bar Replay|Stop replay/i })).toBeNull();
+    expect(within(tabletOverflow.container).queryByRole("button", { name: /AI Analyse/i })).toBeNull();
+    expect(within(tabletOverflow.container).queryByRole("button", { name: /Patterns/i })).toBeNull();
+    expect(within(tabletOverflow.container).queryByRole("button", { name: "Indicator templates" })).toBeNull();
+    expect(within(tabletOverflow.container).getByRole("button", { name: "Take a snapshot" })).toBeTruthy();
+
+    // Phone overflow still exposes Compare symbol, Bar Replay, and Buy me a coffee
+    const phoneOverflow = render(
+      <ChartToolbarOverflow
+        toggleSidebar={vi.fn()}
+        phone={{
+          showRanges: vi.fn(),
+          tradingOpen: false,
+          toggleTrading: vi.fn(),
+          openAlerts: vi.fn(),
+          openModules: vi.fn(),
+          openTerminal: vi.fn(),
+          openMainMenu: vi.fn(),
+          alertCount: 0,
+        }}
+      />,
+    );
+    fireEvent.click(within(phoneOverflow.container).getByRole("button", { name: "More chart controls" }));
+    expect(within(phoneOverflow.container).getByRole("button", { name: "Compare symbol" })).toBeTruthy();
+    expect(within(phoneOverflow.container).getByRole("button", { name: /Bar Replay|Stop replay/i })).toBeTruthy();
+    expect(within(phoneOverflow.container).getByRole("link", { name: /Buy me a coffee/i })).toBeTruthy();
   });
 
   it("sizes 100% limit orders against limit price instead of spot so broker.ts never rejects buying power, and clamps PriceLevelMenu above mobile bottom edge", () => {

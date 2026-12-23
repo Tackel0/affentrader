@@ -583,11 +583,28 @@
   .tv-toolbar .indicators-toolbar-button,
   .tv-toolbar .compare-toolbar-button,
   .tv-toolbar .patterns-toolbar-button,
+  .tv-toolbar .ai-analysis-toolbar-button,
   .tv-toolbar > [aria-label="Alert"],
   .tv-toolbar .replay-toggle {
     min-width: 36px;
     height: 36px;
     padding: 0 6px;
+  }
+  .tv-toolbar :is(.indicators-toolbar-button, .compare-toolbar-button, .patterns-toolbar-button, .ai-analysis-toolbar-button, [aria-label="Alert"], .replay-toggle) {
+    gap: 0;
+    justify-content: center;
+  }
+  .tv-toolbar :is(.indicators-toolbar-button, .compare-toolbar-button, .patterns-toolbar-button, .ai-analysis-toolbar-button, [aria-label="Alert"], .replay-toggle) > span {
+    display: none;
+  }
+  .tv-toolbar > .toolbar-popover-host > :is(.ai-analysis-popover, .pattern-popover, .saved-layout-popover) {
+    position: fixed;
+    top: calc(50px + env(safe-area-inset-top));
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-height: calc(100dvh - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
   .native-drawing-rail .vela-dtb-cell,.native-drawing-rail .vela-dtb-btn,.native-drawing-rail .vela-dtb-icon { height: 36px; }
   .range-toolbar { min-height: 40px; height: auto; gap: 2px; padding: 2px 4px; }
@@ -600,9 +617,9 @@
   .tv-toolbar .desktop-chart-tools, .tv-toolbar > .icon-button { display: none; }
   .toolbar-mobile-overflow { display: flex; position: relative; flex: 0 0 auto; }
   .mobile-chart-controls { right: 0; left: auto; width: min(270px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right))); max-height: calc(100dvh - 56px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; padding: 5px 0; }
-  .mobile-chart-controls > button,.mobile-chart-controls .toolbar-button,.mobile-chart-controls .icon-button { display: flex; align-items: center; width: 100%; min-height: 40px; height: auto; gap: 12px; padding: 0 12px; text-align: left; justify-content: flex-start; border-radius: 0; font-size: 13px; }
+  .mobile-chart-controls > button,.tv-toolbar .mobile-chart-controls .toolbar-button,.mobile-chart-controls .icon-button { display: flex; align-items: center; width: 100%; min-height: 40px; height: auto; gap: 12px; padding: 0 12px; text-align: left; justify-content: flex-start; border-radius: 0; font-size: 13px; }
   .mobile-chart-controls > button:hover { background: var(--tv-hover); }
-  .mobile-chart-controls .toolbar-button > span { display: inline; }
+  .tv-toolbar .mobile-chart-controls .toolbar-button > span { display: inline; }
   .mobile-controls-component > .toolbar-popover-host { width: 100%; }
   .mobile-chart-controls .saved-layout-control { display: flex; }
   .tv-toolbar .mobile-chart-controls .saved-layout-control > .toolbar-button > span { display: inline; }
@@ -1158,6 +1175,9 @@ html[data-theme="light"] body:has(.trading-app.phone-workspace) {
     height: 38px;
     min-width: 38px;
     min-height: 38px;
+  }
+  .tablet-workspace .mobile-chart-controls > .tablet-overflow-undo {
+    display: none;
   }
 }
 .tablet-workspace .center-workspace {
