@@ -8140,6 +8140,11 @@ body {
   z-index: 12;
 }
 
+.phone-workspace .chart-currency-switcher {
+  top: calc(env(safe-area-inset-top, 0px) + 4px);
+  right: max(5px, env(safe-area-inset-right, 0px));
+}
+
 .chart-currency-trigger {
   display: inline-flex;
   align-items: center;
