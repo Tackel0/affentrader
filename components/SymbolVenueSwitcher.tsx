@@ -75,20 +75,16 @@ export function resolveCanonicalAssetForSwitch(symbol: string): { category: stri
   return { category: icon.category, code };
 }
 
-export function SymbolVenueSwitcher() {
-  const symbol = useChartStore((s) => s.symbol);
-  const quotes = useChartStore((s) => s.quotes);
+export function useAssetVenues(symbol: string, enabled: boolean) {
   const alpacaEnabled = useAlpacaStore((s) => s.enabled);
-  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [options, setOptions] = useState<VenueOption[]>([]);
-  const ref = useDismiss(open, () => setOpen(false));
 
   const canonical = useMemo(() => resolveCanonicalAssetForSwitch(symbol), [symbol]);
   const displayName = canonicalAssetDisplayName(canonical.code) ?? canonical.code;
 
   useEffect(() => {
-    if (!open) return;
+    if (!enabled) return;
     let cancelled = false;
     setLoading(true);
     const { category, code } = canonical;
@@ -112,12 +108,13 @@ export function SymbolVenueSwitcher() {
         price: currentQuote && !currentQuote.simulated ? currentQuote.price : undefined,
       });
 
+      const queryYahoo = category === "equity" || category === "forex" || category === "commodity";
       const [binanceList, hlList, bybitList, snaps, yahooHits] = await Promise.all([
         loadSymbolCatalog().catch(() => []),
         hyperliquidCatalog().catch(() => []),
         loadBybitCatalog().catch(() => []),
         searchMarketSnapshots().catch(() => undefined),
-        category === "equity"
+        queryYahoo
           ? yahooSearch(displayName !== code ? displayName : code).catch(() => [])
           : Promise.resolve([]),
       ]);
@@ -227,6 +224,16 @@ export function SymbolVenueSwitcher() {
             badge: "Live",
           });
         }
+      } else if (queryYahoo) {
+        for (const hit of yahooHits.slice(0, 6)) {
+          const sym = yahooSymbol(hit.symbol);
+          addOption({
+            symbol: sym,
+            ticker: hit.symbol,
+            venue: `${hit.exchange || "Yahoo"} · Yahoo`,
+            badge: "Delayed",
+          });
+        }
       }
 
       const sorted = [...found.values()].sort((a, b) => {
@@ -235,7 +242,7 @@ export function SymbolVenueSwitcher() {
         if (a.badge !== b.badge) return a.badge === "Live" ? -1 : 1;
         return (b.turnover ?? -1) - (a.turnover ?? -1);
       });
-      setOptions(sorted.slice(0, 10));
+      setOptions(sorted.slice(0, 12));
       setLoading(false);
     };
 
@@ -243,30 +250,105 @@ export function SymbolVenueSwitcher() {
     return () => {
       cancelled = true;
     };
-  }, [open, canonical, displayName, symbol, alpacaEnabled]);
+  }, [enabled, canonical, displayName, symbol, alpacaEnabled]);
+
+  return { options, loading, displayName, canonical };
+}
+
+export function selectAssetVenue(opt: VenueOption, displayName: string) {
+  if (opt.symbol.startsWith("YF:") && !symbolInfo(opt.symbol)) {
+    registerSymbolInfo({
+      symbol: opt.symbol,
+      name: displayName,
+      exchange: opt.venue,
+      currency: "USD",
+      type: "stock",
+      delayed: true,
+    });
+  }
+  if (opt.symbol.startsWith("HL:") && !symbolInfo(opt.symbol)) {
+    registerSymbolInfo({
+      symbol: opt.symbol,
+      name: `${displayName} · Perpetual`,
+      exchange: opt.venue,
+      currency: "USD",
+      type: "future",
+      delayed: false,
+    });
+  }
+  useChartStore.getState().set({ symbol: opt.symbol });
+}
+
+/**
+ * Horizontal touch-friendly venue switcher for the currently active chart asset,
+ * rendered inside SymbolSearch so mobile & tablet users get the exact same
+ * cross-exchange venue switching as the desktop toolbar pill.
+ */
+export function CurrentAssetVenuesStrip({
+  onSelect,
+}: {
+  onSelect?: (symbol: string) => void;
+}) {
+  const symbol = useChartStore((s) => s.symbol);
+  const quotes = useChartStore((s) => s.quotes);
+  const { options, loading, displayName } = useAssetVenues(symbol, true);
+
+  if (!loading && options.length <= 1) return null;
+
+  return (
+    <div className="search-asset-venues" role="region" aria-label={`Börsen für ${displayName}`}>
+      <div className="search-asset-venues-head">
+        <span className="search-asset-venues-title">
+          <AssetBadge symbol={symbol} size="xs" />
+          <strong>Börsen für {displayName}</strong>
+          <small className="muted">({options.length})</small>
+        </span>
+        {loading ? <RefreshCw size={12} className="spin muted" aria-hidden="true" /> : null}
+      </div>
+      <div className="search-asset-venues-strip" role="listbox" aria-label={`Verfügbare Börsen für ${displayName}`}>
+        {options.map((opt) => {
+          const active = opt.symbol === symbol;
+          const liveQuote = quotes[opt.symbol];
+          const price = liveQuote && !liveQuote.simulated ? liveQuote.price : opt.price;
+          return (
+            <button
+              key={opt.symbol}
+              type="button"
+              role="option"
+              aria-selected={active}
+              className={`search-asset-venue-chip${active ? " active" : ""}`}
+              onClick={() => {
+                selectAssetVenue(opt, displayName);
+                onSelect?.(opt.symbol);
+              }}
+            >
+              <span className="search-asset-venue-top">
+                <strong>{opt.venue}</strong>
+                {active ? <Check size={12} className="positive" aria-hidden="true" /> : null}
+              </span>
+              <span className="search-asset-venue-sub mono">
+                <span>{opt.ticker}</span>
+                {price !== undefined ? <span>· {formatPrice(price)}</span> : null}
+                <span className={`venue-badge ${opt.badge === "Live" ? "live" : "delayed"}`}>{opt.badge}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function SymbolVenueSwitcher() {
+  const symbol = useChartStore((s) => s.symbol);
+  const quotes = useChartStore((s) => s.quotes);
+  const [open, setOpen] = useState(false);
+  const ref = useDismiss(open, () => setOpen(false));
+
+  const { options, loading, displayName } = useAssetVenues(symbol, open);
 
   const selectVenue = (opt: VenueOption) => {
-    if (opt.symbol.startsWith("YF:") && !symbolInfo(opt.symbol)) {
-      registerSymbolInfo({
-        symbol: opt.symbol,
-        name: displayName,
-        exchange: opt.venue,
-        currency: "USD",
-        type: "stock",
-        delayed: true,
-      });
-    }
-    if (opt.symbol.startsWith("HL:") && !symbolInfo(opt.symbol)) {
-      registerSymbolInfo({
-        symbol: opt.symbol,
-        name: `${displayName} · Perpetual`,
-        exchange: opt.venue,
-        currency: "USD",
-        type: "future",
-        delayed: false,
-      });
-    }
-    useChartStore.getState().set({ symbol: opt.symbol });
+    selectAssetVenue(opt, displayName);
     setOpen(false);
   };
 
