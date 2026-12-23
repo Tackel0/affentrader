@@ -11,6 +11,9 @@ interface BackgroundProjector extends Projector { afCanvas?: HTMLCanvasElement; 
 
 interface NativeFixedProfile extends Drawing {
   volumeSource: RangeVolumeSource;
+  showBackground: boolean;
+  backgroundColor: string;
+  backgroundOpacity: number;
   frvp: { rows: number; valueAreaPct: number; showDevelopingPoc: boolean; showDevelopingVa: boolean };
   cachedRange: { min: number; max: number } | null;
   frvpNotice?: string;
@@ -50,10 +53,44 @@ export function registerFixedProfileConstruction(): void {
     const background = new BackgroundProfile();
     const serialize = drawing.serialize.bind(drawing), applyProps = drawing.applyProps.bind(drawing), schema = drawing.schema.bind(drawing), priceRange = drawing.priceRange.bind(drawing);
     drawing.volumeSource = init.props?.volumeSource === "Classified executions" ? "Classified executions" : "OHLCV estimate";
+    drawing.showBackground = typeof init.props?.showBackground === "boolean" ? init.props.showBackground : true;
+    drawing.backgroundColor = typeof init.props?.backgroundColor === "string" && init.props.backgroundColor.trim() ? init.props.backgroundColor : "#2962ff";
+    drawing.backgroundOpacity = typeof init.props?.backgroundOpacity === "number" && Number.isFinite(init.props.backgroundOpacity)
+      ? Math.max(0, Math.min(60, Math.round(init.props.backgroundOpacity)))
+      : 10;
     drawing.priceRange = () => drawing.volumeSource === "Classified executions" ? drawing.cachedRange : priceRange();
-    drawing.serialize = () => { const doc = serialize(); return { ...doc, props: { ...doc.props, volumeSource: drawing.volumeSource } }; };
-    drawing.applyProps = props => { applyProps(props); if (props.volumeSource === "Classified executions" || props.volumeSource === "OHLCV estimate") drawing.volumeSource = props.volumeSource; };
-    drawing.schema = () => ({ ...schema(), fields: [...schema().fields, { path: "volumeSource", label: "Volume source", kind: "select", group: "behavior", options: [{ value: "OHLCV estimate", label: "OHLCV estimate" }, { value: "Classified executions", label: "Classified executions" }] }] });
+    drawing.serialize = () => {
+      const doc = serialize();
+      return {
+        ...doc,
+        props: {
+          ...doc.props,
+          volumeSource: drawing.volumeSource,
+          showBackground: drawing.showBackground,
+          backgroundColor: drawing.backgroundColor,
+          backgroundOpacity: drawing.backgroundOpacity,
+        },
+      };
+    };
+    drawing.applyProps = props => {
+      applyProps(props);
+      if (props.volumeSource === "Classified executions" || props.volumeSource === "OHLCV estimate") drawing.volumeSource = props.volumeSource;
+      if (typeof props.showBackground === "boolean") drawing.showBackground = props.showBackground;
+      if (typeof props.backgroundColor === "string" && props.backgroundColor.trim()) drawing.backgroundColor = props.backgroundColor;
+      if (typeof props.backgroundOpacity === "number" && Number.isFinite(props.backgroundOpacity)) {
+        drawing.backgroundOpacity = Math.max(0, Math.min(60, Math.round(props.backgroundOpacity)));
+      }
+    };
+    drawing.schema = () => ({
+      ...schema(),
+      fields: [
+        ...schema().fields,
+        { path: "showBackground", label: "Bereichs-Hintergrund", kind: "boolean", group: "fill" },
+        { path: "backgroundColor", label: "Hintergrundfarbe", kind: "color", group: "fill" },
+        { path: "backgroundOpacity", label: "Hintergrund-Deckkraft %", kind: "number", min: 0, max: 60, step: 1, group: "fill" },
+        { path: "volumeSource", label: "Volume source", kind: "select", group: "behavior", options: [{ value: "OHLCV estimate", label: "OHLCV estimate" }, { value: "Classified executions", label: "Classified executions" }] },
+      ],
+    });
     const options = () => ({ rows: drawing.frvp.rows, valueAreaPct: drawing.frvp.valueAreaPct,
       developing: drawing.frvp.showDevelopingPoc || drawing.frvp.showDevelopingVa });
     drawing.compute = projector => {

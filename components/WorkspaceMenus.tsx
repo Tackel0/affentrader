@@ -28,6 +28,7 @@ import {
   Sparkles,
   Command,
   Smartphone,
+  MessageSquarePlus,
 } from "lucide-react";
 import type { DrawingTypeKey } from "@luxalgo/vela";
 import { MAX_SAVED_LAYOUTS, MAX_STUDY_TEMPLATES } from "@/lib/templateLimits";
@@ -319,6 +320,16 @@ function MainMenuContent({
         <Sparkles size={16} />
         <span>Updates &amp; Changelog</span>
         {hasUnreadChangelog() ? <span className="menu-new-badge">Neu</span> : null}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          useChartStore.getState().set({ feedbackOpen: true });
+          close();
+        }}
+      >
+        <MessageSquarePlus size={16} />
+        <span>Feedback geben</span>
       </button>
       {pwa.installable ? (
         <button

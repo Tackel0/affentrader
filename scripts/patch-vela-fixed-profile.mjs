@@ -40,6 +40,35 @@ function withRaster(source, name) {
   return source.replace(layout, projection).replace(height, physicalHeight);
 }
 
+function withRangeBackground(source, name) {
+  const bgMarker = "/* Affentrader fixed profile range background v1 */";
+  if (source.includes(bgMarker)) return source;
+  const target = "if (!L) return;\n    const s = d.frvp;";
+  const altTarget = "if (!L) return;\n      const s = d.frvp;";
+  const found = source.includes(target) ? target : source.includes(altTarget) ? altTarget : null;
+  if (!found) throw new Error(`Unexpected fixed-profile background anchor in ${name}.`);
+  const indent = found === altTarget ? "      " : "    ";
+  const bgCode = `${found}
+${indent}${bgMarker}
+${indent}if (d.showBackground) {
+${indent}  const bgPane = proj.paneRect?.(d.paneId) ?? { top: 0, height: proj.height };
+${indent}  const bgLeft = Math.max(0, Math.min(L.x0, L.x1));
+${indent}  const bgRight = Math.min(proj.width, Math.max(L.x0, L.x1));
+${indent}  const bgAlpha = Math.max(0, Math.min(0.6, (typeof d.backgroundOpacity === "number" ? d.backgroundOpacity : 10) / 100));
+${indent}  if (bgRight > bgLeft && bgAlpha > 0) {
+${indent}    ctx.save();
+${indent}    ctx.globalAlpha = bgAlpha;
+${indent}    ctx.fillStyle = typeof d.backgroundColor === "string" && d.backgroundColor ? d.backgroundColor : "#2962ff";
+${indent}    ctx.fillRect(bgLeft, bgPane.top, bgRight - bgLeft, bgPane.height);
+${indent}    ctx.globalAlpha = Math.min(0.45, bgAlpha * 2.5);
+${indent}    ctx.fillRect(bgLeft, bgPane.top, 1, bgPane.height);
+${indent}    ctx.fillRect(Math.max(bgLeft, bgRight - 1), bgPane.top, 1, bgPane.height);
+${indent}    ctx.restore();
+${indent}  }
+${indent}}`;
+  return source.replace(found, bgCode);
+}
+
 const changes = []; let found = 0;
 for (const name of await fs.readdir(dist)) {
   if (!/\.(?:js|cjs)$/.test(name) || name.endsWith(".min.js")) continue;
@@ -48,7 +77,7 @@ for (const name of await fs.readdir(dist)) {
   if (!count && !ready) continue;
   if (count !== 1 || ready > 1) throw new Error(`Unexpected fixed-profile painter in ${name}.`);
   found++;
-  let next = withRaster(source, name);
+  let next = withRangeBackground(withRaster(source, name), name);
   if (!ready) next = next.replace(anchor, replacement);
   else if (!source.includes("/* Affentrader fixed profile notice foreground v2 */")) {
     const previous = ["L ? Math.min(...L.yEdges) - 8 : pane.top + 28", "L ? Math.min(...L.yEdges) - 8 : pane.top + 48"];

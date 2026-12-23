@@ -8328,3 +8328,196 @@ body {
   color: var(--muted);
   white-space: nowrap;
 }
+
+/* TradingView-style keyboard interval modal */
+.interval-quick-modal {
+  max-width: 400px;
+}
+
+.interval-quick-form {
+  display: grid;
+  gap: 12px;
+}
+
+.interval-quick-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  min-height: 46px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--surface2);
+}
+
+.interval-quick-input-wrap > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.interval-quick-input-wrap > input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 700;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  outline: none;
+}
+
+.interval-quick-input-wrap > kbd {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.interval-quick-preview {
+  min-height: 20px;
+  font-size: 12.5px;
+}
+
+.interval-quick-valid {
+  color: var(--positive, #26a69a);
+}
+
+.interval-quick-invalid {
+  color: var(--negative, #ef5350);
+}
+
+.interval-quick-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.interval-quick-chip {
+  min-height: 36px;
+  min-width: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.interval-quick-chip:hover,
+.interval-quick-chip.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface2));
+}
+
+/* In-app Feedback modal & footer link */
+.footer-feedback-button {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.footer-feedback-button:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.feedback-modal {
+  max-width: 480px;
+}
+
+.feedback-form {
+  display: grid;
+  gap: 12px;
+}
+
+.feedback-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.feedback-cat-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.feedback-cat-chip.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface2));
+}
+
+.feedback-field {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.feedback-field textarea,
+.feedback-field input {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.feedback-counter {
+  justify-self: end;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.feedback-context-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.feedback-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--negative, #ef5350);
+}
+
+.feedback-sent-state {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 12px 4px 4px;
+}
+
+.feedback-sent-state h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.feedback-sent-state p {
+  margin: 0;
+  font-size: 13px;
+}

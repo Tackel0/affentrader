@@ -48,6 +48,8 @@ import { useSetupJournal } from "@/stores/useSetupJournal";
 import { CHANGELOG_RELEASES } from "@/lib/changelog";
 import { symbolLabel } from "@/lib/symbolId";
 import { isValidSymbolRoutePath, symbolToBookmarkPath } from "@/lib/market/symbolRoute";
+import { formatChartTabTitle } from "@/lib/chart/tabTitle";
+import { useFxRates } from "@/hooks/useFxRates";
 import { IosInstallPrompt } from "./IosInstallPrompt";
 import type { BottomTab, SidebarTab, Timeframe } from "@/types/trading";
 
@@ -68,6 +70,8 @@ const LazyIndicatorSettings = lazy(() => import("./Indicators").then(({ Indicato
 const LazySymbolSearch = lazy(() => import("./SymbolSearch").then(({ SymbolSearch }) => ({ default: SymbolSearch })));
 const LazyChangelogDialog = lazy(() => import("./ChangelogDialog").then(({ ChangelogDialog }) => ({ default: ChangelogDialog })));
 const LazyCommandPalette = lazy(() => import("./CommandPalette").then(({ CommandPalette }) => ({ default: CommandPalette })));
+const LazyIntervalQuickModal = lazy(() => import("./IntervalQuickModal").then(({ IntervalQuickModal }) => ({ default: IntervalQuickModal })));
+const LazyFeedbackModal = lazy(() => import("./FeedbackModal").then(({ FeedbackModal }) => ({ default: FeedbackModal })));
 
 import type { ToolbarNoticeConfig } from "@/lib/server/toolbarNotice";
 
@@ -213,7 +217,6 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
     }
   }, [theme]);
   useEffect(() => {
-    document.title = `${symbolLabel(symbol)} · AffenTerminal`;
     if (typeof window !== "undefined" && isValidSymbolRoutePath(window.location.pathname)) {
       const nextPath = symbolToBookmarkPath(symbol);
       if (window.location.pathname !== nextPath) {
@@ -633,6 +636,13 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
           <a href="/risikohinweis">Keine Anlageberatung</a>
           <a href="/impressum">Impressum</a>
           <a href="/datenschutz">Datenschutz</a>
+          <button
+            type="button"
+            className="footer-feedback-button"
+            onClick={() => useChartStore.getState().set({ feedbackOpen: true })}
+          >
+            Feedback
+          </button>
           {toolbarNotice?.icon === "coffee" ? (
             <a
               href={toolbarNotice.url}
@@ -657,6 +667,7 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
         </button>
         {deployment}
       </footer>
+      <TabTitleSync />
       <WorkspaceDialogs />
       <IosInstallPrompt />
       <ToastManager />
@@ -683,6 +694,8 @@ function WorkspaceDialogs() {
   const syncOpen = useChartStore((s) => s.syncOpen);
   const changelogOpen = useChartStore((s) => s.changelogOpen);
   const commandPaletteOpen = useChartStore((s) => s.commandPaletteOpen);
+  const intervalOpen = useChartStore((s) => s.intervalOpen);
+  const feedbackOpen = useChartStore((s) => s.feedbackOpen);
 
   return (
     <ModuleErrorBoundary moduleName="Workspace Dialogs" compact>
@@ -700,9 +713,38 @@ function WorkspaceDialogs() {
         {syncOpen ? <LazySyncDialog /> : null}
         {changelogOpen ? <LazyChangelogDialog /> : null}
         {commandPaletteOpen ? <LazyCommandPalette /> : null}
+        {intervalOpen ? <LazyIntervalQuickModal /> : null}
+        {feedbackOpen ? <LazyFeedbackModal /> : null}
       </Suspense>
     </ModuleErrorBoundary>
   );
+}
+
+function TabTitleSync() {
+  const symbol = useChartStore((s) => s.symbol);
+  const quote = useChartStore((s) => s.quotes[s.symbol]);
+  const displayCurrency = useChartStore((s) => s.displayCurrency);
+  const fx = useFxRates();
+  const lastUpdateRef = useRef<{ symbol: string; at: number }>({ symbol: "", at: 0 });
+
+  useEffect(() => {
+    const nextTitle = formatChartTabTitle(symbol, quote, displayCurrency, fx.rates);
+    const now = Date.now();
+    const symbolChanged = lastUpdateRef.current.symbol !== symbol;
+    if (symbolChanged || now - lastUpdateRef.current.at >= 500) {
+      document.title = nextTitle;
+      lastUpdateRef.current = { symbol, at: now };
+      return;
+    }
+    const remaining = 500 - (now - lastUpdateRef.current.at);
+    const timer = setTimeout(() => {
+      document.title = nextTitle;
+      lastUpdateRef.current = { symbol, at: Date.now() };
+    }, remaining);
+    return () => clearTimeout(timer);
+  }, [symbol, quote, displayCurrency, fx.rates]);
+
+  return null;
 }
 function ToastManager() {
   const toasts = useChartStore((s) => s.toasts);
