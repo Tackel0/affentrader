@@ -55,8 +55,8 @@ export function shouldLoadOlderHistory(check: InfiniteHistoryCheck): boolean {
     return false;
   }
   const visibleSpan = Math.max(0, check.visibleTo - check.visibleFrom);
-  // Trigger when user scrolls within 25% of one viewport width from the oldest loaded candle
-  const triggerMargin = Math.max(visibleSpan * 0.25, 1);
+  // Trigger proactively when panning or zooming within 35% of one viewport width from the oldest loaded candle
+  const triggerMargin = Math.max(visibleSpan * 0.35, 1);
   return check.visibleFrom <= check.oldestTime + triggerMargin;
 }
 
@@ -187,9 +187,13 @@ export function bindInfiniteHistory(
         lastAbortedAt = Date.now();
       }
       setInFlight(false);
-      // If the user is still parked at the left edge and more depth exists, seamlessly continue one chunk
-      if (report.reason === "depth" && lastViewport) {
-        scheduleCheck();
+      // If the user is still parked near the left edge (or zoomed out wide) and more depth exists, seamlessly continue one chunk
+      if (report.reason === "depth") {
+        if (!lastViewport && typeof chart.getVisibleRange === "function") {
+          const range = chart.getVisibleRange();
+          if (range) lastViewport = range;
+        }
+        if (lastViewport) scheduleCheck();
       }
     }),
   );

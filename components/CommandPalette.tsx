@@ -497,18 +497,6 @@ function CommandPaletteModal() {
         },
       },
       {
-        id: "app-candles-5000",
-        group: "App",
-        label: "Kerzenlimit auf 5.000 Kerzen erhöhen",
-        hint: "Bis zu 20.000 Kerzen im Kerzen-Menü unten rechts",
-        keywords: "kerzenlimit kerzen bars history tiefe limit 5000 10000 20000",
-        icon: BarChart3,
-        run: () => {
-          useWorkspaceStore.getState().setCandleLimit(5000);
-          useChartStore.getState().toast("Kerzenlimit: 5.000", "Lade erweiterte Kerzen-Historie…", "info");
-        },
-      },
-      {
         id: "app-focus-mode",
         group: "App",
         label: focusMode ? "Focus Mode beenden (alle Panels zeigen)" : "Focus Mode aktivieren (Clean Chart)",

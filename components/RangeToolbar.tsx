@@ -1,75 +1,13 @@
 "use client";
 import {useEffect,useState,useMemo,type FormEvent} from "react";
-import {CalendarDays, Check} from "lucide-react";
+import {CalendarDays} from "lucide-react";
 import {useChartStore} from "@/stores/useChartStore";
-import {CANDLE_LIMIT_PRESETS, DEFAULT_CANDLE_LIMIT, useWorkspaceStore} from "@/stores/useWorkspaceStore";
 import {RANGE_SHORTCUTS,rangeTimeframe,dateWindow} from "@/lib/chart/ranges";
 import {parseInterval} from "@/lib/market/intervals";
 import {resolveZone,wallDateTime,wallTimeCandidates,offsetLabel} from "@/lib/timezones";
 import type {RangeShortcut} from "@/types/trading";
 import {Modal,IconButton} from "./ui";
 import {TimezoneMenu} from "./TimezoneMenu";
-import {useDismiss} from "./WorkspaceMenus";
-
-function formatCandleCount(n: number): string {
-  return n >= 1000 ? `${n % 1000 === 0 ? n / 1000 : (n / 1000).toFixed(1)}k` : String(n);
-}
-
-function CandleLimitMenu() {
-  const limit = useWorkspaceStore((s) => s.candleLimit);
-  const loaded = useChartStore((s) => s.candles.length);
-  const [open, setOpen] = useState(false);
-  const ref = useDismiss(open, () => setOpen(false));
-  const pick = (next: number) => {
-    useWorkspaceStore.getState().setCandleLimit(next);
-    useChartStore.getState().toast(
-      "Kerzenlimit angepasst",
-      `Chart lädt bis zu ${next.toLocaleString("de-DE")} Kerzen Historie.`,
-      "info",
-    );
-    setOpen(false);
-  };
-  return (
-    <div ref={ref} className="timezone-host">
-      <button
-        type="button"
-        className="mono utc-clock candle-limit-button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`Kerzenlimit (${limit.toLocaleString("de-DE")} Kerzen)`}
-        title={`Geladene Kerzen: ${loaded.toLocaleString("de-DE")} / Limit: ${limit.toLocaleString("de-DE")} (max. 20.000)`}
-        onClick={() => setOpen((v) => !v)}
-      >
-        {formatCandleCount(limit)} Kerzen
-      </button>
-      {open ? (
-        <div className="tv-popover timezone-menu candle-limit-menu" role="menu" aria-label="Kerzenlimit wählen">
-          <div className="candle-limit-header">
-            <strong>Kerzenlimit</strong>
-            <small className="mono">{loaded.toLocaleString("de-DE")} geladen</small>
-          </div>
-          {CANDLE_LIMIT_PRESETS.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              role="menuitemradio"
-              aria-checked={limit === preset}
-              onClick={() => pick(preset)}
-            >
-              <span>
-                {preset.toLocaleString("de-DE")} Kerzen{" "}
-                <small>
-                  {preset === DEFAULT_CANDLE_LIMIT ? "Standard" : preset === 20000 ? "Maximum" : ""}
-                </small>
-              </span>
-              {limit === preset ? <Check size={13} /> : null}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 export function RangeToolbar({ onRangeSelected }: { onRangeSelected?: () => void } = {}){
   const symbol=useChartStore(s=>s.symbol),timeframe=useChartStore(s=>s.timeframe),chartType=useChartStore(s=>s.chartType);
@@ -88,8 +26,6 @@ export function RangeToolbar({ onRangeSelected }: { onRangeSelected?: () => void
     <span className="range-separator" />
     <IconButton label="Go to date (Alt+G)" onClick={()=>setOpen(true)}><CalendarDays size={19}/></IconButton>
     <span className="flex-1"/>
-    <CandleLimitMenu/>
-    <span className="range-separator" />
     <TimezoneMenu/>
     {open?<DateRangeDialog onClose={()=>setOpen(false)} onSubmit={(time,to)=>{setSelected(null);useChartStore.getState().set({command:{id:Date.now(),kind:"goto",time,to}});setOpen(false);onRangeSelected?.();}}/>:null}
   </div>;

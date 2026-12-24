@@ -144,10 +144,6 @@ export default function TradingWorkspace({ deployment, initialSidebar, initialSy
       if (window.localStorage.getItem("affentrader-classic-overlay") === "1") {
         useWorkspaceStore.getState().setClassicOverlay(true);
       }
-      const savedLimit = Number(window.localStorage.getItem("affentrader-candle-limit"));
-      if (Number.isFinite(savedLimit) && savedLimit >= 300) {
-        useWorkspaceStore.getState().setCandleLimit(savedLimit);
-      }
     } catch {
       // ignore storage errors
     }

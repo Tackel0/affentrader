@@ -7538,21 +7538,7 @@ body {
   display: none;
 }
 
-/* ── Candle Limit Picker & Bookmark Link Copy ──────────────────────── */
-.candle-limit-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 4px 10px 6px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-  margin-bottom: 4px;
-  font-size: 11.5px;
-}
-.candle-limit-header small {
-  color: var(--muted);
-  font-size: 10.5px;
-}
+/* ── Bookmark Link Copy ────────────────────────────────────────────── */
 .venue-switcher-bookmark {
   display: flex;
   align-items: center;
