@@ -141,6 +141,9 @@ export default function TradingWorkspace({ deployment, initialSidebar, initialSy
       if (window.localStorage.getItem("affentrader-focus-mode") === "1") {
         useWorkspaceStore.getState().setFocusMode(true);
       }
+      if (window.localStorage.getItem("affentrader-classic-overlay") === "1") {
+        useWorkspaceStore.getState().setClassicOverlay(true);
+      }
       const savedLimit = Number(window.localStorage.getItem("affentrader-candle-limit"));
       if (Number.isFinite(savedLimit) && savedLimit >= 300) {
         useWorkspaceStore.getState().setCandleLimit(savedLimit);
@@ -391,6 +394,7 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
     };
   }, []);
   const focusMode = useWorkspaceStore((s) => s.focusMode);
+  const classicOverlay = useWorkspaceStore((s) => s.classicOverlay);
   const save = () => {
     downloadFile(
       "affentrader-workspace.json",
@@ -418,7 +422,7 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
   const isTablet = tabletLayout && !phoneChart;
   const feedBadge = { label: dataLabel, description: `${market.feed} · ${dataLabel}`, connected: status === "live" && !requiresAlpaca };
   return (
-    <main className={`trading-app theme-${theme}${phoneChart ? " phone-workspace" : ""}${isTablet ? " tablet-workspace" : ""}${focusMode ? " focus-mode" : ""}`}>
+    <main className={`trading-app theme-${theme}${phoneChart ? " phone-workspace" : ""}${isTablet ? " tablet-workspace" : ""}${focusMode ? " focus-mode" : ""}${classicOverlay ? " classic-overlay" : ""}`}>
       <WorkspaceRuntime phoneMode={phoneChart} watchQuotesActive={watchQuotesActive} />
       <NativeChartDialogs/>
       <MarketConnections/>
@@ -619,6 +623,22 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
         <span className="status-divider">·</span>
         <span>{symbol.startsWith("SIP:") ? "SIP" : symbol.startsWith("IEX:") ? "IEX" : describeSymbol(symbol).crypto ? "SPOT" : describeSymbol(symbol).delayed ? "DELAYED" : describeSymbol(symbol).streams ? "PERP" : "LIVE"}</span>
         <span className="flex-1" />
+        {classicOverlay ? (
+          <>
+            <span className="footer-attribution">
+              Powered by{" "}
+              <a
+                href="https://github.com/luxalgo/vela"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Vela™
+              </a>{" "}
+              &amp; PineTS
+            </span>
+            <span className="status-divider footer-legal-sep">|</span>
+          </>
+        ) : null}
         <nav className="footer-legal" aria-label="Rechtliches">
           <a href="/risikohinweis">Keine Anlageberatung</a>
           <a href="/impressum">Impressum</a>

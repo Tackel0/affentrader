@@ -7,24 +7,34 @@ import {
   ChartNoAxesCombined,
   Bell,
   ChevronsLeft,
+  Undo2,
+  Redo2,
   SlidersHorizontal,
+  Maximize,
+  Focus,
+  Camera,
   PanelRightClose,
   PanelRightOpen,
   PenTool,
   List,
   Command,
 } from "lucide-react";
+import { AffenMark } from "./BrandMark";
 import { useChartStore } from "@/stores/useChartStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
+import { useLinkStore } from "@/stores/useLinkStore";
+import { openAffenTerminalWindow } from "@/lib/windowScope";
 
 import { AssetBadge, IconButton, Modal } from "./ui";
 import { ChartToolbarOverflow } from "./ChartToolbarOverflow";
 import { SymbolVenueSwitcher } from "./SymbolVenueSwitcher";
 import {
   ChartTypeMenu,
+  CompareButton,
   IntervalPicker,
   PatternsButton,
 } from "./ChartTools";
+import { OptionsWallsButton } from "./OptionsWallsButton";
 import { AiChartAnalysisButton } from "./AiChartAnalysisButton";
 import {
   MainMenu,
@@ -56,9 +66,23 @@ export function WorkspaceToolbar({
   tabletDeployment?: ReactNode;
 }) {
   const symbol = useChartStore((s) => s.symbol),
-    replay = useWorkspaceStore((s) => s.replay.active);
+    replay = useWorkspaceStore((s) => s.replay.active),
+    focusMode = useWorkspaceStore((s) => s.focusMode),
+    classicOverlay = useWorkspaceStore((s) => s.classicOverlay),
+    linkGroup = useLinkStore((s) => s.group),
+    setLinkGroup = useLinkStore((s) => s.setGroup);
   const command = (kind: "undo" | "redo" | "settings" | "snapshot") =>
     useChartStore.getState().set({ command: { id: Date.now(), kind } });
+  const launchTerminalWindow = () => {
+    const group = linkGroup === "off" ? "red" : linkGroup;
+    if (linkGroup === "off") setLinkGroup("red");
+    const ticker = symbol.startsWith("YF:") ? symbol.slice(3) : undefined;
+    if (!openAffenTerminalWindow("opps", ticker, group)) {
+      useChartStore
+        .getState()
+        .toast("Pop-up blockiert", "Bitte Pop-ups erlauben, um AffenTerminal im externen Fenster zu öffnen.", "error");
+    }
+  };
   const search = (
     <button className="symbol-selector" aria-label={`Search symbols · ${symbolLabel(symbol)}`}
       onClick={() => useChartStore.getState().set({ searchOpen: true, searchTarget: "chart" })}>
@@ -95,9 +119,24 @@ export function WorkspaceToolbar({
       aria-label="Chart toolbar"
     >
       <MainMenu onExport={onExport} onImport={onImport} footer={menuFooter} />
+      {classicOverlay && !tabletStatus ? (
+        <button
+          type="button"
+          className="toolbar-button affen-terminal-launch"
+          aria-label="AffenTerminal extern öffnen"
+          title="AffenTerminal GUI im externen Fenster öffnen"
+          onClick={launchTerminalWindow}
+        >
+          <AffenMark size={16} variant="icon" />
+          <span>AffenTerminal ↗</span>
+        </button>
+      ) : null}
       {search}
       <SymbolVenueSwitcher />
+      {classicOverlay ? <CompareButton /> : null}
+      {classicOverlay ? <span className="toolbar-divider" /> : null}
       <IntervalPicker />
+      {classicOverlay ? <span className="toolbar-divider" /> : null}
       <ChartTypeMenu />
       <span className="toolbar-divider" />
       <button
@@ -112,6 +151,7 @@ export function WorkspaceToolbar({
       <IndicatorTemplateMenu />
       <AiChartAnalysisButton />
       <PatternsButton />
+      {classicOverlay ? <div className="desktop-chart-tools"><OptionsWallsButton /></div> : null}
       <span className="toolbar-divider" />
       <button
         className="toolbar-button"
@@ -139,6 +179,17 @@ export function WorkspaceToolbar({
         <ChevronsLeft size={19} />
         <span>Replay</span>
       </button>
+      {classicOverlay ? (
+        <>
+          <span className="toolbar-divider" />
+          <IconButton label="Undo drawing" className="tablet-wide-tool" onClick={() => command("undo")}>
+            <Undo2 size={18} />
+          </IconButton>
+          <IconButton label="Redo drawing" className="tablet-wide-tool" onClick={() => command("redo")}>
+            <Redo2 size={18} />
+          </IconButton>
+        </>
+      ) : null}
       <span className="flex-1" />
       {tabletStatus ? (
         <span className="tablet-market-status" title={tabletStatus.description}>
@@ -148,23 +199,81 @@ export function WorkspaceToolbar({
       ) : null}
       <div className="desktop-chart-tools"><LayoutMenu /><SavedLayoutsMenu /></div>
       {tabletStatus ? <div className="tablet-layout-control"><LayoutMenu /></div> : null}
+      {classicOverlay ? <span className="toolbar-divider" /> : null}
       <div className="desktop-chart-tools">
-        <button
-          type="button"
-          className="toolbar-button toolbar-command-pill"
-          aria-label="Command palette (Ctrl+K)"
-          title="Command Palette & Schnellsuche (Ctrl+K)"
+        {classicOverlay ? (
+          <IconButton
+            label="Command palette (Ctrl+K)"
+            onClick={() =>
+              useChartStore.getState().set({ commandPaletteOpen: true })
+            }
+          >
+            <Command size={18} />
+          </IconButton>
+        ) : (
+          <button
+            type="button"
+            className="toolbar-button toolbar-command-pill"
+            aria-label="Command palette (Ctrl+K)"
+            title="Command Palette & Schnellsuche (Ctrl+K)"
+            onClick={() =>
+              useChartStore.getState().set({ commandPaletteOpen: true })
+            }
+          >
+            <Command size={14} aria-hidden="true" />
+            <kbd>⌘K</kbd>
+          </button>
+        )}
+      </div>
+      {classicOverlay ? (
+        <IconButton
+          label="Quick search"
           onClick={() =>
-            useChartStore.getState().set({ commandPaletteOpen: true })
+            useChartStore
+              .getState()
+              .set({ searchOpen: true, searchTarget: "chart" })
           }
         >
-          <Command size={14} aria-hidden="true" />
-          <kbd>⌘K</kbd>
-        </button>
-      </div>
+          <Search size={19} />
+        </IconButton>
+      ) : null}
       <IconButton label="Chart settings" className="tablet-header-tool" onClick={() => command("settings")}>
         <SlidersHorizontal size={18} />
       </IconButton>
+      {classicOverlay ? (
+        <>
+          <IconButton
+            label={focusMode ? "Focus Mode beenden (Alt+F)" : "Focus Mode (Alt+F)"}
+            className={`focus-mode-toggle${focusMode ? " active" : ""}`}
+            aria-pressed={focusMode}
+            onClick={() => useWorkspaceStore.getState().toggleFocusMode()}
+          >
+            <Focus size={18} />
+          </IconButton>
+          <IconButton
+            label="Full screen"
+            onClick={() => {
+              if (document.fullscreenElement) void document.exitFullscreen();
+              else
+                void document.documentElement
+                  .requestFullscreen()
+                  .catch(() =>
+                    useChartStore
+                      .getState()
+                      .toast(
+                        "Full screen unavailable",
+                        "Use your browser full screen shortcut.",
+                      ),
+                  );
+            }}
+          >
+            <Maximize size={19} />
+          </IconButton>
+          <IconButton label="Take a snapshot" onClick={() => command("snapshot")}>
+            <Camera size={20} />
+          </IconButton>
+        </>
+      ) : null}
       <IconButton
         label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
         className="tablet-header-tool tablet-sidebar-toggle"

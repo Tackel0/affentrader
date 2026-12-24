@@ -594,55 +594,58 @@
   font-size: 11px;
   letter-spacing: 0.02em;
 }
-/* Clean modern Desktop & Tablet chrome refinement */
-.trading-app:not(.phone-workspace) .workspace-toolbar.tv-toolbar {
+/* Clean modern Desktop & Tablet chrome refinement (disabled when Classic Overlay is selected) */
+.trading-app.classic-overlay:not(.phone-workspace):not(.tablet-workspace) .toolbar-mobile-overflow {
+  display: none;
+}
+.trading-app:not(.phone-workspace):not(.classic-overlay) .workspace-toolbar.tv-toolbar {
   height: 44px;
   min-height: 44px;
   padding-inline: 10px;
   gap: 3px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
 }
-.trading-app:not(.phone-workspace) .workspace-toolbar .toolbar-divider {
+.trading-app:not(.phone-workspace):not(.classic-overlay) .workspace-toolbar .toolbar-divider {
   height: 16px;
   margin-inline: 4px;
   opacity: 0.45;
 }
-.trading-app:not(.phone-workspace) .workspace-toolbar :is(.toolbar-button, .icon-button, .symbol-selector) {
+.trading-app:not(.phone-workspace):not(.classic-overlay) .workspace-toolbar :is(.toolbar-button, .icon-button, .symbol-selector) {
   border-radius: 8px;
   transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
-.trading-app:not(.phone-workspace) .range-toolbar {
+.trading-app:not(.phone-workspace):not(.classic-overlay) .range-toolbar {
   min-height: 29px;
   height: 29px;
   padding-inline: 10px;
   border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
 }
-.trading-app:not(.phone-workspace) .range-toolbar > .range-shortcuts > button {
+.trading-app:not(.phone-workspace):not(.classic-overlay) .range-toolbar > .range-shortcuts > button {
   border-radius: 6px;
   font-size: 11.5px;
   font-weight: 500;
   color: var(--muted);
 }
-.trading-app:not(.phone-workspace) .range-toolbar > .range-shortcuts > button:hover,
-.trading-app:not(.phone-workspace) .range-toolbar > .range-shortcuts > button.active {
+.trading-app:not(.phone-workspace):not(.classic-overlay) .range-toolbar > .range-shortcuts > button:hover,
+.trading-app:not(.phone-workspace):not(.classic-overlay) .range-toolbar > .range-shortcuts > button.active {
   color: var(--text);
 }
-.trading-app:not(.phone-workspace) .bottom-panel-tabs {
+.trading-app:not(.phone-workspace):not(.classic-overlay) .bottom-panel-tabs {
   min-height: 34px;
   padding-inline: 6px;
 }
-.trading-app:not(.phone-workspace) .workspace-panel-strip .panel-tab {
+.trading-app:not(.phone-workspace):not(.classic-overlay) .workspace-panel-strip .panel-tab {
   border-radius: 7px;
   padding-inline: 9px;
   font-size: 12px;
   font-weight: 500;
   color: var(--muted);
 }
-.trading-app:not(.phone-workspace) .workspace-panel-strip .panel-tab:hover,
-.trading-app:not(.phone-workspace) .workspace-panel-strip .panel-tab.active {
+.trading-app:not(.phone-workspace):not(.classic-overlay) .workspace-panel-strip .panel-tab:hover,
+.trading-app:not(.phone-workspace):not(.classic-overlay) .workspace-panel-strip .panel-tab.active {
   color: var(--text);
 }
-.trading-app:not(.phone-workspace) .app-status {
+.trading-app:not(.phone-workspace):not(.classic-overlay) .app-status {
   height: 25px;
   min-height: 25px;
   padding-inline: 12px;
@@ -650,10 +653,10 @@
   color: color-mix(in srgb, var(--muted) 88%, transparent);
   border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
 }
-.trading-app:not(.phone-workspace) .chart-watermark {
+.trading-app:not(.phone-workspace):not(.classic-overlay) .chart-watermark {
   opacity: 0.08;
 }
-.trading-app:not(.phone-workspace) .utility-rail .icon-button {
+.trading-app:not(.phone-workspace):not(.classic-overlay) .utility-rail .icon-button {
   border-radius: 8px;
 }
 @media (max-width: 768px), (max-width: 1366px) and (pointer: coarse) {

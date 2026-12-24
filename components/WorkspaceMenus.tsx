@@ -131,6 +131,7 @@ function MainMenuContent({
   footer?: React.ReactNode;
 }) {
   const theme = useWorkspaceStore((s) => s.theme),
+    classicOverlay = useWorkspaceStore((s) => s.classicOverlay),
     mode = useChartStore((s) => s.feedMode),
     session = useChartStore((s) => s.session),
     adjust = useChartStore((s) => s.adjustDividends);
@@ -249,6 +250,26 @@ function MainMenuContent({
       >
         <Moon size={16} />
         Dark{theme === "dark" ? <Check size={14} /> : null}
+      </button>
+      <hr />
+      <div className="popover-label">Oberfläche</div>
+      <button
+        type="button"
+        className={!classicOverlay ? "selected" : ""}
+        aria-pressed={!classicOverlay}
+        onClick={() => useWorkspaceStore.getState().setClassicOverlay(false)}
+      >
+        <Sparkles size={16} />
+        Modern (Clean){!classicOverlay ? <Check size={14} /> : null}
+      </button>
+      <button
+        type="button"
+        className={classicOverlay ? "selected" : ""}
+        aria-pressed={classicOverlay}
+        onClick={() => useWorkspaceStore.getState().setClassicOverlay(true)}
+      >
+        <LayoutGrid size={16} />
+        Klassisches Overlay{classicOverlay ? <Check size={14} /> : null}
       </button>
       <hr />
       <div className="popover-label">Windows</div>

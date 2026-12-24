@@ -176,6 +176,9 @@ interface WorkspaceState {
   focusMode: boolean;
   setFocusMode: (value: boolean) => void;
   toggleFocusMode: () => void;
+  classicOverlay: boolean;
+  setClassicOverlay: (value: boolean) => void;
+  toggleClassicOverlay: () => void;
   candleLimit: number;
   candleLimitCustom: boolean;
   setCandleLimit: (limit: number) => void;
@@ -374,6 +377,26 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         useChartStore.getState().toast(
           next ? "Focus Mode aktiv" : "Focus Mode beendet",
           next ? "Ablenkungen ausgeblendet — Chart & Pro-Overlays im Fokus (Alt+F zum Beenden)." : "Alle Workspace-Leisten wieder sichtbar.",
+          "info",
+        );
+      },
+      classicOverlay: false,
+      setClassicOverlay: (value) => {
+        set({ classicOverlay: value });
+        if (typeof window !== "undefined") {
+          try {
+            window.localStorage.setItem("affentrader-classic-overlay", value ? "1" : "0");
+          } catch {
+            // ignore storage errors
+          }
+        }
+      },
+      toggleClassicOverlay: () => {
+        const next = !get().classicOverlay;
+        get().setClassicOverlay(next);
+        useChartStore.getState().toast(
+          next ? "Klassisches Overlay aktiv" : "Modernes Clean-Overlay aktiv",
+          next ? "Alle klassischen Toolbar-Buttons und Statuszeile sind wieder direkt sichtbar." : "Reduzierte, moderne Oberfläche aktiviert.",
           "info",
         );
       },

@@ -406,6 +406,15 @@ function CommandPaletteModal() {
         run: () => useChartStore.getState().set({ feedbackOpen: true }),
       },
       {
+        id: "app-classic-overlay",
+        group: "App",
+        label: "Oberfläche umschalten (Modern / Klassisches Overlay)",
+        hint: "Toolbar-Ansicht wechseln",
+        keywords: "classic klassisch overlay modern clean toolbar layout",
+        icon: Sparkles,
+        run: () => useWorkspaceStore.getState().toggleClassicOverlay(),
+      },
+      {
         id: "chart-interval-quick",
         group: "Timeframes",
         label: "Zeitraum per Tastatur ändern (60, 1h, 1D…)",
