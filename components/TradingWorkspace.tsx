@@ -32,6 +32,8 @@ import { describeSymbol } from "@/lib/symbols";
 import { IconButton } from "./ui";
 import { ChartGrid } from "./ChartGrid";
 import { PhoneChartActions, WorkspaceToolbar } from "./WorkspaceToolbar";
+import { PhoneTradingQuickBar } from "./PhoneTradingQuickBar";
+import { bindTouchViewportLock } from "@/lib/ui/touchViewportLock";
 import { MainMenu } from "./WorkspaceMenus";
 import { PhoneWorkspacePanels } from "./WorkspacePanelTabs";
 import { ReplayBar } from "./ReplayBar";
@@ -270,6 +272,9 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
       tablet.removeEventListener("change", update);
     };
   }, []);
+  useEffect(() => {
+    return bindTouchViewportLock(document.body);
+  }, []);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const sidebarHandle = useRef<HTMLDivElement | null>(null);
   const sidebarSheetHandle = useRef<HTMLDivElement | null>(null);
@@ -500,6 +505,9 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
             } : undefined} />
           </ModuleErrorBoundary>
           <ReplayBar />
+          {phoneChart && phoneTradingOpen ? (
+            <PhoneTradingQuickBar openPanel={openPanel} />
+          ) : null}
           {phoneChart ? (
             <PhoneChartActions
               drawingOpen={drawingToolsOpen}

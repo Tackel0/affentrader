@@ -1885,8 +1885,32 @@ html[data-theme="light"] body:has(.trading-app.phone-workspace) {
 /* Native iOS / iPadOS app polish: scrollbars, tap feel, grabber handles, compact controls */
 html,
 body {
+  max-width: 100%;
+  overflow-x: clip;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
+}
+html:has(.trading-app),
+body:has(.trading-app) {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.trading-app {
+  max-width: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.trading-app :is(.tv-toolbar, .phone-workspace-header, .phone-chart-actions, .phone-panel-heading, .bottom-panel-tabs, .utility-rail, .app-status, .modal-backdrop) {
+  touch-action: none;
+  overscroll-behavior: none;
+}
+.trading-app :is(.bottom-panel-content, .right-sidebar, .modal, .tv-popover, .research-terminal .pane-content, .watchlist-rows, .search-results, .table-scroll, .challenge-table-scroll) {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .trading-app :is(button, .panel-tab, .watchlist-columns, .utility-rail, .tv-toolbar, .phone-panel-heading) {
   -webkit-user-select: none;
@@ -9279,4 +9303,282 @@ body {
   .challenge-username-field input {
     width: 140px;
   }
+}
+
+/* ── Mobile Chart-Trading Quick Access Bar & Drawer ─────────────────── */
+.phone-trading-quickbar {
+  position: relative;
+  z-index: 36;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  backdrop-filter: blur(16px) saturate(1.15);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  border-top: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  max-width: 100%;
+  overflow: hidden;
+}
+.phone-trading-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  min-height: 44px;
+  touch-action: none;
+}
+.phone-trading-equity-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  color: var(--text);
+  font-size: 11.5px;
+  overflow: hidden;
+}
+.phone-trading-equity-pill.challenge {
+  border-color: color-mix(in srgb, #f59e0b 45%, transparent);
+  background: color-mix(in srgb, #f59e0b 12%, var(--bg));
+}
+.phone-trading-mode-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.phone-trading-equity-pill.challenge .phone-trading-mode-tag {
+  color: #fbbf24;
+}
+.phone-trading-strip-pnl {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.phone-trading-quick-buttons {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+}
+.phone-trading-quick-buttons > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface2, var(--surface)) 75%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  white-space: nowrap;
+}
+.phone-trading-quick-buttons > button.active {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  color: var(--accent);
+}
+.phone-trading-quick-buttons > button em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--accent);
+}
+
+.phone-trading-drawer {
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  display: flex;
+  flex-direction: column;
+  max-height: min(44dvh, 320px);
+}
+.phone-trading-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+  touch-action: none;
+}
+.phone-trading-drawer-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.phone-trading-drawer-tabs::-webkit-scrollbar {
+  display: none;
+}
+.phone-trading-drawer-tabs > button {
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.phone-trading-drawer-tabs > button.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--text);
+}
+.phone-trading-drawer-close {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+.phone-trading-drawer-body {
+  padding: 8px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+.phone-trading-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.phone-trading-cards {
+  display: grid;
+  gap: 8px;
+}
+.phone-trading-orders-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--muted);
+  padding: 0 2px;
+}
+.phone-trading-card {
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 74%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  display: grid;
+  gap: 6px;
+}
+.phone-trading-card.compact {
+  padding: 8px 10px;
+  gap: 4px;
+}
+.phone-trading-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.phone-trading-sym {
+  min-width: 0;
+  font-size: 12.5px;
+  gap: 6px;
+}
+.phone-side-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.phone-side-pill.long {
+  background: color-mix(in srgb, #089981 18%, transparent);
+  color: #10b981;
+}
+.phone-side-pill.short {
+  background: color-mix(in srgb, #f23645 18%, transparent);
+  color: #f87171;
+}
+.phone-trading-pnl {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.phone-trading-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.phone-tpsl-count {
+  color: var(--accent);
+  font-weight: 600;
+}
+.phone-trading-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+.phone-trading-card-actions .position-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+.phone-trading-card-actions .button {
+  min-height: 36px;
+  flex: 1 1 auto;
+  justify-content: center;
+}
+.phone-order-cancel {
+  width: 36px;
+  height: 36px;
+  color: var(--red, #f23645);
+}
+
+.phone-trading-portfolio {
+  display: grid;
+  gap: 10px;
+}
+.phone-trading-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.phone-trading-kpi-grid > div {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  display: grid;
+  gap: 2px;
+}
+.phone-trading-kpi-grid span {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.phone-trading-kpi-grid strong {
+  font-size: 12.5px;
+}
+.phone-trading-portfolio-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.phone-trading-portfolio-actions .button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
 }
