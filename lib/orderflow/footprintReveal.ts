@@ -1,10 +1,11 @@
 import type { RendererLayerArgs } from "@luxalgo/vela";
 
 type Position = "left" | "right" | "within";
-/** Reveal is driven by raw viewport spacing, independently of bar pitch/stretch. */
+/** Reveal stays active across zoomed-out views so footprint cells scale alongside the side candle without snapping colors. */
 export function footprintRevealTarget(spacing: number, observed: boolean): number {
-  if (!observed || !Number.isFinite(spacing)) return 0;
-  const t = Math.max(0, Math.min(1, (spacing - 5) / 5));
+  if (!observed || !Number.isFinite(spacing) || spacing <= 0) return 0;
+  if (spacing >= 2) return 1;
+  const t = Math.max(0, Math.min(1, (spacing - 0.5) / 1.5));
   return t * t * (3 - 2 * t);
 }
 export function footprintBodyModulation(opacity: number, positions: readonly Position[]) {

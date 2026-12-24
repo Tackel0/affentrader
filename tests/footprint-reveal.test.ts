@@ -16,30 +16,30 @@ function canvas() {
   return { ctx: ctx as unknown as CanvasRenderingContext2D, fills, strokes, texts };
 }
 describe("reference Footprint zoom reveal", () => {
-  it("matches the 5–10 raw-spacing smoothstep without a fixed profile-width gate", () => {
-    for (const [spacing, expected] of [[1, 0], [5, 0], [6, .104], [7.5, .5], [9, .896], [10, 1], [200, 1]]) expect(footprintRevealTarget(spacing, true)).toBeCloseTo(expected, 12);
+  it("keeps footprint visible across zoomed-out views down to 2px and tapers smoothly between 0.5–2px", () => {
+    for (const [spacing, expected] of [[0.2, 0], [0.5, 0], [1.25, .5], [2, 1], [5, 1], [10, 1], [200, 1]]) expect(footprintRevealTarget(spacing, true)).toBeCloseTo(expected, 12);
     expect(footprintRevealTarget(100, false)).toBe(0); expect(footprintRevealTarget(NaN, true)).toBe(0);
   });
   it("reads prototype-based raw spacing and body spacing separately from stretched pitch", () => {
-    class Coords { getViewport() { return { barSpacing: 7.5 }; } pxPerBar() { return 100; } bodySpacing() { return 10; } }
+    class Coords { getViewport() { return { barSpacing: 1.25 }; } pxPerBar() { return 100; } bodySpacing() { return 10; } }
     const view = { ...args, coords: new Coords() } as unknown as RendererLayerArgs;
-    expect(footprintRawSpacing(view)).toBe(7.5); expect(footprintRevealTarget(footprintRawSpacing(view), true)).toBe(.5);
+    expect(footprintRawSpacing(view)).toBe(1.25); expect(footprintRevealTarget(footprintRawSpacing(view), true)).toBe(.5);
     expect(footprintCandleHalfWidth(view)).toBe(3.5);
   });
   it("uses 140 ms exponential easing and gives the same result at different frame rates", () => {
-    const a = createFootprintReveal(), b = createFootprintReveal(); a.update(0, 5, true, "a"); b.update(0, 5, true, "a");
-    expect(a.update(140, 10, true, "a")).toBeCloseTo(1 - Math.exp(-1), 12);
-    b.update(70, 10, true, "a"); expect(b.update(140, 10, true, "a")).toBeCloseTo(a.opacity, 12);
-    expect(a.animating).toBe(true); for (let time = 280; time < 2000; time += 140) a.update(time, 10, true, "a");
+    const a = createFootprintReveal(), b = createFootprintReveal(); a.update(0, 0.5, true, "a"); b.update(0, 0.5, true, "a");
+    expect(a.update(140, 2, true, "a")).toBeCloseTo(1 - Math.exp(-1), 12);
+    b.update(70, 2, true, "a"); expect(b.update(140, 2, true, "a")).toBeCloseTo(a.opacity, 12);
+    expect(a.animating).toBe(true); for (let time = 280; time < 2000; time += 140) a.update(time, 2, true, "a");
     expect(a.opacity).toBe(1); expect(a.animating).toBe(false);
   });
   it("snaps on first/nonpositive/long-gap frames and resets after source changes or Replay rewinds", () => {
-    const reveal = createFootprintReveal(); expect(reveal.update(100, 10, true, "first", 100)).toBe(1);
-    expect(reveal.update(100, 5, true, "first", 101)).toBe(0);
-    expect(reveal.update(1201, 10, true, "first", 102)).toBe(1);
-    expect(reveal.update(1217, 5, true, "second", 103)).toBe(0);
-    reveal.update(1233, 10, true, "second", 104); expect(reveal.opacity).toBeGreaterThan(0);
-    expect(reveal.update(1249, 5, true, "second", 80)).toBe(0);
+    const reveal = createFootprintReveal(); expect(reveal.update(100, 2, true, "first", 100)).toBe(1);
+    expect(reveal.update(100, 0.5, true, "first", 101)).toBe(0);
+    expect(reveal.update(1201, 2, true, "first", 102)).toBe(1);
+    expect(reveal.update(1217, 0.5, true, "second", 103)).toBe(0);
+    reveal.update(1233, 2, true, "second", 104); expect(reveal.opacity).toBeGreaterThan(0);
+    expect(reveal.update(1249, 0.5, true, "second", 80)).toBe(0);
     reveal.reset(); expect(reveal.animating).toBe(false); expect(reveal.opacity).toBe(0);
   });
   it("restores candle bodies and grid as observed data becomes unavailable", () => {

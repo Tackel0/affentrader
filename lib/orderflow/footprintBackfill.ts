@@ -7,8 +7,8 @@ import type { Tick } from "@/types/trading";
 import type { FootprintHistory } from "./footprintHistory";
 
 const PAGE_SIZE = 1000;
-const INITIAL_PAGES = 5;
-const MAX_PAGES = 16;
+const INITIAL_PAGES = 20;
+const MAX_PAGES = 80;
 const RETRY_DELAY = 30_000;
 
 interface Request { through: number; pages: number }
@@ -43,8 +43,10 @@ export function footprintBackfillRequest(args: Pick<RendererLayerArgs, "bars" | 
   const right = Math.min(last, Math.ceil(range.to));
   if (!Number.isFinite(left + right) || right < left) return;
   const latest = right >= last - 1;
-  const through = args.bars[Math.max(latest ? 0 : left, right - 4)]?.time;
-  if (through !== undefined) return { through, pages: latest ? INITIAL_PAGES : MAX_PAGES };
+  const visibleBars = right - left + 1;
+  const targetIndex = Math.max(0, Math.min(left, right - 4));
+  const through = args.bars[targetIndex]?.time;
+  if (through !== undefined) return { through, pages: !latest || visibleBars > 12 ? MAX_PAGES : INITIAL_PAGES };
 }
 
 /** One request at a time per active market, shared by all Footprint renderers. */

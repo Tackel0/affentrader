@@ -99,15 +99,20 @@ describe("reference-style bid/ask footprint", () => {
       kind: "select", defval: "bid-ask", options: [["bid-ask", "Bid × Ask Profile"], ["bid-ask-ladder", "Bid × Ask Ladder"], ["total", "Volume Profile"], ["delta", "Delta Profile"], ["absolute-delta", "Absolute Delta"]] });
   });
   it("retains actual OHLC candles when zoom hides detailed footprint rows, including Replay", () => {
-    const view = args(); view.coords.pxPerBar = () => 5;
+    const view = args(); view.coords.pxPerBar = () => 0.4;
     const { ctx, calls } = canvas();
     paintFootprintBar(ctx, view, footprints(trades, "1m", 1)[0], candle, 1,
       { ...defaultFootprint(), stackedVisible: true, statisticsVisible: true });
     expect(calls.map(c => c.kind)).toEqual(["fill"]);
-    expect(calls[0].values).toEqual([98.5, 180, 3, 20]);
+    expect(calls[0].values).toEqual([99.5, 180, 1, 20]);
     expect(calls[0].fill).toBe("#089981");
     const hidden = canvas(); paintFootprintBar(hidden.ctx, view, footprints(trades, "1m", 1)[0], candle, 1,
       { ...defaultFootprint(), candleVisible: false }); expect(hidden.calls).toEqual([]);
+    const zoomedOut = args(); zoomedOut.coords.pxPerBar = () => 5;
+    const scaled = canvas();
+    paintFootprintBar(scaled.ctx, zoomedOut, footprints(trades, "1m", 1)[0], candle, 1,
+      { ...defaultFootprint(), stackedVisible: true, statisticsVisible: true });
+    expect(scaled.calls.filter(c => c.kind === "fill").length).toBeGreaterThan(1);
   });
   it("paints exact statistics and delegates projected stacks to the overlay on both price axes", () => {
     const source = footprints([tick(100, 1, "buy"), tick(101, 2, "buy"), tick(102, 3, "buy")], "1m", 1)[0];

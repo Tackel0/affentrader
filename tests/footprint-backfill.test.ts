@@ -82,13 +82,14 @@ describe("Binance Footprint backfill", () => {
     expect(history.coverage.trades).toBe(1);
   });
 
-  it("requests recent candle slots first and advances the target when the viewport moves back", () => {
+  it("requests all visible candle slots and expands depth when zooming out or scrolling back", () => {
     const request = (from: number, to: number) => footprintBackfillRequest({
       bars: Array.from({ length: 20 }, (_, i) => ({ time: start + i * 60_000, open: 1, high: 1, low: 1, close: 1 })),
       coords: { visibleLogicalRange: () => ({ from, to }) } as RendererLayerArgs["coords"],
     });
-    expect(request(14, 21)).toEqual({ through: start + 15 * 60_000, pages: 5 });
-    expect(request(3, 12)).toEqual({ through: start + 8 * 60_000, pages: 16 });
+    expect(request(14, 21)).toEqual({ through: start + 14 * 60_000, pages: 20 });
+    expect(request(2, 19)).toEqual({ through: start + 2 * 60_000, pages: 80 });
+    expect(request(3, 12)).toEqual({ through: start + 3 * 60_000, pages: 80 });
     expect(request(21, 24)).toBeUndefined();
   });
 });

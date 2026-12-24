@@ -397,7 +397,11 @@ export function paintFootprintBar(ctx: CanvasRenderingContext2D, args: RendererL
     const sellImbalance = settings.imbalanceVisible && sellFlag;
     const buyImbalance = settings.imbalanceVisible && buyFlag;
     for (const rect of footprintModeRects(mode, ask, bid, maximum, center, half, settings, args.theme.background ?? "#131722")) {
-      ctx.fillStyle = rect.color; ctx.globalAlpha = opacity * rect.alpha; ctx.fillRect(rect.x, rowTop, rect.width, h);
+      const slotLeft = center - half, slotRight = center + half;
+      const drawWidth = width < 14 ? Math.min(half * 2, Math.max(0.75, rect.width)) : rect.width;
+      const rawX = rect.x < center && rect.x + rect.width <= center + 0.01 ? center - drawWidth : rect.x;
+      const drawX = Math.max(slotLeft, Math.min(slotRight - drawWidth, rawX));
+      ctx.fillStyle = rect.color; ctx.globalAlpha = opacity * rect.alpha; ctx.fillRect(drawX, rowTop, drawWidth, h);
     }
     ctx.globalAlpha = opacity;
     if (width >= 10 && maximum > 0 && h > settings.imbalanceWidth) {
