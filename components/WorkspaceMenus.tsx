@@ -29,6 +29,7 @@ import {
   Command,
   Smartphone,
   MessageSquarePlus,
+  Trophy,
 } from "lucide-react";
 import type { DrawingTypeKey } from "@luxalgo/vela";
 import { MAX_SAVED_LAYOUTS, MAX_STUDY_TEMPLATES } from "@/lib/templateLimits";
@@ -319,6 +320,17 @@ function MainMenuContent({
         </>
       )}
       <div className="popover-label">App</div>
+      <button
+        type="button"
+        onClick={() => {
+          close();
+          window.location.assign("/challenge");
+        }}
+      >
+        <Trophy size={16} />
+        <span>WSB-GER 100k Challenge</span>
+        <span className="menu-new-badge">Live</span>
+      </button>
       <button
         type="button"
         onClick={() => {

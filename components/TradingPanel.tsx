@@ -8,9 +8,11 @@ import {OrderExitLevelsDialog} from "./OrderExitLevelsDialog";
 import {OrderPresetControls} from "./OrderPresets";
 import {PositionActions} from "./PositionActions";
 import { AssetBadge } from "./ui";
-import { X } from "lucide-react";
+import { X, Trophy, ShieldCheck, Copy, Check } from "lucide-react";
 import { useChartStore } from "@/stores/useChartStore";
 import { activeAccount, usePaperStore, type Ticket } from "@/stores/usePaperStore";
+import { useChallengeStore } from "@/stores/useChallengeStore";
+import { ChallengeView } from "./ChallengeView";
 import {paperCommands} from "@/lib/trading/paperCommands";
 import {PaperExecutionStatus} from "./PaperExecutionStatus";
 import {paperSourceLabel} from "@/lib/trading/executionSource";
@@ -64,14 +66,27 @@ export function EquityChart({
   );
 }
 
-function OrderTicket() {
+function OrderTicket({
+  challengeActive,
+  onSelectChallengeTab,
+}: {
+  challengeActive: boolean;
+  onSelectChallengeTab: () => void;
+}) {
   const symbol = useChartStore((s) => s.symbol);
   const ticket = usePaperStore((s) => s.ticket);
   const price = usePaperStore((s) => s.prices[symbol]);
-  const marks=usePaperMarkPrices();
+  const paperMarks = usePaperMarkPrices();
   const priceSource=usePaperStore(s=>s.mode==="replay"?s.replaySource:s.liveSources[symbol]);
   const mode = usePaperStore((s) => s.mode);
-  const account = usePaperStore((s) => activeAccount(s));
+  const paperAccount = usePaperStore((s) => activeAccount(s));
+  const challengeMe = useChallengeStore((s) => s.me);
+  const challengeToken = useChallengeStore((s) => s.token);
+  const account = challengeActive && challengeMe ? challengeMe.account : paperAccount;
+  const marks = useMemo(
+    () => (challengeActive && challengeMe ? { ...challengeMe.marks, ...paperMarks } : paperMarks),
+    [challengeActive, challengeMe, paperMarks],
+  );
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [busy,setBusy]=useState(false);
   const [levelsOpen,setLevelsOpen]=useState(false),contextEpoch=usePaperStore(s=>s.contextEpoch);
@@ -151,6 +166,29 @@ function OrderTicket() {
   const submit = async(side: Ticket["side"]) => {
     if(busy)return;setBusy(true);setMessage(null);
     try{
+    if (challengeActive) {
+      const res = await useChallengeStore.getState().placeOrder({
+        symbol,
+        side,
+        type: ticket.type,
+        quantity: ticket.quantity,
+        price: ticketLimit,
+        stopPrice: ticketStop,
+        takeProfit: ticket.takeProfit,
+        stopLoss: ticket.stopLoss,
+        reduceOnly: ticket.reduceOnly,
+      });
+      const ord = res.response?.order;
+      setMessage({
+        ok: res.ok,
+        text: res.ok
+          ? ord?.status === "filled"
+            ? `${side === "buy" ? "Bought" : "Sold"} ${ord.quantity} ${asset.base} at ${formatPrice(ord.fillPrice ?? 0)} (Challenge)`
+            : `${side === "buy" ? "Buy" : "Sell"} ${ticket.type.replace("_", " ")} order working (Challenge)`
+          : (res.error ?? "Challenge-Order abgelehnt."),
+      });
+      return;
+    }
     const result = await paperCommands.place({
       symbol,
       side,
@@ -188,10 +226,47 @@ function OrderTicket() {
       <div className="ticket-heading">
         <strong className="asset-inline"><AssetBadge symbol={symbol} size="xs" />{symbolLabel(symbol)}</strong>
         <span className="mono">{price ? formatPrice(price) : "—"}</span>
-        <span className={`mode-badge ${mode}`}>{mode === "replay" ? "REPLAY ACCOUNT" : "PAPER"}</span>
+        <span className={`mode-badge ${challengeActive ? "challenge" : mode}`}>
+          {mode === "replay"
+            ? "REPLAY ACCOUNT"
+            : challengeActive && challengeMe
+              ? `🏆 #${challengeMe.rank}`
+              : "PAPER"}
+        </span>
       </div>
-      <span className={`paper-source ${priceSource??"unknown"}`} data-testid="paper-price-source">{priceSource?paperSourceLabel(priceSource):"Quote source unavailable"}</span>
-      <OrderPresetControls/>
+      {mode !== "replay" ? (
+        <div className="challenge-account-switch" role="group" aria-label="Trading-Konto wählen">
+          <button
+            type="button"
+            className={!challengeActive ? "active" : ""}
+            onClick={() => useChallengeStore.getState().setTradingMode("paper")}
+          >
+            Paper
+          </button>
+          <button
+            type="button"
+            className={challengeActive ? "active challenge" : "challenge"}
+            onClick={() => {
+              if (challengeToken && challengeMe) {
+                useChallengeStore.getState().setTradingMode("challenge");
+              } else {
+                onSelectChallengeTab();
+              }
+            }}
+          >
+            <Trophy size={12} />
+            {challengeMe ? `u/${challengeMe.redditUsername}` : "100k Challenge"}
+          </button>
+        </div>
+      ) : null}
+      <span className={`paper-source ${challengeActive ? "live" : (priceSource??"unknown")}`} data-testid="paper-price-source">
+        {challengeActive
+          ? "WSB-GER Challenge · Server Live-Kurs · 5× Hebel"
+          : priceSource
+            ? paperSourceLabel(priceSource)
+            : "Quote source unavailable"}
+      </span>
+      {!challengeActive ? <OrderPresetControls/> : null}
       <div className="segmented" role="group" aria-label="Order side">
         <button type="button" className={ticket.side === "sell" ? "sell active" : "sell"} onClick={() => set({ side: "sell" })}>
           Sell{book?<span className="mono"> {formatPrice(book.bid)}</span>:null}
@@ -365,8 +440,12 @@ function OrderTicket() {
           </div>
         </>
       ) : null}
-      <button type="button" className="button" disabled={busy||ticket.reduceOnly} onClick={()=>setLevelsOpen(true)}>{ticket.exitLevels?.length?`Edit ${ticket.exitLevels.length} exit levels`:"Configure exit levels"}</button>
-      {levelsOpen?<OrderExitLevelsDialog symbol={symbol} quantity={ticket.quantity} levels={ticket.exitLevels} contextKey={JSON.stringify([symbol,mode,contextEpoch,ticket])} onClose={()=>setLevelsOpen(false)} onApply={exitLevels=>{set({exitLevels,...(exitLevels?.length?{takeProfit:undefined,stopLoss:undefined}:{})});setLevelsOpen(false);}}/>:null}
+      {!challengeActive ? (
+        <>
+          <button type="button" className="button" disabled={busy||ticket.reduceOnly} onClick={()=>setLevelsOpen(true)}>{ticket.exitLevels?.length?`Edit ${ticket.exitLevels.length} exit levels`:"Configure exit levels"}</button>
+          {levelsOpen?<OrderExitLevelsDialog symbol={symbol} quantity={ticket.quantity} levels={ticket.exitLevels} contextKey={JSON.stringify([symbol,mode,contextEpoch,ticket])} onClose={()=>setLevelsOpen(false)} onApply={exitLevels=>{set({exitLevels,...(exitLevels?.length?{takeProfit:undefined,stopLoss:undefined}:{})});setLevelsOpen(false);}}/>:null}
+        </>
+      ) : null}
       <label className="check">
         <input type="checkbox" checked={ticket.reduceOnly} onChange={(e) => set({ reduceOnly: e.target.checked,...(e.target.checked?{exitLevels:undefined,takeProfit:undefined,stopLoss:undefined}:{}) })} />
         Reduce only
@@ -383,8 +462,21 @@ function OrderTicket() {
   );
 }
 
-function PositionsTable({ account }: { account: Account }) {
-  const prices = usePaperMarkPrices();
+function PositionsTable({
+  account,
+  challengeActive,
+  marksOverride,
+}: {
+  account: Account;
+  challengeActive?: boolean;
+  marksOverride?: Record<string, number>;
+}) {
+  const paperPrices = usePaperMarkPrices();
+  const prices = useMemo(
+    () => (marksOverride ? { ...marksOverride, ...paperPrices } : paperPrices),
+    [marksOverride, paperPrices],
+  );
+  const [busySym, setBusySym] = useState<string | null>(null);
   if (!account.positions.length) return <div className="empty-table">No open positions.</div>;
   return (
     <table className="data-table">
@@ -420,7 +512,46 @@ function PositionsTable({ account }: { account: Account }) {
                 {signed(pnl)} ({signed(pct)}%)
               </td>
               <td>
-                <PositionActions symbol={p.symbol}/>
+                {challengeActive ? (
+                  <div className="challenge-pos-actions">
+                    <button
+                      type="button"
+                      className="button small"
+                      disabled={busySym === p.symbol}
+                      onClick={async () => {
+                        setBusySym(p.symbol);
+                        const res = await useChallengeStore.getState().closePosition(p.symbol);
+                        setBusySym(null);
+                        useChartStore.getState().toast(
+                          res.ok ? "Challenge-Position geschlossen" : "Schließen fehlgeschlagen",
+                          res.ok ? symbolLabel(p.symbol) : (res.error ?? "Fehler"),
+                          res.ok ? "success" : "error",
+                        );
+                      }}
+                    >
+                      Close
+                    </button>
+                    <button
+                      type="button"
+                      className="button small"
+                      disabled={busySym === p.symbol}
+                      onClick={async () => {
+                        setBusySym(p.symbol);
+                        const res = await useChallengeStore.getState().reversePosition(p.symbol);
+                        setBusySym(null);
+                        useChartStore.getState().toast(
+                          res.ok ? "Challenge-Position gedreht" : "Drehen fehlgeschlagen",
+                          res.ok ? symbolLabel(p.symbol) : (res.error ?? "Fehler"),
+                          res.ok ? "success" : "error",
+                        );
+                      }}
+                    >
+                      Reverse
+                    </button>
+                  </div>
+                ) : (
+                  <PositionActions symbol={p.symbol}/>
+                )}
               </td>
             </tr>
           );
@@ -430,7 +561,15 @@ function PositionsTable({ account }: { account: Account }) {
   );
 }
 
-function OrdersTable({ orders, working }: { orders: Order[]; working: boolean }) {
+function OrdersTable({
+  orders,
+  working,
+  challengeActive,
+}: {
+  orders: Order[];
+  working: boolean;
+  challengeActive?: boolean;
+}) {
   const [editing,setEditing]=useState<Order|null>(null);
   const rows = orders.filter((o) => (working ? o.status === "working" : o.status !== "working")).slice(-100).reverse();
   if (!rows.length&&!editing) return <div className="empty-table">{working ? "No working orders." : "No order history."}</div>;
@@ -466,10 +605,24 @@ function OrdersTable({ orders, working }: { orders: Order[]; working: boolean })
             <td title={o.reason}>{o.status}</td>
             <td className={`paper-source ${(o.status==="filled"?o.fillSource:o.createdSource)??"unknown"}`}>{paperSourceLabel(o.status==="filled"?o.fillSource:o.createdSource)}</td>
             <td>
-              {o.status === "working" ? (<><button type="button" className="button small" aria-label={`Modify order ${o.id}`} onClick={()=>setEditing({...o})}>Modify</button>
-                <button className="icon-button" aria-label={`Cancel order ${o.id}`} onClick={() => void paperCommands.cancel(o.id)}>
-                  <X size={13} />
-                </button></>
+              {o.status === "working" ? (
+                <>
+                  {!challengeActive ? (
+                    <button type="button" className="button small" aria-label={`Modify order ${o.id}`} onClick={()=>setEditing({...o})}>Modify</button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={`Cancel order ${o.id}`}
+                    onClick={() =>
+                      challengeActive
+                        ? void useChallengeStore.getState().cancelOrder(o.id)
+                        : void paperCommands.cancel(o.id)
+                    }
+                  >
+                    <X size={13} />
+                  </button>
+                </>
               ) : null}
             </td>
           </tr>
@@ -521,8 +674,23 @@ function FillsTable({ account }: { account: Account }) {
   );
 }
 
-function AccountView({ account }: { account: Account }) {
-  const prices = usePaperMarkPrices();
+function AccountView({
+  account,
+  challengeActive,
+  marksOverride,
+}: {
+  account: Account;
+  challengeActive?: boolean;
+  marksOverride?: Record<string, number>;
+}) {
+  const paperPrices = usePaperMarkPrices();
+  const prices = useMemo(
+    () => (marksOverride ? { ...marksOverride, ...paperPrices } : paperPrices),
+    [marksOverride, paperPrices],
+  );
+  const challengeMe = useChallengeStore((s) => s.me);
+  const challengeToken = useChallengeStore((s) => s.token);
+  const [copiedToken, setCopiedToken] = useState(false);
   const stats = useMemo(() => accountStats(account, prices), [account, prices]);
   const [draft, setDraft] = useState({
     initialBalance: account.initialBalance,
@@ -539,7 +707,8 @@ function AccountView({ account }: { account: Account }) {
   return (
     <div className="account-view">
       <div className="metrics-grid">
-        {metric("Equity", `${fmt(stats.equity)} USDT`)}
+        {challengeActive && challengeMe ? metric("WSB Rang", `#${challengeMe.rank} · u/${challengeMe.redditUsername}`) : null}
+        {metric("Equity", `${fmt(stats.equity)} USD`)}
         {metric("Cash", fmt(stats.cash))}
         {metric("Unrealized P&L", signed(stats.unrealized), tone(stats.unrealized))}
         {metric("Realized P&L", signed(stats.realized), tone(stats.realized))}
@@ -551,49 +720,103 @@ function AccountView({ account }: { account: Account }) {
         {metric("Fees paid", fmt(stats.fees, 4))}
       </div>
       <EquityChart points={account.equity} initial={account.initialBalance} />
-      <form
-        className="account-settings"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!window.confirm("Resetting clears every position, order and trade of this account. Continue?")) return;
-          void paperCommands.reset({
-            initialBalance: Math.max(1, draft.initialBalance),
-            leverage: Math.max(1, Math.min(100, draft.leverage)),
-            feeRate: Math.max(0, draft.feeRate) / 100,
-            slippageBps: Math.max(0, draft.slippageBps),
-          });
-        }}
-      >
-        <label>
-          Starting balance
-          <input type="number" min={1} value={draft.initialBalance} onChange={(e) => setDraft({ ...draft, initialBalance: Number(e.target.value) })} />
-        </label>
-        <label>
-          Leverage ×
-          <input type="number" min={1} max={100} value={draft.leverage} onChange={(e) => setDraft({ ...draft, leverage: Number(e.target.value) })} />
-        </label>
-        <label>
-          Fee %
-          <input type="number" min={0} step="any" value={draft.feeRate} onChange={(e) => setDraft({ ...draft, feeRate: Number(e.target.value) })} />
-        </label>
-        <label>
-          Slippage (bps)
-          <input type="number" min={0} step="any" value={draft.slippageBps} onChange={(e) => setDraft({ ...draft, slippageBps: Number(e.target.value) })} />
-        </label>
-        <button className="button small">Reset account</button>
-      </form>
+      {challengeActive ? (
+        <div className="challenge-account-locked">
+          <div>
+            <strong><ShieldCheck size={14} /> Fair-Play Challenge-Konto</strong>
+            <span>$100.000 Startkapital · 5× Hebel · 0,1 % Gebühr · Account-Reset ist in der Challenge deaktiviert.</span>
+          </div>
+          {challengeToken ? (
+            <button
+              type="button"
+              className="button small"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(challengeToken);
+                  setCopiedToken(true);
+                  window.setTimeout(() => setCopiedToken(false), 2000);
+                } catch {
+                  // ignore
+                }
+              }}
+            >
+              {copiedToken ? <Check size={13} /> : <Copy size={13} />}
+              {copiedToken ? "Zugangs-Code kopiert" : "Zugangs-Code kopieren"}
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <form
+          className="account-settings"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!window.confirm("Resetting clears every position, order and trade of this account. Continue?")) return;
+            void paperCommands.reset({
+              initialBalance: Math.max(1, draft.initialBalance),
+              leverage: Math.max(1, Math.min(100, draft.leverage)),
+              feeRate: Math.max(0, draft.feeRate) / 100,
+              slippageBps: Math.max(0, draft.slippageBps),
+            });
+          }}
+        >
+          <label>
+            Starting balance
+            <input type="number" min={1} value={draft.initialBalance} onChange={(e) => setDraft({ ...draft, initialBalance: Number(e.target.value) })} />
+          </label>
+          <label>
+            Leverage ×
+            <input type="number" min={1} max={100} value={draft.leverage} onChange={(e) => setDraft({ ...draft, leverage: Number(e.target.value) })} />
+          </label>
+          <label>
+            Fee %
+            <input type="number" min={0} step="any" value={draft.feeRate} onChange={(e) => setDraft({ ...draft, feeRate: Number(e.target.value) })} />
+          </label>
+          <label>
+            Slippage (bps)
+            <input type="number" min={0} step="any" value={draft.slippageBps} onChange={(e) => setDraft({ ...draft, slippageBps: Number(e.target.value) })} />
+          </label>
+          <button className="button small">Reset account</button>
+        </form>
+      )}
     </div>
   );
 }
 
 export function TradingPanel() {
-  const account = usePaperStore((s) => activeAccount(s));
+  const paperAccount = usePaperStore((s) => activeAccount(s));
   const mode = usePaperStore((s) => s.mode);
-  const [tab, setTab] = useState<"positions" | "orders" | "history" | "trades" | "account">("positions");
+  const challengeMode = useChallengeStore((s) => s.tradingMode);
+  const challengeMe = useChallengeStore((s) => s.me);
+  const challengeToken = useChallengeStore((s) => s.token);
+  const challengeActive = mode !== "replay" && challengeMode === "challenge" && Boolean(challengeMe);
+  const account = challengeActive && challengeMe ? challengeMe.account : paperAccount;
+  const [tab, setTab] = useState<"positions" | "orders" | "history" | "trades" | "account" | "challenge">("positions");
+
+  useEffect(() => {
+    const store = useChallengeStore.getState();
+    store.hydrate();
+    if (store.token && !store.me) {
+      void store.refresh({ silent: true });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!challengeActive) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void useChallengeStore.getState().refresh({ silent: true });
+      }
+    }, 20_000);
+    return () => window.clearInterval(timer);
+  }, [challengeActive]);
+
   const working = account.orders.filter((o) => o.status === "working").length;
   return (
     <div className="trading-panel">
-      <OrderTicket />
+      <OrderTicket
+        challengeActive={challengeActive}
+        onSelectChallengeTab={() => setTab("challenge")}
+      />
       <div className="trading-tables">
         <div className="panel-tabs">
           {(
@@ -603,6 +826,7 @@ export function TradingPanel() {
               ["history", "Order history"],
               ["trades", "Trades"],
               ["account", "Account"],
+              ["challenge", "🏆 Challenge"],
             ] as const
           ).map(([id, label]) => (
             <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
@@ -610,20 +834,65 @@ export function TradingPanel() {
             </button>
           ))}
           <span className="flex-1" />
-          {mode === "replay" ? <span className="mode-badge replay">Replay account</span> : null}
-          {working > 0 ? (
-            <button type="button" className="link-button" onClick={() => void paperCommands.cancelAll()}>
+          {mode === "replay" ? (
+            <span className="mode-badge replay">Replay account</span>
+          ) : challengeActive && challengeMe ? (
+            <span className="mode-badge challenge">
+              🏆 u/{challengeMe.redditUsername} · #{challengeMe.rank}
+            </span>
+          ) : challengeToken && challengeMe ? (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => useChallengeStore.getState().setTradingMode("challenge")}
+            >
+              Zu 🏆 Challenge wechseln
+            </button>
+          ) : null}
+          {working > 0 && tab !== "challenge" ? (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() =>
+                challengeActive
+                  ? void useChallengeStore.getState().cancelAll()
+                  : void paperCommands.cancelAll()
+              }
+            >
               Cancel all orders
             </button>
           ) : null}
         </div>
-        <PaperExecutionStatus replay={mode==="replay"}/>
+        {tab !== "challenge" && !challengeActive ? <PaperExecutionStatus replay={mode==="replay"}/> : null}
         <div className="table-scroll">
-          {tab === "positions" ? <PositionsTable account={account} /> : null}
-          {tab === "orders" ? <OrdersTable orders={account.orders} working /> : null}
-          {tab === "history" ? <OrdersTable orders={account.orders} working={false} /> : null}
+          {tab === "positions" ? (
+            <PositionsTable
+              account={account}
+              challengeActive={challengeActive}
+              marksOverride={challengeActive ? challengeMe?.marks : undefined}
+            />
+          ) : null}
+          {tab === "orders" ? (
+            <OrdersTable orders={account.orders} working challengeActive={challengeActive} />
+          ) : null}
+          {tab === "history" ? (
+            <OrdersTable orders={account.orders} working={false} challengeActive={challengeActive} />
+          ) : null}
           {tab === "trades" ? <FillsTable account={account} /> : null}
-          {tab === "account" ? <AccountView key={mode} account={account} /> : null}
+          {tab === "account" ? (
+            <AccountView
+              key={`${mode}-${challengeActive ? "challenge" : "paper"}`}
+              account={account}
+              challengeActive={challengeActive}
+              marksOverride={challengeActive ? challengeMe?.marks : undefined}
+            />
+          ) : null}
+          {tab === "challenge" ? (
+            <ChallengeView
+              compact
+              onStartTrading={() => setTab("positions")}
+            />
+          ) : null}
         </div>
       </div>
     </div>

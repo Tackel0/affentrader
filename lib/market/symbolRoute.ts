@@ -6,6 +6,7 @@ import type { Timeframe } from "@/types/trading";
 
 const RESERVED_SEGMENTS = new Set([
   "api",
+  "challenge",
   "terminal",
   "konto",
   "login",

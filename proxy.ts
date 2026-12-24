@@ -260,7 +260,7 @@ export async function proxy(request: NextRequest) {
     );
     return response;
   }
-  const isKnownStaticTopLevel = path === "/" || path === "/terminal" || path === "/konto";
+  const isKnownStaticTopLevel = path === "/" || path === "/terminal" || path === "/konto" || path === "/challenge";
   const isSingleSegment = path.length > 1 && path.indexOf("/", 1) === -1;
   const response = isSingleSegment && !isKnownStaticTopLevel && !isValidSymbolRoutePath(path)
     ? NextResponse.rewrite(new URL("/_not-found/404", request.url))

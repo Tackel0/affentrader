@@ -37,6 +37,7 @@ import { PhoneWorkspacePanels } from "./WorkspacePanelTabs";
 import { ReplayBar } from "./ReplayBar";
 import { DrawingRail } from "./DrawingRail";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
+import { useChallengeStore } from "@/stores/useChallengeStore";
 import { Watchlist } from "./Watchlist";
 import {RangeToolbar} from "./RangeToolbar";
 import { useSync } from "@/hooks/useSync";
@@ -148,6 +149,23 @@ export default function TradingWorkspace({ deployment, initialSidebar, initialSy
       // ignore storage errors
     }
     const params = new URLSearchParams(window.location.search);
+    const challengeParam = params.get("challenge");
+    if (challengeParam === "1" || challengeParam === "true") {
+      const challengeStore = useChallengeStore.getState();
+      challengeStore.hydrate();
+      if (challengeStore.token) {
+        challengeStore.setTradingMode("challenge");
+      }
+      useChartStore.getState().set({ bottomOpen: true, bottomTab: "trading" });
+      params.delete("challenge");
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+      try {
+        window.history.replaceState(window.history.state, "", nextUrl);
+      } catch {
+        // ignore history restrictions
+      }
+    }
     const installParam = params.get("install")?.toLowerCase();
     if (installParam === "ios" || installParam === "pwa") {
       useChartStore.getState().set({ pwaInstallOpen: true });

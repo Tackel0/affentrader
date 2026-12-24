@@ -27,6 +27,7 @@ import {
   Sparkles,
   Sun,
   Terminal,
+  Trophy,
   Wallet,
   X,
 } from "lucide-react";
@@ -505,6 +506,15 @@ function CommandPaletteModal() {
         keywords: "focus mode clean zen minimal ablenkungsfrei vollbild",
         icon: Sparkles,
         run: () => useWorkspaceStore.getState().toggleFocusMode(),
+      },
+      {
+        id: "app-wsb-challenge",
+        group: "App",
+        label: "r/wallstreetbetsGER 100k Challenge & Leaderboard öffnen",
+        hint: "100.000 $ Startkapital · 5× Hebel · Reddit-Leaderboard",
+        keywords: "challenge leaderboard wallstreetbets wsb reddit 100k wettbewerb rangliste",
+        icon: Trophy,
+        run: () => window.location.assign("/challenge"),
       },
       {
         id: "app-sync",
