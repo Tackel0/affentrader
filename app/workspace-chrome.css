@@ -9582,3 +9582,8 @@ body:has(.trading-app) {
   justify-content: center;
   gap: 5px;
 }
+
+.chart-floating-controls .footprint-pin-toggle.active {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}

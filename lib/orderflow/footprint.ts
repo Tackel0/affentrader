@@ -25,6 +25,7 @@ export interface FootprintPreferences extends FootprintStatPreferences, Footprin
   imbalancePercent?: number;
   histogramVisible: boolean;
   candleVisible: boolean;
+  pinCurrentCandle?: boolean;
   pocVisible: boolean;
   imbalanceVisible: boolean;
   imbalanceRecolor?: boolean;
@@ -58,7 +59,7 @@ export interface FootprintPreferences extends FootprintStatPreferences, Footprin
 }
 export type ResolvedFootprintPreferences = Required<FootprintPreferences>;
 export const defaultFootprint = (): ResolvedFootprintPreferences => ({ rowHeight: 16, rowSize: 0, rowMode: "auto", rowTicks: 4, imbalanceRatio: 3, imbalancePercent: 300,
-  histogramVisible: true, candleVisible: true, pocVisible: true, imbalanceVisible: false, imbalanceRecolor: false, textColorAuto: false,
+  histogramVisible: true, candleVisible: true, pinCurrentCandle: false, pocVisible: true, imbalanceVisible: false, imbalanceRecolor: false, textColorAuto: false,
   textAutoSize: true, textSize: 11, textFit: false,
   areaBackground: false, areaBackgroundColor: "rgba(178,181,190,0.06)",
   imbalanceWidth: 2, imbalanceAskColor: "#089981", imbalanceBidColor: "#f23645", imbalanceTextAskColor: "#089981", imbalanceTextBidColor: "#f23645",
@@ -73,8 +74,8 @@ export const defaultFootprint = (): ResolvedFootprintPreferences => ({ rowHeight
 const numbers = { rowHeight: [12, 40], rowSize: [0, 1e9], imbalanceRatio: [1, 100], imbalancePercent: [100, 10000], imbalanceWidth: [1, 10], textSize: [6, 40], stackedRows: [2, 40], imbalanceMinVolume: [0, 1e15], unfinishedMinVolume: [0, 1e9], unfinishedWidth: [1, 10], valueAreaPercent: [1, 100], valueAreaWidth: [1, 10], pocWidth: [1, 10], statisticsSize: [6, 24], minVolume: [0, 1e15], maxVolume: [0, 1e15], minBidVolume: [0, 1e15], maxBidVolume: [0, 1e15], minAskVolume: [0, 1e15], maxAskVolume: [0, 1e15] } as const;
 const toggles = ["histogramVisible", "candleVisible", "pocVisible", "imbalanceVisible", "textColorAuto"] as const;
 const modeColors = ["bidColor", "askColor", "volumeBuyColor", "volumeSellColor", "deltaUpColor", "deltaDownColor"] as const;
-const optional = [...modeColors, "areaBackground", "areaBackgroundColor", "textAutoSize", "textSize", "textFit", "imbalanceRecolor", "imbalancePercent", "imbalanceWidth", "imbalanceAskColor", "imbalanceBidColor", "imbalanceTextAskColor", "imbalanceTextBidColor", "stackedVisible", "stackedRows", "stackedBuyColor", "stackedSellColor", "imbalanceMinVolume", "ignoreZeroOpposite", "statisticsVisible", "volumeMode", "unfinishedVisible", "unfinishedMinVolume", "unfinishedWidth", "unfinishedExtend", "unfinishedHighColor", "unfinishedLowColor", "cellValues", "averageTradeSize", "volumeSplit", "gradientCells", "monoLowColor", "monoHighColor", "valueAreaVisible", "valueAreaPercent", "valueAreaColor", "valueAreaBackground", "valueAreaWidth", "pocExtend", "pocWidth", "absorptionVisible", "exhaustionVisible", "absorptionColor", "exhaustionColor", ...FOOTPRINT_STAT_TOGGLES, "statisticsPosition", "statisticsSize", "statisticsColor", "statisticsBackground", ...FOOTPRINT_FILTER_KEYS] as const;
-const extraToggles = ["areaBackground","textAutoSize", "textFit","imbalanceRecolor", "stackedVisible", "ignoreZeroOpposite", "statisticsVisible", "unfinishedVisible", "unfinishedExtend", "averageTradeSize", "volumeSplit", "gradientCells", "valueAreaVisible", "pocExtend", "absorptionVisible", "exhaustionVisible", ...FOOTPRINT_STAT_TOGGLES] as const;
+const optional = [...modeColors, "pinCurrentCandle", "areaBackground", "areaBackgroundColor", "textAutoSize", "textSize", "textFit", "imbalanceRecolor", "imbalancePercent", "imbalanceWidth", "imbalanceAskColor", "imbalanceBidColor", "imbalanceTextAskColor", "imbalanceTextBidColor", "stackedVisible", "stackedRows", "stackedBuyColor", "stackedSellColor", "imbalanceMinVolume", "ignoreZeroOpposite", "statisticsVisible", "volumeMode", "unfinishedVisible", "unfinishedMinVolume", "unfinishedWidth", "unfinishedExtend", "unfinishedHighColor", "unfinishedLowColor", "cellValues", "averageTradeSize", "volumeSplit", "gradientCells", "monoLowColor", "monoHighColor", "valueAreaVisible", "valueAreaPercent", "valueAreaColor", "valueAreaBackground", "valueAreaWidth", "pocExtend", "pocWidth", "absorptionVisible", "exhaustionVisible", "absorptionColor", "exhaustionColor", ...FOOTPRINT_STAT_TOGGLES, "statisticsPosition", "statisticsSize", "statisticsColor", "statisticsBackground", ...FOOTPRINT_FILTER_KEYS] as const;
+const extraToggles = ["pinCurrentCandle", "areaBackground","textAutoSize", "textFit","imbalanceRecolor", "stackedVisible", "ignoreZeroOpposite", "statisticsVisible", "unfinishedVisible", "unfinishedExtend", "averageTradeSize", "volumeSplit", "gradientCells", "valueAreaVisible", "pocExtend", "absorptionVisible", "exhaustionVisible", ...FOOTPRINT_STAT_TOGGLES] as const;
 const colors = ["buyColor", "sellColor", "textColor", "pocColor"] as const;
 const extraColors = [...modeColors, "areaBackgroundColor", "imbalanceAskColor", "imbalanceBidColor", "imbalanceTextAskColor", "imbalanceTextBidColor", "unfinishedHighColor", "unfinishedLowColor", "monoLowColor", "monoHighColor", "valueAreaColor", "valueAreaBackground", "statisticsColor", "statisticsBackground", "stackedBuyColor", "stackedSellColor", "absorptionColor", "exhaustionColor"] as const;
 const bag = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
@@ -128,7 +129,7 @@ const instanceKey = (index: number, key: string) => index === 0 ? key : `fp${ind
 function instanceBag(value: Record<string, unknown>, index: number) {
   return Object.fromEntries(Object.keys(defaultFootprint()).flatMap(key => Object.hasOwn(value, instanceKey(index, key)) ? [[key, value[instanceKey(index, key)]]] : []));
 }
-const visibleExcluded = new Set(["position", "candleVisible", "pocExtend", "stackedVisible", "stackedRows", "stackedBuyColor", "stackedSellColor", "unfinishedVisible", "unfinishedMinVolume", "unfinishedWidth", "unfinishedExtend", "unfinishedHighColor", "unfinishedLowColor"]);
+const visibleExcluded = new Set(["position", "candleVisible", "pinCurrentCandle", "pocExtend", "stackedVisible", "stackedRows", "stackedBuyColor", "stackedSellColor", "unfinishedVisible", "unfinishedMinVolume", "unfinishedWidth", "unfinishedExtend", "unfinishedHighColor", "unfinishedLowColor"]);
 const visibleKeys = () => Object.keys(defaultFootprint()).filter(key => !visibleExcluded.has(key));
 const visibleKey = (key: string) => `vr${key[0].toUpperCase()}${key.slice(1)}`;
 function visibleBag(value: Record<string, unknown>) {
@@ -263,6 +264,7 @@ function singleFootprintSettings(): ChartTypeSettingsSection {
     { kind: "toggle", key: "exhaustionVisible", label: "Exhaustion prints", defval: false,
       colors: [{ key: "exhaustionColor", label: "Exhaustion highlight", defval: defaults.exhaustionColor }] },
     { kind: "heading", label: "Display" },
+    { kind: "toggle", key: "pinCurrentCandle", label: "Pin current candle (fixed size)", defval: false },
     { kind: "toggle", key: "histogramVisible", label: "Volume histogram", defval: true },
     { kind: "toggle", key: "candleVisible", label: "Side candle", defval: true,
       colors: [{ key: "buyColor", label: "Candle up", defval: defaults.buyColor }, { key: "sellColor", label: "Candle down", defval: defaults.sellColor }] },

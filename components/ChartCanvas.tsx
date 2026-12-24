@@ -7,7 +7,10 @@ import {ChartTrading} from "./ChartTrading";
 import { memo, useMemo, useRef } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import { Maximize2, RotateCcw, LoaderCircle, Plus } from "lucide-react";
+import { Maximize2, RotateCcw, LoaderCircle, Plus, Pin } from "lucide-react";
+import { seriesPreferencesHost } from "@/lib/chart/seriesBinding";
+import { readSeriesPreferences } from "@/lib/chart/seriesPreferences";
+import { resolveFootprintChart } from "@/lib/orderflow/footprint";
 import { useVelaChart } from "@/hooks/useVelaChart";
 import { useOverlays } from "@/hooks/useOverlays";
 import { useChartStore } from "@/stores/useChartStore";
@@ -109,7 +112,20 @@ export function ChartCanvas({ compact = false, tradingControls = true }: { compa
     error = useChartStore((s) => s.chartError),
     recovery = useChartStore(s => s.candleRecoveries[`${s.symbol}:${s.timeframe}`]),
     status = useChartStore((s) => s.feedStatus),
-    type = useChartStore((s) => s.chartType);
+    type = useChartStore((s) => s.chartType),
+    pinnedFootprint = useChartStore((s) => Boolean(s.seriesPreferences?.footprint?.pinCurrentCandle));
+  const togglePinnedFootprint = () => {
+    const owner = useWorkspaceStore.getState().activeId;
+    const host = seriesPreferencesHost(owner);
+    const base = host.read() ?? (chart ? readSeriesPreferences(chart.renderer.getConfig()) : null);
+    if (!base) return;
+    const currentFp = resolveFootprintChart(base.footprint);
+    const nextPinned = !currentFp.pinCurrentCandle;
+    host.write({
+      ...base,
+      footprint: { ...currentFp, pinCurrentCandle: nextPinned },
+    });
+  };
   const asset = getSymbol(symbol), about = describeSymbol(symbol);
   const unavailable = !!error || chart?.market.symbol !== symbol || chart?.market.timeframe !== timeframe;
   return (
@@ -181,6 +197,20 @@ export function ChartCanvas({ compact = false, tradingControls = true }: { compa
         </div>
       ) : null}
       <div className="chart-floating-controls">
+        {type === "footprint" ? (
+          <IconButton
+            label={
+              pinnedFootprint
+                ? "Gepinnte Live-Footprint-Kerze ausblenden"
+                : "Aktuelle Footprint-Kerze in fester Größe anpinnen"
+            }
+            aria-pressed={pinnedFootprint}
+            className={`footprint-pin-toggle${pinnedFootprint ? " active" : ""}`}
+            onClick={togglePinnedFootprint}
+          >
+            <Pin size={14} />
+          </IconButton>
+        ) : null}
         <IconButton
           label="Fit all loaded bars"
           onClick={() =>

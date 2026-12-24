@@ -11,6 +11,7 @@ import { useAlertStore } from "@/stores/useAlertStore";
 import { FootprintHistory } from "./footprintHistory";
 import { createFootprintBackfill } from "./footprintBackfill";
 import { buildLtfFootprintBars, createFootprintLtfBackfill, mergeTickAndLtfFootprints } from "./footprintLtfBackfill";
+import { buildPinnedCurrentBar, paintPinnedCurrentFootprint, pinnedFootprintGeometry, pinnedFootprintStep } from "./pinnedFootprint";
 import { priceStep } from "./math";
 import { publishFootprintSurface, clearFootprintSurface } from "./footprintReadout";
 import { footprintHoverModifier, paintFootprintHover } from "./footprintHover";
@@ -646,6 +647,44 @@ export function registerOrderflowPlugins() {
             ...(cell.replay ? { through: cell.replayThrough } : {}) } });
         paintFootprintHover(ctx, args, hoverViews, hover.shift,
           replay ? { timeframe: cell.timeframe, through: replay.through } : undefined, magnifier);
+        const pinnedInstance = inspected.style.pinCurrentCandle
+          ? inspected
+          : instances.find((instance) => instance.style.pinCurrentCandle);
+        if (pinnedInstance && args.bars.length > 0) {
+          const latestCandle =
+            replay && typeof replay.through === "number"
+              ? [...args.bars].reverse().find((b) => b.time <= replay.through) ?? args.bars.at(-1)
+              : args.bars.at(-1);
+          const geom = pinnedFootprintGeometry(args.bounds, args.coords.width);
+          if (latestCandle && geom) {
+            const pinnedStep = pinnedFootprintStep(
+              latestCandle,
+              pinnedInstance.style,
+              geom.plotHeight,
+              effectiveTick,
+            );
+            const pinnedBar = buildPinnedCurrentBar(
+              latestCandle,
+              pinnedStep,
+              pinnedInstance.style,
+              cell.timeframe,
+              collection?.history,
+              ltfData.bars,
+            );
+            if (pinnedBar) {
+              paintPinnedCurrentFootprint(
+                ctx,
+                args,
+                latestCandle,
+                pinnedBar,
+                pinnedStep,
+                pinnedInstance.style,
+                cell.timeframe,
+                cell.replay,
+              );
+            }
+          }
+        }
         if (width < 22 || opacity <= .01 || bars.length === 0) {
           const hint = providerOf(cell.symbol) === "yahoo" ? "Footprints need a classified trade stream: use Binance, Kraken or Hyperliquid." : isTickInterval(cell.timeframe) ? "Footprints require a time interval." : bars.length ? `Zoom in to read ${footprintModeLabel(style.volumeMode)} cells. Partial collected history.` : replay ? "No recorded executions revealed; missing history is unknown." : "Collecting trades; footprints begin at connection. Missing history is unknown.";
           if (routeStudyNotice(updates, cell, "Footprint", `${step > 0 ? hint : "Footprint rows are waiting for price precision."} · ${gridNotice}${historyNotice ? ` · ${historyNotice}` : ""}`)) return;

@@ -20,6 +20,7 @@ import {
   Newspaper,
   PenTool,
   PieChart,
+  Pin,
   Rows3,
   ScanSearch,
   Search,
@@ -39,6 +40,10 @@ import { setOverlay } from "@/lib/chart/overlays";
 import { currentPriceAlertDraft } from "@/lib/alerts/priceDraft";
 import { openAffenTerminalWindow } from "@/lib/windowScope";
 import { SYMBOLS, describeSymbol } from "@/lib/symbols";
+import { getPrimaryChart } from "@/hooks/useVelaChart";
+import { seriesPreferencesHost } from "@/lib/chart/seriesBinding";
+import { readSeriesPreferences } from "@/lib/chart/seriesPreferences";
+import { resolveFootprintChart } from "@/lib/orderflow/footprint";
 import { isYahooTicker, symbolLabel } from "@/lib/symbolId";
 import { normalizeInterval, parseInterval } from "@/lib/market/intervals";
 import { resolveOptionsTarget } from "@/lib/market/optionsAnalytics";
@@ -506,6 +511,39 @@ function CommandPaletteModal() {
         keywords: "focus mode clean zen minimal ablenkungsfrei vollbild",
         icon: Sparkles,
         run: () => useWorkspaceStore.getState().toggleFocusMode(),
+      },
+      {
+        id: "app-footprint-pin-current",
+        group: "App",
+        label: "Footprint: Aktuelle Kerze anpinnen (feste Größe)",
+        hint: "Zeigt die Live-Footprint-Kerze unabhängig von Zoom & Scroll immer in fester Größe",
+        keywords: "footprint pin anpinnen aktuelle kerze live feste groesse fixiert",
+        icon: Pin,
+        run: () => {
+          const chartState = useChartStore.getState();
+          if (chartState.chartType !== "footprint") {
+            chartState.set({ chartType: "footprint" });
+          }
+          const owner = useWorkspaceStore.getState().activeId;
+          const host = seriesPreferencesHost(owner);
+          const primary = getPrimaryChart();
+          const base = host.read() ?? (primary ? readSeriesPreferences(primary.renderer.getConfig()) : null);
+          if (base) {
+            const currentFp = resolveFootprintChart(base.footprint);
+            const nextPinned = !currentFp.pinCurrentCandle;
+            host.write({
+              ...base,
+              footprint: { ...currentFp, pinCurrentCandle: nextPinned },
+            });
+            chartState.toast(
+              nextPinned ? "Live-Footprint angepinnt" : "Live-Footprint gelöst",
+              nextPinned
+                ? "Die aktuelle Kerze bleibt unabhängig von Zoom & Position in fester Größe sichtbar."
+                : "Die feste Live-Footprint-Ansicht wurde ausgeblendet.",
+              "info",
+            );
+          }
+        },
       },
       {
         id: "app-wsb-challenge",
