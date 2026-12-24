@@ -7,16 +7,16 @@ import { useDismiss } from "./WorkspaceMenus";
 import { IconButton, Modal } from "./ui";
 
 const BOTTOM_PANELS = [
-  { id: "overview", name: "Market overview", icon: Activity },
-  { id: "pine", name: "Pine editor", icon: Code2 },
-  { id: "strategy", name: "Strategy tester", icon: BarChart3 },
-  { id: "trading", name: "Paper trading", icon: Wallet },
+  { id: "overview", name: "Übersicht", icon: Activity },
+  { id: "trading", name: "Trading", icon: Wallet },
   { id: "portfolio", name: "Portfolio", icon: PieChart },
   { id: "screener", name: "Screener", icon: ListFilter },
   { id: "terminal", name: "Terminal", icon: Terminal },
   { id: "news", name: "News", icon: Newspaper },
-  { id: "calendar", name: "Calendar", icon: CalendarDays },
+  { id: "calendar", name: "Kalender", icon: CalendarDays },
   { id: "heatmap", name: "Heatmap", icon: LayoutGrid },
+  { id: "pine", name: "Pine", icon: Code2 },
+  { id: "strategy", name: "Backtest", icon: BarChart3 },
 ] as const;
 
 const PHONE_PANELS = [

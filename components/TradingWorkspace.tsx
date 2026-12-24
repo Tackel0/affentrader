@@ -604,33 +604,21 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
         <span className={`status-dot ${status === "live" ? "" : "amber"}`} />
         <span className="status-feed">
           {status !== "simulation" && symbol.startsWith("SIP:")
-            ? alpacaEnabled ? "SIP historical data" : "Alpaca connection required"
+            ? alpacaEnabled ? "SIP" : "Alpaca erforderlich"
             : status !== "simulation" && symbol.startsWith("IEX:") && iexStatus !== "authenticated"
-            ? iexStatus === "disconnected" ? "IEX connection required" : iexStatus === "error" ? "IEX connection failed" : `IEX ${iexStatus}` : status === "live"
-            ? "Market data connected"
+            ? iexStatus === "disconnected" ? "IEX erforderlich" : iexStatus === "error" ? "IEX Fehler" : `IEX ${iexStatus}` : status === "live"
+            ? "Live"
             : status === "simulation"
-              ? "Simulation mode · synthetic prices"
+              ? "Simulation"
               : status === "reconnecting"
-                ? `Reconnecting to ${describeSymbol(symbol).feed}`
-                : `Connecting to ${describeSymbol(symbol).feed}`}
+                ? "Verbinde neu…"
+                : "Verbinde…"}
         </span>
-        <span className="status-divider">/</span>
+        <span className="status-divider">·</span>
         <span>{describeSymbol(symbol).venue.toUpperCase()}</span>
-        <span className="status-divider">/</span>
-        <span>{symbol.startsWith("SIP:") ? "DELAYED SIP HISTORY · RAW" : symbol.startsWith("IEX:") ? "IEX ONLY · RAW" : describeSymbol(symbol).crypto ? "SPOT" : describeSymbol(symbol).delayed ? "DELAYED" : describeSymbol(symbol).streams ? "PERP · LIVE" : "LIVE"}</span>
+        <span className="status-divider">·</span>
+        <span>{symbol.startsWith("SIP:") ? "SIP" : symbol.startsWith("IEX:") ? "IEX" : describeSymbol(symbol).crypto ? "SPOT" : describeSymbol(symbol).delayed ? "DELAYED" : describeSymbol(symbol).streams ? "PERP" : "LIVE"}</span>
         <span className="flex-1" />
-        <span className="footer-attribution">
-          Powered by{" "}
-          <a
-            href="https://github.com/luxalgo/vela"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Vela™
-          </a>{" "}
-          & PineTS
-        </span>
-        <span className="status-divider footer-legal-sep">|</span>
         <nav className="footer-legal" aria-label="Rechtliches">
           <a href="/risikohinweis">Keine Anlageberatung</a>
           <a href="/impressum">Impressum</a>
@@ -654,8 +642,7 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
             </a>
           ) : null}
         </nav>
-        <span className="status-divider">|</span>
-        <span>Browser workspace</span>
+        <span className="status-divider">·</span>
         <button
           type="button"
           className="status-version"

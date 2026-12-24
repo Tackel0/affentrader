@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import {MoreHorizontal,Plus,Bell,BellPlus,ChevronsLeft,SlidersHorizontal,Camera,Maximize,PanelRight,Undo2,Redo2,CalendarDays,Wallet,ListTree,Star,LayoutGrid,Terminal,Menu,Download,Coffee,ArrowUpRight} from "lucide-react";
+import {MoreHorizontal,Plus,Bell,BellPlus,ChevronsLeft,SlidersHorizontal,Camera,Maximize,PanelRight,Undo2,Redo2,CalendarDays,Wallet,ListTree,Star,LayoutGrid,Terminal,Menu,Download,Coffee,ArrowUpRight,Focus} from "lucide-react";
 import {IconButton} from "./ui";
 import {useDismiss,LayoutMenu,SavedLayoutsMenu,IndicatorTemplateMenu} from "./WorkspaceMenus";
 import {PatternsButton} from "./ChartTools";
@@ -28,6 +28,7 @@ export function ChartToolbarOverflow({toggleSidebar, phone, tablet = false}:{
 }){
   const [open,setOpen]=useState(false),ref=useDismiss(open,()=>setOpen(false));
   const replay = useWorkspaceStore((s) => s.replay.active);
+  const focusMode = useWorkspaceStore((s) => s.focusMode);
   const tradingButtons = useChartStore(s => s.chartTrading.showButtons);
   const favoriteCount = useChartStore(s => s.drawingPreferences.favorites.length);
   const command=(kind:"settings"|"snapshot"|"undo"|"redo")=>{setOpen(false);useChartStore.getState().set({command:{kind,id:Date.now()}});};
@@ -94,17 +95,24 @@ export function ChartToolbarOverflow({toggleSidebar, phone, tablet = false}:{
           <div className="mobile-controls-component"><OptionsWallsButton/></div>
           <div className="mobile-controls-component"><AiChartAnalysisButton/></div>
           <div className="mobile-controls-component"><LayoutMenu/></div>
+          <div className="mobile-controls-component"><SavedLayoutsMenu/></div>
         </>
-      ) : !tablet ? (
+      ) : (
         <>
-          <button type="button" onClick={()=>command("settings")}><SlidersHorizontal size={18}/><span>Chart settings</span></button>
-          <div className="mobile-controls-component"><LayoutMenu/></div>
+          <button type="button" onClick={()=>{setOpen(false);useChartStore.getState().set({compareOpen:true});}}><Plus size={18}/><span>Compare symbol</span></button>
+          <button type="button" aria-pressed={focusMode} onClick={()=>{setOpen(false);useWorkspaceStore.getState().toggleFocusMode();}}><Focus size={18}/><span>{focusMode ? "Focus Mode beenden" : "Focus Mode"}</span></button>
+          {tablet ? <div className="mobile-controls-component"><SavedLayoutsMenu/></div> : (
+            <>
+              <button type="button" className="compact-only-overflow" onClick={()=>command("settings")}><SlidersHorizontal size={18}/><span>Chart settings</span></button>
+              <div className="mobile-controls-component compact-only-overflow"><LayoutMenu/></div>
+              <div className="mobile-controls-component compact-only-overflow"><SavedLayoutsMenu/></div>
+            </>
+          )}
         </>
-      ) : null}
-      <div className="mobile-controls-component"><SavedLayoutsMenu/></div>
-      <button type="button" className={tablet ? "tablet-overflow-undo" : undefined} onClick={()=>command("undo")}><Undo2 size={18}/><span>Undo drawing</span></button>
-      <button type="button" className={tablet ? "tablet-overflow-undo" : undefined} onClick={()=>command("redo")}><Redo2 size={18}/><span>Redo drawing</span></button>
-      {!phone && !tablet ? <button type="button" onClick={()=>{setOpen(false);toggleSidebar();}}><PanelRight size={18}/><span>Toggle sidebar</span></button> : null}
+      )}
+      <button type="button" onClick={()=>command("undo")}><Undo2 size={18}/><span>Undo drawing</span></button>
+      <button type="button" onClick={()=>command("redo")}><Redo2 size={18}/><span>Redo drawing</span></button>
+      {!phone && !tablet ? <button type="button" className="compact-only-overflow" onClick={()=>{setOpen(false);toggleSidebar();}}><PanelRight size={18}/><span>Toggle sidebar</span></button> : null}
       <button type="button" onClick={()=>{setOpen(false);useChartStore.getState().set({chartExportOpen:true});}}><Download size={18}/><span>Chartdaten exportieren (CSV / JSON)</span></button>
       <button type="button" onClick={()=>command("snapshot")}><Camera size={18}/><span>Take a snapshot</span></button>
       <button type="button" onClick={()=>{setOpen(false);void(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>useChartStore.getState().toast("Full screen unavailable","Use your browser full screen shortcut."));}}><Maximize size={18}/><span>Full screen</span></button>
