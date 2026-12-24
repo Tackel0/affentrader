@@ -10,6 +10,8 @@ import { useChartStore } from "@/stores/useChartStore";
 import { useAlertStore } from "@/stores/useAlertStore";
 import { FootprintHistory } from "./footprintHistory";
 import { createFootprintBackfill } from "./footprintBackfill";
+import { buildLtfFootprintBars, createFootprintLtfBackfill, mergeTickAndLtfFootprints } from "./footprintLtfBackfill";
+import { priceStep } from "./math";
 import { publishFootprintSurface, clearFootprintSurface } from "./footprintReadout";
 import { footprintHoverModifier, paintFootprintHover } from "./footprintHover";
 import { createFootprintMagnifierSurface } from "./footprintMagnifierSurface";
@@ -442,13 +444,15 @@ export function registerOrderflowPlugins() {
       let nativeCanvas: HTMLCanvasElement | undefined;
       const grid = createFootprintGridSource(() => { if (nativeCanvas) requestCellFrame(nativeCanvas); });
       const backfill = createFootprintBackfill(() => { if (nativeCanvas) requestCellFrame(nativeCanvas); });
+      const ltfBackfill = createFootprintLtfBackfill(() => { if (nativeCanvas) requestCellFrame(nativeCanvas); });
       let modulation: ReturnType<typeof footprintBodyModulation> | null = null;
       const magnifier = createFootprintMagnifierSurface();
       const hover = footprintHoverModifier(() => { magnifier.release(); if (layerId) invalidateCanvasLayers(layerId, "footprint"); });
       const unfinishedCaches = new Map<string, ReturnType<typeof createUnfinishedAuctionCache>>();
       const pocCaches = new Map<string, ReturnType<typeof createFootprintPocCache>>();
       const stackCaches = new Map<string, ReturnType<typeof createFootprintStackedZoneCache>>();
-      const displayCaches = new Map<string, { key: string; raw: readonly import("@/types/trading").FootprintBar[]; bars: import("@/types/trading").FootprintBar[] }>();
+      const ltfCaches = new Map<string, { key: string; bars: import("@/types/trading").FootprintBar[] }>();
+      const displayCaches = new Map<string, { key: string; raw: readonly import("@/types/trading").FootprintBar[]; ltfLen: number; bars: import("@/types/trading").FootprintBar[] }>();
       let cachedSurface: { key: string; surface: import("./footprintReadout").FootprintSurface } | undefined;
       let collection: { key: string; symbol: string; history: FootprintHistory; replay: boolean; failedRowSizeKey?: string } | undefined;
       const updates = footprintUpdates(receive => marketService.onTick(tick => {
@@ -463,11 +467,11 @@ export function registerOrderflowPlugins() {
       let offArchive: (() => void) | undefined;
       const deactivate = () => {
         if (!layerId) return;
-        updates.set(undefined); backfill.clear(); reveal.reset(); grid.reset(); magnifier.release(); hover.destroy();
+        updates.set(undefined); backfill.clear(); ltfBackfill.clear(); reveal.reset(); grid.reset(); magnifier.release(); hover.destroy();
         offArchive?.(); offArchive = undefined; currentSymbol = undefined;
         clearStudyNotice(updates); clearDerivedIssue(layerId, token); clearFootprintSurface(layerId, token); clearFootprintMenuFrame(layerId, token);
         collection = undefined; cachedSurface = undefined; modulation = null;
-        unfinishedCaches.clear(); pocCaches.clear(); stackCaches.clear(); displayCaches.clear(); layerId = undefined;
+        unfinishedCaches.clear(); pocCaches.clear(); stackCaches.clear(); ltfCaches.clear(); displayCaches.clear(); layerId = undefined;
       };
       const layer = canvasLayer((ctx, args, cell) => {
         if (!layerId && nativeCanvas) hover.mount(nativeCanvas);
@@ -488,6 +492,7 @@ export function registerOrderflowPlugins() {
         const replay = cell.replay ? replayTrades(cell.symbol, cell.timeframe, cell.replayThrough ?? null) : undefined;
         if (cell.replay && !replay) {
           backfill.clear();
+          ltfBackfill.clear();
           reveal.reset(); paintFootprintInstanceCandles(ctx, args, instances, placements, 0);
           collection = undefined;
           clearDerivedIssue(cell.id, token);
@@ -514,10 +519,17 @@ export function registerOrderflowPlugins() {
           collection.failedRowSizeKey = rowSizeKey;
         }
         const historyNotice = backfill.read(footprintBackfillSymbol(cell), collection?.history, args);
+        const ltfEnabled =
+          !cell.replay &&
+          !isTickInterval(cell.timeframe) &&
+          state.feedMode !== "simulation" &&
+          state.dataSources[`${cell.symbol}:${cell.timeframe}`] === "exchange";
+        const ltfData = ltfBackfill.read(cell.symbol, cell.timeframe, ltfEnabled, args);
         collection?.history.retainViews(instances.map(instance => instance.id));
         for (const id of unfinishedCaches.keys()) if (!instances.some(instance => instance.id === id)) unfinishedCaches.delete(id);
         for (const id of pocCaches.keys()) if (!instances.some(instance => instance.id === id)) pocCaches.delete(id);
         for (const id of stackCaches.keys()) if (!instances.some(instance => instance.id === id)) stackCaches.delete(id);
+        for (const id of ltfCaches.keys()) if (!instances.some(instance => instance.id === id)) ltfCaches.delete(id);
         for (const id of displayCaches.keys()) if (!instances.some(instance => instance.id === id)) displayCaches.delete(id);
         const price = (cell.replay ? args.bars.at(-1)?.close : state.quotes[cell.symbol]?.price) ?? args.bars.at(-1)?.close;
         const rangeSettings = resolveVisibleFootprint(args.settings);
@@ -525,19 +537,51 @@ export function registerOrderflowPlugins() {
           scope: JSON.stringify([cell.timeframe, cell.replay, state.marketEpochs[cell.symbol] ?? 0, studyTradeSource.revision(sourceSymbol)]),
           required: instances.some(instance => !(instance.style.rowSize > 0)) || rangeSettings.enabled && !(rangeSettings.style.rowSize > 0) });
         const gridNotice = footprintGridNotice(precision, cell.replay);
+        const ltfFallbackTick = ltfData.bars.length > 0 && price && price > 0 ? priceStep(price) : undefined;
+        const effectiveTick = precision.tick ?? ltfFallbackTick;
         const views = instances.map(instance => {
           const style = instance.style;
-          if (!(style.rowSize > 0) && !precision.tick) return { instance, step: 0, bars: [] as import("@/types/trading").FootprintBar[], unfinished: undefined, pocReferences: undefined, stackedZones: undefined, placement: placements.get(instance.id)! };
-          const step = footprintStep(args, style, price ?? 1, precision.tick);
-          const rawBars = collection?.history.read({ step, ratio: style.imbalanceRatio, minimumVolume: style.imbalanceMinVolume,
+          if (!(style.rowSize > 0) && !effectiveTick) return { instance, step: 0, bars: [] as import("@/types/trading").FootprintBar[], unfinished: undefined, pocReferences: undefined, stackedZones: undefined, placement: placements.get(instance.id)! };
+          const step = footprintStep(args, style, price ?? 1, effectiveTick);
+          const tickBars = collection?.history.read({ step, ratio: style.imbalanceRatio, minimumVolume: style.imbalanceMinVolume,
             ignoreZeroOpposite: style.ignoreZeroOpposite }, instance.id) ?? [];
-          const displayKey = JSON.stringify([collection?.key ?? "", step, style.imbalanceRatio, style.imbalanceMinVolume, style.ignoreZeroOpposite, style.averageTradeSize,
+          let ltfBars: import("@/types/trading").FootprintBar[] = [];
+          if (ltfData.bars.length > 0) {
+            const ltfKey = JSON.stringify([
+              cell.symbol,
+              cell.timeframe,
+              ltfData.bars.length,
+              ltfData.bars[0]?.time,
+              ltfData.bars.at(-1)?.time,
+              args.bars.length,
+              args.bars[0]?.time,
+              args.bars.at(-1)?.time,
+              step,
+              style.imbalanceRatio,
+              style.imbalanceMinVolume,
+              style.ignoreZeroOpposite,
+            ]);
+            const cachedLtf = ltfCaches.get(instance.id);
+            if (cachedLtf && cachedLtf.key === ltfKey) {
+              ltfBars = cachedLtf.bars;
+            } else {
+              ltfBars = buildLtfFootprintBars(ltfData.bars, args.bars, cell.timeframe, {
+                step,
+                ratio: style.imbalanceRatio,
+                minimumVolume: style.imbalanceMinVolume,
+                ignoreZeroOpposite: style.ignoreZeroOpposite,
+              });
+              ltfCaches.set(instance.id, { key: ltfKey, bars: ltfBars });
+            }
+          }
+          const rawBars = mergeTickAndLtfFootprints(tickBars, ltfBars);
+          const displayKey = JSON.stringify([collection?.key ?? "", ltfData.bars.length, ltfData.bars[0]?.time ?? 0, ltfData.bars.at(-1)?.time ?? 0, step, style.imbalanceRatio, style.imbalanceMinVolume, style.ignoreZeroOpposite, style.averageTradeSize,
             style.minVolume, style.maxVolume, style.minBidVolume, style.maxBidVolume, style.minAskVolume, style.maxAskVolume]);
           const prevDisplay = displayCaches.get(instance.id);
-          const bars = prevDisplay && prevDisplay.key === displayKey && prevDisplay.raw === rawBars
+          const bars = prevDisplay && prevDisplay.key === displayKey && prevDisplay.raw === tickBars && prevDisplay.ltfLen === ltfBars.length
             ? prevDisplay.bars
             : rawBars.map(bar => footprintDisplayBar(bar, step, style));
-          if (!prevDisplay || prevDisplay.bars !== bars) displayCaches.set(instance.id, { key: displayKey, raw: rawBars, bars });
+          if (!prevDisplay || prevDisplay.bars !== bars) displayCaches.set(instance.id, { key: displayKey, raw: tickBars, ltfLen: ltfBars.length, bars });
           let cache = unfinishedCaches.get(instance.id);
           if (!cache) { cache = createUnfinishedAuctionCache(); unfinishedCaches.set(instance.id, cache); }
           const unfinished = style.unfinishedVisible ? cache.read(bars, args.bars, cell.timeframe, step, style.unfinishedMinVolume, replay?.through) : undefined;
@@ -572,7 +616,7 @@ export function registerOrderflowPlugins() {
             cachedSurface.surface.unfinished !== unfinished || cachedSurface.surface.pocReferences !== pocReferences || cachedSurface.surface.stackedZones !== stackedZones) {
             cachedSurface = {
               key: surfaceKey,
-              surface: { deltaPaths: new Map(bars.map(bar => [bar.time, collection!.history.readDelta(bar.time)!])), symbol: cell.symbol, timeframe: cell.timeframe,
+              surface: { deltaPaths: new Map(bars.flatMap(bar => { const delta = collection!.history.readDelta(bar.time); return delta ? [[bar.time, delta] as const] : []; })), symbol: cell.symbol, timeframe: cell.timeframe,
                 epoch, bars, simulated: coverage.simulated, dropped: coverage.dropped, sourceStamp,
                 analysis: step > 0 ? { step, ratio: style.imbalanceRatio, minimumVolume: style.imbalanceMinVolume, ignoreZeroOpposite: style.ignoreZeroOpposite, minimumStackRows: style.stackedRows, averageTradeSize: style.averageTradeSize, cellValues: style.cellValues, volumeMode: style.volumeMode, volumeSplit: style.volumeSplit, instance: inspected.id,
                   valueAreaPercent: style.valueAreaPercent, valueAreaVisible: style.valueAreaVisible, pocExtend: style.pocExtend,

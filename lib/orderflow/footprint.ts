@@ -301,7 +301,8 @@ export interface FootprintPlacement { width: number; offset: number; within: boo
 /** Side-only groups may use the gap up to the next candle; two-sided groups
  * share the inter-candle gap at its midpoint. Within retains the candle axis. */
 export function footprintPlacements(args: RendererLayerArgs, instances: readonly FootprintInstance[], opacity = 1): Map<string, FootprintPlacement> {
-  const pitch = Math.max(0, args.coords.pxPerBar()), gap = pitch < 6 ? 0 : Math.min(6, .12 * pitch);
+  const pitch = Math.max(0, args.coords.pxPerBar());
+  const gap = pitch < 6 ? 0 : pitch < 24 ? Math.min(2, .06 * pitch) : Math.min(6, .12 * pitch);
   const modulation = footprintBodyModulation(opacity, instances.map(instance => instance.style.position));
   const rawHalf = footprintCandleHalfWidth(args, modulation.candleBodyScale);
   const half = pitch > 0 && pitch < 6 ? Math.min(rawHalf, pitch * .2) : rawHalf;
@@ -399,10 +400,20 @@ export function paintFootprintBar(ctx: CanvasRenderingContext2D, args: RendererL
     const buyImbalance = settings.imbalanceVisible && buyFlag;
     for (const rect of footprintModeRects(mode, ask, bid, maximum, center, half, settings, args.theme.background ?? "#131722")) {
       const slotLeft = center - half, slotRight = center + half;
-      const drawWidth = width < 14 ? Math.min(half * 2, Math.max(0.75, rect.width)) : rect.width;
-      const rawX = rect.x < center && rect.x + rect.width <= center + 0.01 ? center - drawWidth : rect.x;
-      const drawX = Math.max(slotLeft, Math.min(slotRight - drawWidth, rawX));
-      ctx.fillStyle = rect.color; ctx.globalAlpha = opacity * rect.alpha; ctx.fillRect(drawX, rowTop, drawWidth, h);
+      let drawX = rect.x, drawWidth = rect.width;
+      if (width < 14) {
+        const isLeftHalf = rect.x < center && rect.x + rect.width <= center + 0.01;
+        const isRightHalf = rect.x >= center - 0.01 && (mode === "bid-ask" || mode === "bid-ask-ladder" || mode === "delta");
+        const maxSide = isLeftHalf || isRightHalf ? half : half * 2;
+        drawWidth = Math.min(maxSide, Math.max(0.75, rect.width));
+        drawX = isLeftHalf
+          ? center - drawWidth
+          : isRightHalf
+            ? center
+            : Math.max(slotLeft, Math.min(slotRight - drawWidth, rect.x));
+      }
+      const alpha = width < 14 ? Math.min(1, rect.alpha * 1.35) : rect.alpha;
+      ctx.fillStyle = rect.color; ctx.globalAlpha = opacity * alpha; ctx.fillRect(drawX, rowTop, drawWidth, h);
     }
     ctx.globalAlpha = opacity;
     if (width >= 10 && maximum > 0 && h > settings.imbalanceWidth) {
