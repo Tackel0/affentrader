@@ -61,13 +61,18 @@ describe("Pinned fixed-size current Footprint candle", () => {
   it("keeps identical constant geometry and step regardless of chart zoom or pan position", () => {
     const candle: OHLCV = { time: 1_700_000_000_000, open: 90_000, high: 90_300, low: 89_900, close: 90_220, volume: 120 };
     const geomDesktop = pinnedFootprintGeometry({ top: 0, height: 640 }, 1280)!;
-    expect(geomDesktop.width).toBe(142);
-    expect(geomDesktop.height).toBe(304);
-    expect(geomDesktop.x).toBe(1280 - 142 - 8);
+    expect(geomDesktop.width).toBe(136);
+    expect(geomDesktop.height).toBe(340);
+    expect(geomDesktop.x).toBe(1280 - 136 - 12);
+
+    // When VPVR occupies the right 30% on desktop, shifts cleanly to the left of VPVR
+    const geomWithVpvr = pinnedFootprintGeometry({ top: 0, height: 640 }, 1280, 384)!;
+    expect(geomWithVpvr.width).toBe(136);
+    expect(geomWithVpvr.x).toBeLessThan(1280 - 384 - 136);
 
     const geomPhone = pinnedFootprintGeometry({ top: 0, height: 640 }, 390)!;
-    expect(geomPhone.width).toBe(116);
-    expect(geomPhone.height).toBe(236);
+    expect(geomPhone.width).toBe(114);
+    expect(geomPhone.height).toBe(248);
 
     const step = pinnedFootprintStep(candle, defaultFootprint(), geomDesktop.plotHeight, 0.01);
     expect(step).toBeGreaterThan(0);
@@ -106,7 +111,7 @@ describe("Pinned fixed-size current Footprint candle", () => {
 
     const geom = paintPinnedCurrentFootprint(c.ctx, args, candle, bar, 2, style, "15m", false);
     expect(geom).not.toBeNull();
-    expect(geom!.width).toBe(142);
+    expect(geom!.width).toBe(136);
     const texts = c.ops.filter((op) => op.kind === "fillText").map((op) => op.text);
     expect(texts.some((t) => t?.includes("LIVE · 15m"))).toBe(true);
     expect(texts.some((t) => t?.includes("Δ +15"))).toBe(true);

@@ -12,6 +12,10 @@ import { tpoColorRgba } from "./tpoTimeColors";
 import type { FootprintHistory } from "./footprintHistory";
 import { buildLtfFootprintBars, mergeTickAndLtfFootprints, type LtfSubBar } from "./footprintLtfBackfill";
 
+export type PinnedCandleInput = Pick<OHLCV, "time" | "open" | "high" | "low" | "close"> & {
+  volume?: number;
+};
+
 export interface PinnedFootprintGeometry {
   x: number;
   y: number;
@@ -28,30 +32,39 @@ export interface PinnedFootprintGeometry {
 }
 
 /**
- * Computes a constant-size floating card docked to the right edge of the chart.
- * Completely independent of chart zoom (`barSpacing`) and horizontal scroll (`rightOffset`).
+ * Computes a constant-size floating Footprint candle positioned cleanly in the open
+ * right area of the chart (automatically shifted left of VPVR / Visible Range Profile
+ * when active). Completely independent of chart zoom (`barSpacing`) and scroll.
  */
 export function pinnedFootprintGeometry(
   bounds: { top: number; height: number },
   viewportWidth: number,
+  rightProfileWidthPx = 0,
 ): PinnedFootprintGeometry | null {
   if (!(viewportWidth >= 180) || !(bounds.height >= 130)) return null;
   const compact = viewportWidth < 520;
-  const width = compact ? 116 : 142;
-  const targetHeight = compact ? 236 : 304;
+  const width = compact ? 114 : 136;
+  const targetHeight = compact ? 248 : 340;
   const topMargin = compact ? 52 : 34;
   const bottomMargin = compact ? 56 : 52;
   const availableHeight = Math.max(110, bounds.height - topMargin - bottomMargin);
   const height = Math.min(targetHeight, availableHeight);
-  const x = Math.max(8, viewportWidth - width - 8);
+
+  const safeRightProfile =
+    !compact && rightProfileWidthPx > 0
+      ? Math.min(Math.round(viewportWidth * 0.34), Math.round(rightProfileWidthPx) + 14)
+      : 0;
+  const rightInset = safeRightProfile > 0 ? safeRightProfile : 12;
+  const x = Math.max(8, viewportWidth - width - rightInset);
   const y = Math.round(bounds.top + topMargin + Math.max(0, (availableHeight - height) / 2));
-  const headerHeight = 26;
-  const padY = 8;
+
+  const headerHeight = 22;
+  const padY = 6;
   const plotTop = y + headerHeight + padY;
-  const plotHeight = Math.max(60, height - headerHeight - padY * 2);
-  const candleX = x + 11;
-  const slotLeft = x + 20;
-  const slotRight = x + width - 8;
+  const plotHeight = Math.max(64, height - headerHeight - padY * 2);
+  const candleX = x + 6;
+  const slotLeft = x + 12;
+  const slotRight = x + width - 4;
   const slotCenter = (slotLeft + slotRight) / 2;
   const slotHalf = Math.max(10, (slotRight - slotLeft) / 2);
 
@@ -73,7 +86,7 @@ export function pinnedFootprintGeometry(
 
 /**
  * Computes a readable, zoom-independent price row step sized specifically for
- * the pinned card's constant vertical height and the current candle's own price range.
+ * the pinned candle's constant vertical height and its own price range (~12-18 rows).
  */
 export function pinnedFootprintStep(
   candle: Pick<OHLCV, "open" | "high" | "low" | "close">,
@@ -91,21 +104,17 @@ export function pinnedFootprintStep(
     return executionPriceGrid(tick).row(manual).lower;
   }
   const rawSpan = Math.max(candle.high - candle.low, tick * 6);
-  const paddedSpan = rawSpan * 1.14;
+  const paddedSpan = rawSpan * 1.12;
   const pxPerTick = plotHeight / (paddedSpan / tick);
   let multiple = 1;
   if (pxPerTick > 0 && Number.isFinite(pxPerTick)) {
-    while (pxPerTick * multiple < 17 && multiple < 131072) multiple *= 2;
+    while (pxPerTick * multiple < 18 && multiple < 131072) multiple *= 2;
   }
   return executionPriceGrid(tick).row(multiple).lower;
 }
 
-export type PinnedCandleInput = Pick<OHLCV, "time" | "open" | "high" | "low" | "close"> & {
-  volume?: number;
-};
-
 /**
- * Resolves the single current candle's FootprintBar at the pinned card's dedicated
+ * Resolves the single current candle's FootprintBar at the pinned candle's dedicated
  * constant row step without allocating a new multi-bar view inside FootprintHistory.
  */
 export function buildPinnedCurrentBar(
@@ -141,7 +150,6 @@ export function buildPinnedCurrentBar(
   const merged = mergeTickAndLtfFootprints(tickBar ? [tickBar] : [], ltfBars);
   const raw = merged[0] ?? null;
   if (!raw || raw.levels.length === 0) {
-    // Even before the first tick arrives, return an empty bar frame so the pinned live candle stays visible
     return {
       time: candle.time,
       levels: [],
@@ -186,7 +194,9 @@ function drawRoundedRect(
 }
 
 /**
- * Paints a fixed-size, zoom- and pan-independent Footprint card for the current live candle.
+ * Paints a fixed-size, zoom- and pan-independent Footprint candle with crisp
+ * candle-direction border, horizontal row gridlines, vertical Bid|Ask divider,
+ * and always-readable volume numbers.
  */
 export function paintPinnedCurrentFootprint(
   ctx: CanvasRenderingContext2D,
@@ -197,16 +207,19 @@ export function paintPinnedCurrentFootprint(
   style: ResolvedFootprintPreferences,
   timeframe: string,
   replay = false,
+  rightProfileWidthPx = 0,
 ): PinnedFootprintGeometry | null {
-  const geom = pinnedFootprintGeometry(args.bounds, args.coords.width);
+  const geom = pinnedFootprintGeometry(args.bounds, args.coords.width, rightProfileWidthPx);
   if (!geom) return null;
 
   const background = args.theme.background ?? "#131722";
   const [br, bg, bb] = tpoColorRgba(background);
   const isLight = 0.2126 * br + 0.7152 * bg + 0.0722 * bb >= 128;
   const family = args.theme.fontFamily ?? "Arial";
+  const bullish = candle.close >= candle.open;
+  const candleColor = bullish ? style.buyColor : style.sellColor;
 
-  // Determine vertical price domain solely from the current candle & its levels
+  // Vertical price domain strictly sized to the current candle & its footprint levels
   let minPrice = Math.min(candle.low, candle.open, candle.close);
   let maxPrice = Math.max(candle.high, candle.open, candle.close);
   for (const level of bar.levels) {
@@ -215,7 +228,7 @@ export function paintPinnedCurrentFootprint(
     maxPrice = Math.max(maxPrice, level.upperPrice ?? level.price + step);
   }
   const baseSpan = Math.max(maxPrice - minPrice, step * 2);
-  const padPrice = baseSpan * 0.08;
+  const padPrice = baseSpan * 0.06;
   const domainMin = minPrice - padPrice;
   const domainMax = maxPrice + padPrice;
   const domainSpan = Math.max(1e-9, domainMax - domainMin);
@@ -225,22 +238,27 @@ export function paintPinnedCurrentFootprint(
 
   ctx.save();
 
-  // Frosted floating card shell
-  drawRoundedRect(ctx, geom.x, geom.y, geom.width, geom.height, 10);
-  ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.92)" : "rgba(12, 16, 24, 0.86)";
+  // Subtle translucent footprint-candle shell with candle-colored outer border (green/red)
+  drawRoundedRect(ctx, geom.x, geom.y, geom.width, geom.height, 8);
+  ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.78)" : "rgba(12, 16, 24, 0.62)";
   ctx.fill();
-  ctx.strokeStyle = isLight ? "rgba(15, 23, 42, 0.16)" : "rgba(255, 255, 255, 0.14)";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  // Header strip
   ctx.save();
-  drawRoundedRect(ctx, geom.x, geom.y, geom.width, geom.height, 10);
+  ctx.strokeStyle = candleColor;
+  ctx.globalAlpha = 0.78;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // Clip interior contents neatly inside the candle frame
+  ctx.save();
+  drawRoundedRect(ctx, geom.x, geom.y, geom.width, geom.height, 8);
   ctx.clip();
 
-  ctx.fillStyle = isLight ? "rgba(15, 23, 42, 0.04)" : "rgba(255, 255, 255, 0.04)";
+  // Compact header strip
+  ctx.fillStyle = isLight ? "rgba(15, 23, 42, 0.05)" : "rgba(255, 255, 255, 0.05)";
   ctx.fillRect(geom.x, geom.y, geom.width, geom.headerHeight);
-  ctx.strokeStyle = isLight ? "rgba(15, 23, 42, 0.10)" : "rgba(255, 255, 255, 0.09)";
+  ctx.strokeStyle = isLight ? "rgba(15, 23, 42, 0.14)" : "rgba(255, 255, 255, 0.14)";
+  ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(geom.x, geom.y + geom.headerHeight);
   ctx.lineTo(geom.x + geom.width, geom.y + geom.headerHeight);
@@ -251,17 +269,16 @@ export function paintPinnedCurrentFootprint(
   ctx.font = `700 9.5px ${family}`;
   ctx.textAlign = "left";
   ctx.fillStyle = isLight ? "#0f172a" : "#e2e8f0";
-  ctx.fillText(`${replay ? "REPLAY" : "LIVE"} · ${timeframe}`, geom.x + 8, headerMidY);
+  ctx.fillText(`${replay ? "REPLAY" : "LIVE"} · ${timeframe}`, geom.x + 7, headerMidY);
 
   const deltaColor = bar.delta > 0 ? style.buyColor : bar.delta < 0 ? style.sellColor : args.theme.textColor;
-  ctx.font = `600 9.5px ${family}`;
+  ctx.font = `700 9.5px ${family}`;
   ctx.textAlign = "right";
   ctx.fillStyle = deltaColor;
   const deltaText = bar.levels.length > 0 ? `Δ ${bar.delta >= 0 ? "+" : ""}${footprintNumber(bar.delta)}` : "…";
-  ctx.fillText(deltaText, geom.x + geom.width - 8, headerMidY);
+  ctx.fillText(deltaText, geom.x + geom.width - 7, headerMidY);
 
-  // Side OHLC candle (constant 5px width)
-  const candleColor = candle.close >= candle.open ? style.buyColor : style.sellColor;
+  // Side OHLC candle bar hugging the left inner edge
   const yHigh = priceToY(candle.high);
   const yLow = priceToY(candle.low);
   const yOpen = priceToY(candle.open);
@@ -273,9 +290,9 @@ export function paintPinnedCurrentFootprint(
   ctx.moveTo(geom.candleX, yHigh);
   ctx.lineTo(geom.candleX, yLow);
   ctx.stroke();
-  ctx.fillRect(geom.candleX - 2.5, Math.min(yOpen, yClose), 5, Math.max(2, Math.abs(yOpen - yClose)));
+  ctx.fillRect(geom.candleX - 2, Math.min(yOpen, yClose), 4, Math.max(2, Math.abs(yOpen - yClose)));
 
-  // Footprint levels inside the pinned slot
+  // Footprint levels & crisp cell grid inside the pinned candle
   const mode = style.volumeMode;
   const shapes = bar.levels.map((level) =>
     level.filtered ? { buy: 0, sell: 0 } : footprintSizes(level, style.averageTradeSize),
@@ -294,7 +311,7 @@ export function paintPinnedCurrentFootprint(
   );
   const textColor = footprintTextColor(style, args.theme);
   const slot = { left: geom.slotLeft, right: geom.slotRight, axis: geom.slotCenter };
-  const textPlan = planFootprintText(
+  const rawPlan = planFootprintText(
     ctx,
     style,
     bar.levels,
@@ -302,20 +319,11 @@ export function paintPinnedCurrentFootprint(
     (row) => Math.max(1, Math.abs(priceToY(row.upperPrice ?? row.price + step) - priceToY(row.price)) - 1),
     family,
   );
+  // If a single long outlier suppressed the uniform plan, allow per-cell shrinking so numbers stay readable
+  const effectiveStyle = rawPlan === 0 ? { ...style, textFit: true } : style;
+  const textPlan = rawPlan === 0 ? null : rawPlan;
 
-  // Center axis divider for bid-ask / delta modes
-  if (style.histogramVisible && maximum > 0 && (mode === "bid-ask" || mode === "delta") && bar.levels.length) {
-    const first = bar.levels[0]!;
-    const last = bar.levels[bar.levels.length - 1]!;
-    ctx.globalAlpha = 0.45;
-    ctx.strokeStyle = args.theme.textColor;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(geom.slotCenter, priceToY(last.upperPrice ?? last.price + step));
-    ctx.lineTo(geom.slotCenter, priceToY(first.price));
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
+  const rowDividerColor = isLight ? "rgba(15, 23, 42, 0.14)" : "rgba(255, 255, 255, 0.16)";
 
   for (const [index, level] of bar.levels.entries()) {
     if (level.filtered) continue;
@@ -331,10 +339,18 @@ export function paintPinnedCurrentFootprint(
 
     for (const rect of footprintModeRects(mode, ask, bid, maximum, geom.slotCenter, geom.slotHalf, style, background)) {
       ctx.fillStyle = rect.color;
-      ctx.globalAlpha = rect.alpha;
+      ctx.globalAlpha = Math.min(0.85, rect.alpha * 1.1);
       ctx.fillRect(rect.x, rowTop, rect.width, h);
     }
     ctx.globalAlpha = 1;
+
+    // Clean horizontal grid divider at the bottom of each price row
+    ctx.strokeStyle = rowDividerColor;
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(geom.slotLeft, Math.max(top, bottom));
+    ctx.lineTo(geom.slotRight, Math.max(top, bottom));
+    ctx.stroke();
 
     const sellFlag = level.sellImbalance ?? level.imbalance === "sell";
     const buyFlag = level.buyImbalance ?? level.imbalance === "buy";
@@ -360,10 +376,24 @@ export function paintPinnedCurrentFootprint(
       }
     }
 
-    paintFootprintText(ctx, level, style, slot, h, yMid, maximum, family, textColor, 1, textPlan);
+    paintFootprintText(ctx, level, effectiveStyle, slot, h, yMid, maximum, family, textColor, 1, textPlan);
   }
 
-  // POC & Value Area structure using a local synthetic coords projection for the pinned card
+  // Crisp vertical center divider separating Bid (left) & Ask (right)
+  if (bar.levels.length > 0 && (mode === "bid-ask" || mode === "bid-ask-ladder" || mode === "delta")) {
+    const first = bar.levels[0]!;
+    const last = bar.levels[bar.levels.length - 1]!;
+    ctx.save();
+    ctx.strokeStyle = isLight ? "rgba(15, 23, 42, 0.35)" : "rgba(255, 255, 255, 0.34)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(geom.slotCenter, priceToY(last.upperPrice ?? last.price + step));
+    ctx.lineTo(geom.slotCenter, priceToY(first.price));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // POC & Value Area structure using a local synthetic coords projection for the pinned candle
   const localCoords = Object.assign(
     Object.create(Object.getPrototypeOf(args.coords)),
     args.coords,
@@ -376,15 +406,15 @@ export function paintPinnedCurrentFootprint(
   };
   paintFootprintStructure(ctx, localArgs, bar, step, style, geom.slotLeft, geom.slotRight, 1, candle);
 
-  // Subtle dashed live-price marker inside the pinned card
+  // Subtle dashed live-price line across the pinned candle
   ctx.save();
   ctx.strokeStyle = candleColor;
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha = 0.65;
   ctx.lineWidth = 1;
   ctx.setLineDash([2, 2]);
   ctx.beginPath();
-  ctx.moveTo(geom.x + 4, yClose);
-  ctx.lineTo(geom.x + geom.width - 4, yClose);
+  ctx.moveTo(geom.x + 3, yClose);
+  ctx.lineTo(geom.x + geom.width - 3, yClose);
   ctx.stroke();
   ctx.restore();
 

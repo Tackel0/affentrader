@@ -655,7 +655,20 @@ export function registerOrderflowPlugins() {
             replay && typeof replay.through === "number"
               ? [...args.bars].reverse().find((b) => b.time <= replay.through) ?? args.bars.at(-1)
               : args.bars.at(-1);
-          const geom = pinnedFootprintGeometry(args.bounds, args.coords.width);
+          const vpvrIndicator = state.indicators.find(
+            (ind) => ind.visible && ind.definitionId === "vpvr",
+          );
+          const vpvrWidthPct =
+            vpvrIndicator && typeof vpvrIndicator.inputs.widthPct === "number"
+              ? vpvrIndicator.inputs.widthPct
+              : vpvrIndicator
+                ? 30
+                : 0;
+          const vrProfileWidthPct = rangeSettings.enabled ? rangeSettings.widthPercent : 0;
+          const rightProfilePct = Math.max(vpvrWidthPct, vrProfileWidthPct);
+          const rightProfileWidthPx =
+            rightProfilePct > 0 ? Math.round((args.coords.width * rightProfilePct) / 100) : 0;
+          const geom = pinnedFootprintGeometry(args.bounds, args.coords.width, rightProfileWidthPx);
           if (latestCandle && geom) {
             const pinnedStep = pinnedFootprintStep(
               latestCandle,
@@ -681,6 +694,7 @@ export function registerOrderflowPlugins() {
                 pinnedInstance.style,
                 cell.timeframe,
                 cell.replay,
+                rightProfileWidthPx,
               );
             }
           }
