@@ -458,7 +458,19 @@ describe("Orderflow & Footprint regression coverage", () => {
       { price: 100, upperPrice: 101, buyVolume: 10, sellVolume: 10, imbalance: null },
       { price: 200, upperPrice: 201, buyVolume: 10, sellVolume: 10, imbalance: null },
     ];
-    // On log scale, higher price row is shorter (12px < 14px gate) -> returns null instead of using row 0's 30px
+    // On log scale, higher price row is shorter (9px < 10px gate) -> returns null instead of using row 0's 30px
+    expect(
+      planFootprintText(
+        c.ctx,
+        defaultFootprint(),
+        rows,
+        { left: 60, right: 140, axis: 100 },
+        (r) => (r.price === 100 ? 30 : 9),
+        "Arial",
+      ),
+    ).toBeNull();
+
+    // When all rows pass the 10px gate, minimum height (12px -> size 10) bounds Auto size rather than row 0 (30px -> size 12)
     expect(
       planFootprintText(
         c.ctx,
@@ -468,19 +480,7 @@ describe("Orderflow & Footprint regression coverage", () => {
         (r) => (r.price === 100 ? 30 : 12),
         "Arial",
       ),
-    ).toBeNull();
-
-    // When all rows pass the 14px gate, minimum height (14px -> size 11) bounds Auto size rather than row 0 (30px -> size 12)
-    expect(
-      planFootprintText(
-        c.ctx,
-        defaultFootprint(),
-        rows,
-        { left: 60, right: 140, axis: 100 },
-        (r) => (r.price === 100 ? 30 : 14),
-        "Arial",
-      ),
-    ).toBe(11);
+    ).toBe(10);
   });
 
   it("formats sub-minute timestamps as HH:MM:SS in paintFootprintMagnifier", () => {
