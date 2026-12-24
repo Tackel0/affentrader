@@ -29,10 +29,10 @@ describe("Footprint venue tick grids", () => {
     expect(footprintStep(view, defaultFootprint(), 80_000, 1)).toBe(expected);
     expect(expected).toBe(32);
   });
-  it("keeps one tick at the exact threshold, caps Auto at 4096, and retains one tick for nonpositive pixel distance", () => {
+  it("keeps one tick at the exact threshold, caps Auto at 131072, and retains one tick for nonpositive pixel distance", () => {
     expect(footprintStep(args(64), defaultFootprint(), 100, .25)).toBe(.25);
     expect(footprintStep(args(63.99), defaultFootprint(), 100, .25)).toBe(.5);
-    expect(footprintStep(args(.000001), defaultFootprint(), 100, .25)).toBe(1024);
+    expect(footprintStep(args(.000001), defaultFootprint(), 100, .25)).toBe(32768);
     expect(footprintStep(args(0), defaultFootprint(), 100, .25)).toBe(.25);
   });
   it("uses 1–64 independent Manual ticks without changing explicit legacy price overrides", () => {

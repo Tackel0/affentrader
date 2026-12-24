@@ -555,7 +555,9 @@ export function registerOrderflowPlugins() {
         modulation = footprintBodyModulation(opacity, instances.map(instance => instance.style.position));
         const revealedPlacements = footprintPlacements(args, instances, opacity);
         for (const view of views) view.placement = revealedPlacements.get(view.instance.id)!;
-        paintFootprintInstanceCandles(ctx, args, instances, revealedPlacements, opacity); paintedCandles = true;
+        const observedTimes = new Set<number>();
+        for (const view of views) for (const bar of view.bars) if (bar.levels.length > 0) observedTimes.add(bar.time);
+        paintFootprintInstanceCandles(ctx, args, instances, revealedPlacements, opacity, observedTimes); paintedCandles = true;
         const visibleFootprint = collection ? readVisibleFootprint(collection.history, args, cell.timeframe, replay?.through, precision.tick) : undefined;
         const coverage = collection?.history.coverage;
         if (coverage) {

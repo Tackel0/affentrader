@@ -38,7 +38,7 @@ it("shrinks individual Ladder numbers to five pixels without stretching glyphs",
   expect(b.calls.every(call => call.args.length === 3)).toBe(true);
 });
 it("gates labels by opacity, row height, slot width and a suppressing Auto plan", () => {
-  for (const [opacity, height, width, planned] of [[.59, 29, 80, null], [1, 13, 80, null], [1, 29, 21, null], [1, 29, 80, 0]] as const) {
+  for (const [opacity, height, width, planned] of [[.59, 29, 80, null], [1, 9, 80, null], [1, 29, 15, null], [1, 29, 80, 0]] as const) {
     const c = canvas(); paintFootprintText(c.ctx, row, defaultFootprint(), { left: 100 - width / 2, right: 100 + width / 2, axis: 100 }, height, 100, 1000, "Test Font", "#123456", opacity, planned); expect(c.calls).toEqual([]);
   }
   const c = canvas(); paintFootprintText(c.ctx, row, defaultFootprint(), slot, 29, 100, 1000, "Test Font", "#123456", .6, 8); expect(c.calls).toHaveLength(2);

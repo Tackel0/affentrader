@@ -301,9 +301,10 @@ export interface FootprintPlacement { width: number; offset: number; within: boo
 /** Side-only groups may use the gap up to the next candle; two-sided groups
  * share the inter-candle gap at its midpoint. Within retains the candle axis. */
 export function footprintPlacements(args: RendererLayerArgs, instances: readonly FootprintInstance[], opacity = 1): Map<string, FootprintPlacement> {
-  const pitch = Math.max(0, args.coords.pxPerBar()), gap = Math.min(6, .12 * pitch);
+  const pitch = Math.max(0, args.coords.pxPerBar()), gap = pitch < 6 ? 0 : Math.min(6, .12 * pitch);
   const modulation = footprintBodyModulation(opacity, instances.map(instance => instance.style.position));
-  const half = footprintCandleHalfWidth(args, modulation.candleBodyScale);
+  const rawHalf = footprintCandleHalfWidth(args, modulation.candleBodyScale);
+  const half = pitch > 0 && pitch < 6 ? Math.min(rawHalf, pitch * .2) : rawHalf;
   const left = instances.filter(instance => instance.style.position === "left"), right = instances.filter(instance => instance.style.position === "right");
   const placements = new Map<string, FootprintPlacement>();
   const pack = (group: readonly FootprintInstance[], start: number, end: number) => {
@@ -325,7 +326,7 @@ export function footprintStep(args: RendererLayerArgs, style: FootprintPreferenc
   if (style.rowMode !== "manual") {
     const mid = (args.scale.min + args.scale.max) / 2;
     const height = Math.abs(args.coords.priceToY(mid + priceTick, args.scale, args.bounds) - args.coords.priceToY(mid, args.scale, args.bounds));
-    if (height > 0 && Number.isFinite(height)) while (height * multiple < 16 && multiple < 4096) multiple *= 2;
+    if (height > 0 && Number.isFinite(height)) while (height * multiple < 16 && multiple < 131072) multiple *= 2;
   }
   return executionPriceGrid(priceTick).row(multiple).lower;
 }
@@ -427,13 +428,25 @@ export function footprintBarGeometry(args: RendererLayerArgs, time: number, plac
   return { width, x, center: x + 4, half: Math.max(1, (width - 14) / 2) };
 }
 
-export function paintFootprintInstanceCandles(ctx: CanvasRenderingContext2D, args: RendererLayerArgs, instances: readonly FootprintInstance[], placements: ReadonlyMap<string, FootprintPlacement>, opacity = 1) {
+export function paintFootprintInstanceCandles(ctx: CanvasRenderingContext2D, args: RendererLayerArgs, instances: readonly FootprintInstance[], placements: ReadonlyMap<string, FootprintPlacement>, opacity = 1, observedTimes?: ReadonlySet<number>) {
   const owner = instances.find(instance => instance.style.candleVisible); if (!owner) return;
   const modulation = footprintBodyModulation(opacity, instances.map(instance => instance.style.position));
-  const width = footprintCandleHalfWidth(args, modulation.candleBodyScale) * 2;
+  const scaledWidth = footprintCandleHalfWidth(args, modulation.candleBodyScale) * 2;
+  const fullWidth = footprintCandleHalfWidth(args, 1) * 2;
   const range = args.coords.visibleTimeRange(), [from, to] = visibleSlice(args.bars, range.from, range.to);
   ctx.save();
-  for (const candle of args.bars.slice(from, to)) paintSideCandle(ctx, args, candle, owner.style, args.coords.timeToX(candle.time), width, modulation.candleBodyAlpha);
+  for (const candle of args.bars.slice(from, to)) {
+    const hasFootprint = !observedTimes || observedTimes.has(candle.time);
+    paintSideCandle(
+      ctx,
+      args,
+      candle,
+      owner.style,
+      args.coords.timeToX(candle.time),
+      hasFootprint ? scaledWidth : fullWidth,
+      hasFootprint ? modulation.candleBodyAlpha : 1,
+    );
+  }
   ctx.restore();
 }
 
