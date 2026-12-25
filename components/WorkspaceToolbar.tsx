@@ -243,7 +243,7 @@ export function WorkspaceToolbar({
       {classicOverlay ? (
         <>
           <IconButton
-            label={focusMode ? "Focus Mode beenden (Alt+F)" : "Focus Mode (Alt+F)"}
+            label={focusMode ? "Focus Mode beenden (Alt+Shift+F)" : "Focus Mode (Alt+Shift+F)"}
             className={`focus-mode-toggle${focusMode ? " active" : ""}`}
             aria-pressed={focusMode}
             onClick={() => useWorkspaceStore.getState().toggleFocusMode()}
@@ -269,7 +269,7 @@ export function WorkspaceToolbar({
           >
             <Maximize size={19} />
           </IconButton>
-          <IconButton label="Take a snapshot" onClick={() => command("snapshot")}>
+          <IconButton label="Take a snapshot (Alt+S)" onClick={() => command("snapshot")}>
             <Camera size={20} />
           </IconButton>
         </>

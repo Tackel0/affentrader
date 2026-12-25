@@ -13,6 +13,7 @@ import {
   Download,
   ExternalLink,
   GitCompare,
+  Keyboard,
   Layers,
   LayoutGrid,
   ListFilter,
@@ -33,6 +34,7 @@ import {
   X,
 } from "lucide-react";
 import { useChartStore } from "@/stores/useChartStore";
+import { useWatchlistStore } from "@/stores/useWatchlistStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import { useLinkStore } from "@/stores/useLinkStore";
 import { PRIMARY_CELL } from "@/hooks/useOverlays";
@@ -49,6 +51,7 @@ import { normalizeInterval, parseInterval } from "@/lib/market/intervals";
 import { resolveOptionsTarget } from "@/lib/market/optionsAnalytics";
 import { canonicalAssetDisplayName, expandSearchAliases } from "@/lib/market/symbolAliases";
 import { symbolToBookmarkPath } from "@/lib/market/symbolRoute";
+import { cycleWatchlistSymbol, orderedWatchlistSymbols } from "@/lib/chart/workspaceShortcuts";
 import type { BottomTab } from "@/types/trading";
 import { Modal } from "./ui";
 
@@ -315,6 +318,111 @@ function CommandPaletteModal() {
         run: () => useChartStore.getState().set({ drawing: "trendline" }),
       },
       {
+        id: "tool-fib",
+        group: "Chart & Tools",
+        label: "Fibonacci Retracement zeichnen",
+        shortcut: "Alt+F",
+        keywords: "draw fib fibonacci retracement goldener schnitt",
+        icon: PenTool,
+        run: () => useChartStore.getState().set({ drawing: "fibretracement" }),
+      },
+      {
+        id: "tool-hline",
+        group: "Chart & Tools",
+        label: "Horizontale Linie zeichnen",
+        shortcut: "Alt+H",
+        keywords: "draw horizontal line support resistance linie",
+        icon: PenTool,
+        run: () => useChartStore.getState().set({ drawing: "hline" }),
+      },
+      {
+        id: "tool-vline",
+        group: "Chart & Tools",
+        label: "Vertikale Linie zeichnen",
+        shortcut: "Alt+V",
+        keywords: "draw vertical line zeit linie",
+        icon: PenTool,
+        run: () => useChartStore.getState().set({ drawing: "vline" }),
+      },
+      {
+        id: "tool-hray",
+        group: "Chart & Tools",
+        label: "Horizontaler Strahl (Horizontal Ray)",
+        shortcut: "Alt+J",
+        keywords: "draw horizontal ray strahl hray",
+        icon: PenTool,
+        run: () => useChartStore.getState().set({ drawing: "hray" }),
+      },
+      {
+        id: "tool-box",
+        group: "Chart & Tools",
+        label: "Rechteck / Zone zeichnen",
+        shortcut: "Alt+B",
+        keywords: "draw box rectangle rechteck zone orderblock",
+        icon: PenTool,
+        run: () => useChartStore.getState().set({ drawing: "box" }),
+      },
+      {
+        id: "tool-channel",
+        group: "Chart & Tools",
+        label: "Parallel Channel zeichnen",
+        shortcut: "Alt+N",
+        keywords: "draw parallel channel trendkanal",
+        icon: PenTool,
+        run: () => useChartStore.getState().set({ drawing: "parallelchannel" }),
+      },
+      {
+        id: "tool-reset-view",
+        group: "Chart & Tools",
+        label: "Chart-Ansicht & Preisskala zurücksetzen",
+        shortcut: "Alt+R",
+        keywords: "reset chart view autoscale zuruecksetzen ansicht",
+        icon: Activity,
+        run: () => useChartStore.getState().set({ command: { id: Date.now(), kind: "recent" } }),
+      },
+      {
+        id: "tool-log-scale",
+        group: "Chart & Tools",
+        label: "Logarithmische Skala umschalten (Log ↔ Linear)",
+        shortcut: "Alt+L",
+        keywords: "log logarithmic skala linear y-achse",
+        icon: Activity,
+        run: () => {
+          const s = useChartStore.getState();
+          s.set({ logarithmic: !s.logarithmic });
+        },
+      },
+      {
+        id: "tool-watchlist-next",
+        group: "Chart & Tools",
+        label: "Nächstes Symbol in Watchlist laden",
+        shortcut: "Leertaste",
+        keywords: "watchlist next ticker weiter space leertaste",
+        icon: Search,
+        run: () => {
+          const s = useChartStore.getState();
+          const wl = useWatchlistStore.getState();
+          const symbols = orderedWatchlistSymbols(wl.lists, wl.activeId, wl.sort, s.quotes);
+          const next = cycleWatchlistSymbol(symbols, s.symbol, 1);
+          if (next) s.set({ symbol: next });
+        },
+      },
+      {
+        id: "tool-watchlist-prev",
+        group: "Chart & Tools",
+        label: "Vorheriges Symbol in Watchlist laden",
+        shortcut: "Shift+Leertaste",
+        keywords: "watchlist previous ticker zurueck shift space leertaste",
+        icon: Search,
+        run: () => {
+          const s = useChartStore.getState();
+          const wl = useWatchlistStore.getState();
+          const symbols = orderedWatchlistSymbols(wl.lists, wl.activeId, wl.sort, s.quotes);
+          const prev = cycleWatchlistSymbol(symbols, s.symbol, -1);
+          if (prev) s.set({ symbol: prev });
+        },
+      },
+      {
         id: "tool-replay",
         group: "Chart & Tools",
         label: replay ? "Bar Replay beenden" : "Bar Replay starten",
@@ -326,6 +434,7 @@ function CommandPaletteModal() {
         id: "tool-snapshot",
         group: "Chart & Tools",
         label: "Chart-Snapshot (PNG) aufnehmen",
+        shortcut: "Alt+S",
         keywords: "snapshot screenshot png bild",
         icon: Camera,
         run: () => useChartStore.getState().set({ command: { id: Date.now(), kind: "snapshot" } }),
@@ -503,11 +612,21 @@ function CommandPaletteModal() {
         },
       },
       {
+        id: "app-shortcuts",
+        group: "App",
+        label: "Tastenkürzel & Power-Tricks anzeigen",
+        hint: "Watchlist (Leertaste), Alt+T/F/H/V/R, Strg+Drag Klonen…",
+        shortcut: "?",
+        keywords: "shortcuts tastenkuerzel hotkeys tastatur hilfe cheat sheet klonen",
+        icon: Keyboard,
+        run: () => useChartStore.getState().set({ shortcutsOpen: true }),
+      },
+      {
         id: "app-focus-mode",
         group: "App",
         label: focusMode ? "Focus Mode beenden (alle Panels zeigen)" : "Focus Mode aktivieren (Clean Chart)",
         hint: "Nur Chart, Suche & Pro-Overlays",
-        shortcut: "Alt+F",
+        shortcut: "Alt+Shift+F",
         keywords: "focus mode clean zen minimal ablenkungsfrei vollbild",
         icon: Sparkles,
         run: () => useWorkspaceStore.getState().toggleFocusMode(),

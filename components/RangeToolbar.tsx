@@ -3,6 +3,7 @@ import {useEffect,useState,useMemo,type FormEvent} from "react";
 import {CalendarDays} from "lucide-react";
 import {useChartStore} from "@/stores/useChartStore";
 import {RANGE_SHORTCUTS,rangeTimeframe,dateWindow} from "@/lib/chart/ranges";
+import {matchAltLetter} from "@/lib/chart/workspaceShortcuts";
 import {parseInterval} from "@/lib/market/intervals";
 import {resolveZone,wallDateTime,wallTimeCandidates,offsetLabel} from "@/lib/timezones";
 import type {RangeShortcut} from "@/types/trading";
@@ -14,7 +15,7 @@ export function RangeToolbar({ onRangeSelected }: { onRangeSelected?: () => void
   const [open,setOpen]=useState(false),[selected,setSelected]=useState<{range:RangeShortcut;symbol:string}|null>(null);
   useEffect(()=>useChartStore.subscribe((state,before)=>{if(state.command!==before.command&&state.command&&["goto","recent","fit"].includes(state.command.kind))setSelected(null);}),[]);
   useEffect(()=>{const key=(event:KeyboardEvent)=>{
-    if(!event.altKey||event.key.toLowerCase()!=="g"||(event.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]')||document.querySelector('[role="dialog"]'))return;
+    if(event.shiftKey||!matchAltLetter(event,"g")||(event.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]')||document.querySelector('[role="dialog"]'))return;
     event.preventDefault();setOpen(true);
   };window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[]);
   return <div className="range-toolbar" role="toolbar" aria-label="Chart date range">

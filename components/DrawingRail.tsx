@@ -6,6 +6,7 @@ import { useChartStore } from "@/stores/useChartStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import { getPrimaryChart, subscribePrimaryChart } from "@/hooks/useVelaChart";
 import { nativeDrawingTool } from "@/lib/drawings/preferences";
+import { DRAWING_TOOL_SHORTCUTS } from "@/lib/chart/workspaceShortcuts";
 import { chartTheme } from "@/lib/chart/theme";
 import { IconButton } from "./ui";
 import { DrawingToolsMenu } from "./WorkspaceMenus";
@@ -87,7 +88,7 @@ export function DrawingRail({
       );
       rail.setDefinition(definition);
       rail.setVisible(true);
-      rail.setShortcuts({ trendline: "Alt+T" });
+      rail.setShortcuts({ ...DRAWING_TOOL_SHORTCUTS });
       native.current = rail;
       setReady(true);
     }).catch(reason => { if (!disposed) setError(String(reason)); });

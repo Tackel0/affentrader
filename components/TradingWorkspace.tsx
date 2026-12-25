@@ -1,9 +1,8 @@
 "use client";
-import { typeToSearch } from "@/lib/chart/typeToSearch";
+import { handleWorkspaceKeydown } from "@/lib/chart/workspaceShortcuts";
 import { MarketConnections } from "./MarketConnections";
 import { useTradeArchiveStore } from "@/stores/useTradeArchiveStore";
 import { useAlpacaStore } from "@/stores/useAlpacaStore";
-import {currentPriceAlertDraft} from "@/lib/alerts/priceDraft";
 import {NativeChartDialogs} from "./NativeChartDialogs";
 import {OrderPresetSync} from "./OrderPresets";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -74,6 +73,11 @@ const LazyChangelogDialog = lazy(() => import("./ChangelogDialog").then(({ Chang
 const LazyCommandPalette = lazy(() => import("./CommandPalette").then(({ CommandPalette }) => ({ default: CommandPalette })));
 const LazyIntervalQuickModal = lazy(() => import("./IntervalQuickModal").then(({ IntervalQuickModal }) => ({ default: IntervalQuickModal })));
 const LazyFeedbackModal = lazy(() => import("./FeedbackModal").then(({ FeedbackModal }) => ({ default: FeedbackModal })));
+const LazyKeyboardShortcutsModal = lazy(() =>
+  import("./KeyboardShortcutsModal").then(({ KeyboardShortcutsModal }) => ({
+    default: KeyboardShortcutsModal,
+  })),
+);
 
 import type { ToolbarNoticeConfig } from "@/lib/server/toolbarNotice";
 
@@ -358,54 +362,9 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
     setDrawingToolsOpen(!drawingToolsOpen);
   };
   const workspaceFile = useRef<HTMLInputElement>(null);
-  const createAlert = () =>
-    useChartStore.getState().set({
-      alertDraft: currentPriceAlertDraft(),
-    });
   useEffect(() => {
     const keyboard = (e: KeyboardEvent) => {
-      const store = useChartStore.getState();
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        store.set({ commandPaletteOpen: !store.commandPaletteOpen });
-        return;
-      }
-      if (
-        e.target instanceof Element &&
-        e.target.closest('input,textarea,select,[contenteditable="true"]')
-      )
-        return;
-      if (typeToSearch(e)) return;
-      if (e.key === "Escape") store.set({ drawing: "cursor" });
-      const keyLower = e.key.toLowerCase();
-      if (e.altKey && !e.ctrlKey && !e.metaKey) {
-        if (keyLower === "a") {
-          e.preventDefault();
-          createAlert();
-        } else if (keyLower === "c") {
-          e.preventDefault();
-          store.set({ compareOpen: true });
-        } else if (keyLower === "t") {
-          e.preventDefault();
-          store.set({ drawing: "trendline" });
-        } else if (keyLower === "i") {
-          e.preventDefault();
-          store.set({ indicatorsOpen: true });
-        } else if (keyLower === "w") {
-          e.preventDefault();
-          store.set({ optionsWallsOn: !store.optionsWallsOn });
-        } else if (keyLower === "x") {
-          e.preventDefault();
-          const next = !store.aiAnalysisOn;
-          store.set({ aiAnalysisOn: next, ...(!next ? { aiAnalysisReport: null } : {}) });
-        } else if (keyLower === "p") {
-          e.preventDefault();
-          store.set({ patternsOn: !store.patternsOn });
-        } else if (keyLower === "f") {
-          e.preventDefault();
-          useWorkspaceStore.getState().toggleFocusMode();
-        }
-      }
+      handleWorkspaceKeydown(e);
     };
     window.addEventListener("keydown", keyboard);
     return () => {
@@ -724,6 +683,7 @@ function WorkspaceDialogs() {
   const commandPaletteOpen = useChartStore((s) => s.commandPaletteOpen);
   const intervalOpen = useChartStore((s) => s.intervalOpen);
   const feedbackOpen = useChartStore((s) => s.feedbackOpen);
+  const shortcutsOpen = useChartStore((s) => s.shortcutsOpen);
 
   return (
     <ModuleErrorBoundary moduleName="Workspace Dialogs" compact>
@@ -743,6 +703,7 @@ function WorkspaceDialogs() {
         {commandPaletteOpen ? <LazyCommandPalette /> : null}
         {intervalOpen ? <LazyIntervalQuickModal /> : null}
         {feedbackOpen ? <LazyFeedbackModal /> : null}
+        {shortcutsOpen ? <LazyKeyboardShortcutsModal /> : null}
       </Suspense>
     </ModuleErrorBoundary>
   );

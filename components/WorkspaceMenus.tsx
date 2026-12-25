@@ -27,6 +27,7 @@ import {
   FileText,
   Sparkles,
   Command,
+  Keyboard,
   Smartphone,
   MessageSquarePlus,
   Trophy,
@@ -341,6 +342,17 @@ function MainMenuContent({
         <Command size={16} />
         <span>Command Palette</span>
         <kbd className="menu-shortcut-kbd">⌘K</kbd>
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          useChartStore.getState().set({ shortcutsOpen: true });
+          close();
+        }}
+      >
+        <Keyboard size={16} />
+        <span>Tastenkürzel &amp; Tricks</span>
+        <kbd className="menu-shortcut-kbd">?</kbd>
       </button>
       <button
         type="button"

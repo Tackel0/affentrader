@@ -873,6 +873,7 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
       };
       void execute().catch(error=>{if(valid())state.toast("Date unavailable",String(error),"error");}).finally(()=>{if(valid())setLoading(false);});
     } else if(command.kind==="recent"){
+      chart.renderer.set("autoScale", true);
       void navigateRecent(chart, serial);
     } else if (command.kind === "undo") chart.drawings.undo();
     else if (command.kind === "redo") chart.drawings.redo();

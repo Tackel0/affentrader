@@ -98,6 +98,7 @@ interface ChartState {
   intervalSeed?: string;
   intervalSubmitAt?: number;
   feedbackOpen: boolean;
+  shortcutsOpen: boolean;
   pineLibraries: Record<string, string>;
   pineDraft: { name: string; source: string; activeId: string | null } | null;
   nativeCatalog: IndicatorDefinition[];
@@ -208,6 +209,7 @@ export const useChartStore = create<ChartState>()(
       derivedOpen: false,
       intervalOpen: false,
       feedbackOpen: false,
+      shortcutsOpen: false,
       nativeCatalog: [],
       quotes: {},
       visibleWatchSymbols: [],

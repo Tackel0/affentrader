@@ -222,7 +222,7 @@ export function ChartCanvas({ compact = false, tradingControls = true }: { compa
           <Maximize2 size={14} />
         </IconButton>
         <IconButton
-          label="Reset to recent candles"
+          label="Reset to recent candles (Alt+R)"
           onClick={() =>
             useChartStore
               .getState()

@@ -20,7 +20,12 @@ import {
   normalizeInterval,
   parseInterval,
 } from "@/lib/market/intervals";
-import { intervalPickerRows, MAX_FAVORITE_INTERVALS } from "@/lib/chart/intervalFavorites";
+import {
+  intervalPickerRows,
+  MAX_FAVORITE_INTERVALS,
+  sortFavoriteIntervals,
+} from "@/lib/chart/intervalFavorites";
+import { matchAltLetter } from "@/lib/chart/workspaceShortcuts";
 import {
   CHART_TYPES,
   chartTypeInfo,
@@ -57,6 +62,7 @@ const COLORS = ["#f7b955", "#e91e63", "#9c27b0", "#00bcd4", "#8bc34a", "#ff7043"
 export function IntervalPicker() {
   const timeframe = useChartStore((s) => s.timeframe);
   const favorites = useChartStore((s) => s.favoriteIntervals);
+  const sortedFavorites = useMemo(() => sortFavoriteIntervals(favorites), [favorites]);
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState("");
   const [error, setError] = useState("");
@@ -78,7 +84,7 @@ export function IntervalPicker() {
     useChartStore.getState().set({
       favoriteIntervals: favorites.includes(value)
         ? favorites.filter((f) => f !== value)
-        : [...favorites, value],
+        : sortFavoriteIntervals([...favorites, value]),
     });
   };
   const submit = (event: React.FormEvent) => {
@@ -120,9 +126,9 @@ export function IntervalPicker() {
             <button className="button primary small">Set</button>
           </form>
           {error ? <p role="alert" className="error-message interval-error">{error}</p> : null}
-          {favorites.length > 0 && <div className="popover-label">Favorites</div>}
+          {sortedFavorites.length > 0 && <div className="popover-label">Favorites</div>}
           <div className="interval-grid">
-            {favorites.map((f) => (
+            {sortedFavorites.map((f) => (
               <button
                 key={f}
                 className={f === timeframe ? "selected" : ""}
@@ -944,7 +950,7 @@ export function useChartToolHotkeys() {
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if ((event.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]')) return;
-      if (event.altKey && event.key.toLowerCase() === "c") {
+      if (!event.shiftKey && matchAltLetter(event, "c")) {
         event.preventDefault();
         useChartStore.getState().set({ compareOpen: true });
       }
