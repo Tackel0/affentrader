@@ -117,7 +117,7 @@ function SyncMenuLabel() {
     if (status === "offline") return "Sync offline…";
     if (status === "error") return "Sync fehlgeschlagen…";
     if (!auto) return "Sync pausiert…";
-    return "Cloud-Sync (Aktiv)";
+    return "Sync across devices · Aktiv";
   }
   return "Sync across devices…";
 }

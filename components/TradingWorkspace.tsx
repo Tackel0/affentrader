@@ -489,6 +489,7 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
               deployment={deployment}
               phoneStatus={feedBadge}
               supportUrl={toolbarNotice?.icon === "coffee" ? toolbarNotice.url : undefined}
+              paypalUrl={toolbarNotice?.icon === "coffee" ? (toolbarNotice.secondaryUrl || "https://paypal.me/NiklasStehle") : undefined}
             />
           ) : !focusMode ? <RangeToolbar /> : null}
           {!focusMode ? (
@@ -636,15 +637,26 @@ function Workspace({ deployment, initialSidebar, toolbarNotice }: WorkspaceProps
             Feedback
           </button>
           {toolbarNotice?.icon === "coffee" ? (
-            <a
-              href={toolbarNotice.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="footer-support-link"
-              title={toolbarNotice.title}
-            >
-              ☕ Support
-            </a>
+            <>
+              <a
+                href={toolbarNotice.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-support-link"
+                title={toolbarNotice.title}
+              >
+                ☕ Coffee
+              </a>
+              <a
+                href={toolbarNotice.secondaryUrl || "https://paypal.me/NiklasStehle"}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-support-link"
+                title="Über PayPal.me unterstützen"
+              >
+                PayPal
+              </a>
+            </>
           ) : null}
         </nav>
         <span className="status-divider">·</span>

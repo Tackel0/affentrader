@@ -74,9 +74,43 @@ describe("ToolbarNotice", () => {
         tag: "Support",
         accent: "coffee",
         icon: "coffee",
+        secondaryUrl: "https://paypal.me/NiklasStehle",
+        secondaryLabel: "PayPal",
       }),
     });
-    expect(coffee).toEqual({ ...SAMPLE_NOTICE, tag: "Support", accent: "coffee", icon: "coffee" });
+    expect(coffee).toEqual({
+      ...SAMPLE_NOTICE,
+      tag: "Support",
+      accent: "coffee",
+      icon: "coffee",
+      secondaryUrl: "https://paypal.me/NiklasStehle",
+      secondaryLabel: "PayPal",
+    });
+  });
+
+  it("renders unified Buy me a coffee and PayPal.me buttons inside one compact footer row", async () => {
+    render(
+      <ToolbarNotice
+        notice={{
+          url: "https://buymeacoffee.com/tackel",
+          secondaryUrl: "https://paypal.me/NiklasStehle",
+          secondaryLabel: "PayPal",
+          tag: "Support",
+          lead: "Servus Affen",
+          detail: "Solo-Dev Support",
+          highlight: "Coffee",
+          suffix: "",
+          title: "Buy me a coffee",
+          cooldownHours: 48,
+          accent: "coffee",
+          icon: "coffee",
+        }}
+      />,
+    );
+
+    const links = await screen.findAllByRole("link");
+    expect(links.some((a) => a.getAttribute("href") === "https://buymeacoffee.com/tackel")).toBe(true);
+    expect(links.some((a) => a.getAttribute("href") === "https://paypal.me/NiklasStehle")).toBe(true);
   });
 
   it("renders nothing when no notice config is provided", () => {

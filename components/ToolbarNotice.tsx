@@ -119,6 +119,29 @@ export function ToolbarNotice({
 
   const hasBadgeIcon = notice.icon === "feather" || notice.icon === "coffee";
   const isSponsored = /anzeige|werbung|partner/i.test(notice.tag);
+  const linkRel = isSponsored ? "noopener noreferrer sponsored" : "noopener noreferrer";
+  const secondaryUrl =
+    notice.secondaryUrl ||
+    (notice.icon === "coffee" ? "https://paypal.me/NiklasStehle" : "");
+  const secondaryLabel = notice.secondaryLabel || "PayPal";
+
+  const mainContent = (
+    <div className={hasBadgeIcon ? "sidebar-notice-main has-icon" : "sidebar-notice-main"}>
+      {hasBadgeIcon ? (
+        <span className="sidebar-notice-badge" aria-hidden="true">
+          {notice.icon === "coffee" ? <NoticeCoffeeIcon /> : <NoticeFeatherIcon />}
+        </span>
+      ) : null}
+      <div className="sidebar-notice-copy">
+        {notice.lead ? (
+          <div className="sidebar-notice-lead">{notice.lead}</div>
+        ) : null}
+        {notice.detail ? (
+          <p className="sidebar-notice-detail">{notice.detail}</p>
+        ) : null}
+      </div>
+    </div>
+  );
 
   return (
     <aside
@@ -141,35 +164,55 @@ export function ToolbarNotice({
           <X size={13} />
         </button>
       </div>
-      <a
-        href={notice.url}
-        target="_blank"
-        rel={isSponsored ? "noopener noreferrer sponsored" : "noopener noreferrer"}
-        className="sidebar-notice-body"
-        title={notice.title}
-      >
-        <div className={hasBadgeIcon ? "sidebar-notice-main has-icon" : "sidebar-notice-main"}>
-          {hasBadgeIcon ? (
-            <span className="sidebar-notice-badge" aria-hidden="true">
-              {notice.icon === "coffee" ? <NoticeCoffeeIcon /> : <NoticeFeatherIcon />}
-            </span>
-          ) : null}
-          <div className="sidebar-notice-copy">
-            {notice.lead ? (
-              <div className="sidebar-notice-lead">{notice.lead}</div>
-            ) : null}
-            {notice.detail ? (
-              <p className="sidebar-notice-detail">{notice.detail}</p>
-            ) : null}
+      {secondaryUrl ? (
+        <div className="sidebar-notice-body sidebar-notice-body-dual">
+          <a
+            href={notice.url}
+            target="_blank"
+            rel={linkRel}
+            className="sidebar-notice-main-link"
+            title={notice.title}
+          >
+            {mainContent}
+          </a>
+          <div className="sidebar-notice-footer sidebar-notice-footer-dual">
+            <a
+              href={notice.url}
+              target="_blank"
+              rel={linkRel}
+              className="sidebar-notice-highlight sidebar-notice-action-pill"
+              title={notice.title}
+            >
+              {notice.highlight}
+            </a>
+            <a
+              href={secondaryUrl}
+              target="_blank"
+              rel={linkRel}
+              className="sidebar-notice-paypal-pill"
+              title="Über PayPal.me unterstützen"
+            >
+              {secondaryLabel} <span className="sidebar-notice-arrow" aria-hidden="true">↗</span>
+            </a>
           </div>
         </div>
-        <div className="sidebar-notice-footer">
-          <strong className="sidebar-notice-highlight">{notice.highlight}</strong>
-          <span className="sidebar-notice-cta">
-            {notice.suffix || "Ansehen"} <span className="sidebar-notice-arrow" aria-hidden="true">→</span>
-          </span>
-        </div>
-      </a>
+      ) : (
+        <a
+          href={notice.url}
+          target="_blank"
+          rel={linkRel}
+          className="sidebar-notice-body"
+          title={notice.title}
+        >
+          {mainContent}
+          <div className="sidebar-notice-footer">
+            <strong className="sidebar-notice-highlight">{notice.highlight}</strong>
+            <span className="sidebar-notice-cta">
+              {notice.suffix || "Ansehen"} <span className="sidebar-notice-arrow" aria-hidden="true">→</span>
+            </span>
+          </div>
+        </a>
+      )}
     </aside>
   );
 }

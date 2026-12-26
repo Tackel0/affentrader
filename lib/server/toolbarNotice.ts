@@ -3,6 +3,8 @@ export type ToolbarNoticeIcon = "dot" | "feather" | "coffee";
 
 export interface ToolbarNoticeConfig {
   url: string;
+  secondaryUrl?: string;
+  secondaryLabel?: string;
   tag: string;
   lead: string;
   detail: string;
@@ -77,8 +79,13 @@ export function readToolbarNotice(
       ? parsed.icon
       : undefined;
 
+  const secondaryUrl = sanitizeHttpsUrl(parsed.secondaryUrl);
+  const secondaryLabel = cleanText(parsed.secondaryLabel, 30);
+
   return {
     url,
+    ...(secondaryUrl ? { secondaryUrl } : {}),
+    ...(secondaryUrl && secondaryLabel ? { secondaryLabel } : {}),
     tag: cleanText(parsed.tag, 24) || "Anzeige",
     lead: cleanText(parsed.lead, 60),
     detail: cleanText(parsed.detail, 60),

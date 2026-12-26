@@ -24,6 +24,7 @@ export function ChartToolbarOverflow({toggleSidebar, phone, tablet = false}:{
     openMainMenu: () => void;
     alertCount: number;
     supportUrl?: string;
+    paypalUrl?: string;
   };
 }){
   const [open,setOpen]=useState(false),ref=useDismiss(open,()=>setOpen(false));
@@ -63,20 +64,31 @@ export function ChartToolbarOverflow({toggleSidebar, phone, tablet = false}:{
             <span>Menü</span>
           </button>
         </div>
-        <a
-          className="phone-hub-coffee"
-          href={phone.supportUrl || "https://buymeacoffee.com/tackel"}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={()=>setOpen(false)}
-        >
-          <Coffee size={16} aria-hidden="true" />
-          <span className="phone-hub-coffee-label">Buy me a coffee</span>
-          <span className="phone-hub-coffee-cta">
-            Support
-            <ArrowUpRight size={13} aria-hidden="true" />
-          </span>
-        </a>
+        <div className="phone-hub-coffee" role="group" aria-label="Projekt unterstützen">
+          <a
+            className="phone-hub-coffee-link"
+            aria-label="Buy me a coffee"
+            href={phone.supportUrl || "https://buymeacoffee.com/tackel"}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={()=>setOpen(false)}
+          >
+            <Coffee size={15} aria-hidden="true" />
+            <span className="phone-hub-coffee-label">Coffee</span>
+            <ArrowUpRight size={12} aria-hidden="true" />
+          </a>
+          <span className="phone-hub-coffee-divider" aria-hidden="true" />
+          <a
+            className="phone-hub-paypal-cta"
+            href={phone.paypalUrl || "https://paypal.me/NiklasStehle"}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={()=>setOpen(false)}
+          >
+            PayPal
+            <ArrowUpRight size={12} aria-hidden="true" />
+          </a>
+        </div>
         <div className="phone-hub-sep" />
         <button type="button" onClick={()=>{setOpen(false);phone.showRanges();}}><CalendarDays size={18}/><span>Zeitraum und Zeitzone</span></button>
         {tradingButtons && <button type="button" aria-pressed={phone.tradingOpen} onClick={()=>{setOpen(false);phone.toggleTrading();}}>

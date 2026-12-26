@@ -2737,56 +2737,77 @@ body:has(.trading-app) {
 .phone-hub-coffee {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-height: 44px;
   margin: 0 10px 8px;
-  padding: 0 12px;
+  padding: 0 8px;
   border-radius: 12px;
   border: 1px solid rgba(251, 191, 36, 0.26);
   background: rgba(251, 191, 36, 0.07);
   color: var(--text);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  text-decoration: none;
   transition: background-color 140ms ease, border-color 140ms ease;
 }
-.phone-hub-coffee > svg {
+.phone-hub-coffee-link {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: 8px;
+}
+.phone-hub-coffee-link > svg:first-child {
   flex: none;
   color: #fbbf24;
 }
+.phone-hub-coffee-divider {
+  width: 1px;
+  height: 18px;
+  flex: none;
+  background: color-mix(in srgb, var(--border) 80%, transparent);
+}
 .phone-hub-coffee-label {
-  flex: 1 1 auto;
-  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.phone-hub-coffee-cta {
-  flex: none;
+.phone-hub-paypal-cta {
+  flex: 1 1 auto;
+  min-height: 36px;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(251, 191, 36, 0.14);
-  color: #fde68a;
-  font-size: 11px;
-  font-weight: 600;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
 }
-.phone-hub-coffee:active {
+.phone-hub-coffee-link:active {
   background: rgba(251, 191, 36, 0.14);
-  border-color: rgba(251, 191, 36, 0.42);
+}
+.phone-hub-paypal-cta:active {
+  background: rgba(56, 189, 248, 0.22);
 }
 [data-theme="light"] .phone-hub-coffee {
   border-color: rgba(180, 83, 9, 0.24);
   background: rgba(251, 191, 36, 0.12);
 }
-[data-theme="light"] .phone-hub-coffee > svg {
+[data-theme="light"] .phone-hub-coffee-link > svg:first-child {
   color: #b45309;
 }
-[data-theme="light"] .phone-hub-coffee-cta {
-  background: rgba(180, 83, 9, 0.12);
-  color: #92400e;
+[data-theme="light"] .phone-hub-paypal-cta {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0369a1;
 }
 .mobile-chart-controls .mobile-controls-component > .chart-type-host {
   display: flex;
@@ -8183,6 +8204,61 @@ body:has(.trading-app) {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.sidebar-notice-main-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.sidebar-notice-footer-dual {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.sidebar-notice-action-pill {
+  flex: 1 1 0;
+  justify-content: center;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-notice-paypal-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.sidebar-notice-paypal-pill:hover {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.56);
+  color: #bae6fd;
+}
+
+[data-theme="light"] .sidebar-notice-paypal-pill {
+  border-color: rgba(2, 132, 199, 0.32);
+  background: rgba(2, 132, 199, 0.1);
+  color: #0369a1;
+}
+
+[data-theme="light"] .sidebar-notice-paypal-pill:hover {
+  background: rgba(2, 132, 199, 0.18);
+  color: #075985;
 }
 
 .sidebar-notice-highlight {

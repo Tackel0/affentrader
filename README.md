@@ -15,6 +15,9 @@ A self-hosted charting workspace for crypto, stocks from 18 exchanges, tokenized
   <a href="https://buymeacoffee.com/tackel">
     <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Unterst%C3%BCtzen-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=111111" alt="Buy Me a Coffee – Projekt unterstützen" />
   </a>
+  <a href="https://paypal.me/NiklasStehle">
+    <img src="https://img.shields.io/badge/PayPal.me-NiklasStehle-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="Über PayPal.me unterstützen" />
+  </a>
 </p>
 
 > **Mobile Apps (iPhone &amp; Android):**

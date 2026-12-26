@@ -308,6 +308,7 @@ export function PhoneChartActions({
   deployment,
   phoneStatus,
   supportUrl,
+  paypalUrl,
 }: {
   drawingOpen: boolean;
   toggleDrawing: () => void;
@@ -325,6 +326,7 @@ export function PhoneChartActions({
   deployment?: ReactNode;
   phoneStatus: { label: string; description: string; connected: boolean };
   supportUrl?: string;
+  paypalUrl?: string;
 }) {
   const symbol = useChartStore((s) => s.symbol);
   const [ranges, setRanges] = useState(false);
@@ -381,6 +383,7 @@ export function PhoneChartActions({
         openMainMenu: () => setMenuOpen(true),
         alertCount,
         supportUrl,
+        paypalUrl,
       }} />
       {ranges && <Modal title="Zeitraum und Zeitzone" className="phone-action-sheet phone-range-dialog" onClose={() => setRanges(false)}>
         <RangeToolbar onRangeSelected={() => setRanges(false)} />
