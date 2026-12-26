@@ -13,6 +13,7 @@ import { detectPatterns, patternOverlays } from "@/lib/patterns";
 import {liquidationPrices} from "@/lib/trading/quotes";
 import { tradingOverlays } from "@/lib/trading/overlays";
 import { activeAccount, usePaperStore } from "@/stores/usePaperStore";
+import { useChallengeStore } from "@/stores/useChallengeStore";
 import { useStrategyStore } from "@/stores/useStrategyStore";
 import { strategyOverlays } from "@/lib/strategy/overlay";
 import type { CompareSeries, OHLCV } from "@/types/trading";
@@ -190,22 +191,38 @@ export function useOverlays(chart: Vela | null) {
     };
   }, [chart, symbol, timeframe, epoch, patternsOn, options]);
 
-  // Positions, working orders and fills of the paper account.
+  // Positions, working orders and fills of the active trading account (Paper, Replay, or WSB 100k Challenge).
   useEffect(() => {
     if (!chart) return;
+    const activeTradingState = () => {
+      const paper = usePaperStore.getState();
+      const challenge = useChallengeStore.getState();
+      const challengeActive =
+        paper.mode !== "replay" && challenge.tradingMode === "challenge" && Boolean(challenge.me);
+      return {
+        paper,
+        challengeActive,
+        account: challengeActive && challenge.me ? challenge.me.account : activeAccount(paper),
+        challengeMarks: challengeActive && challenge.me ? challenge.me.marks : undefined,
+      };
+    };
     const refresh = () => {
-      const state = usePaperStore.getState();
+      const { paper, challengeActive, account, challengeMarks } = activeTradingState();
       const symbolNow = useChartStore.getState().symbol;
-      setOverlay(
-        PRIMARY_CELL,
-        "trading",
-        tradingOverlays(activeAccount(state), symbolNow, state.mode==="live"?liquidationPrices(state.live,state.prices,state.liveBooks,state.liveSources)[symbolNow]:state.prices[symbolNow]),
-      );
+      const paperPrice =
+        paper.mode === "live"
+          ? liquidationPrices(paper.live, paper.prices, paper.liveBooks, paper.liveSources)[symbolNow]
+          : paper.prices[symbolNow];
+      const mark = paperPrice ?? (challengeActive ? challengeMarks?.[symbolNow] : undefined);
+      setOverlay(PRIMARY_CELL, "trading", tradingOverlays(account, symbolNow, mark));
     };
     refresh();
     let last = 0;
-    const expiry=setInterval(()=>{if(typeof document!=="undefined"&&document.hidden)return;if(activeAccount(usePaperStore.getState()).positions.some(p=>p.symbol===symbol))refresh();},1000);
-    const off = usePaperStore.subscribe((state, previous) => {
+    const expiry = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      if (activeTradingState().account.positions.some((p) => p.symbol === symbol)) refresh();
+    }, 1000);
+    const offPaper = usePaperStore.subscribe((state, previous) => {
       // Price ticks only matter for the P&L label, so they are throttled.
       const accountChanged =
         state.live !== previous.live || state.replay !== previous.replay || state.mode !== previous.mode;
@@ -215,8 +232,15 @@ export function useOverlays(chart: Vela | null) {
         refresh();
       }
     });
+    const offChallenge = useChallengeStore.subscribe((state, previous) => {
+      if (state.me !== previous.me || state.tradingMode !== previous.tradingMode) {
+        last = Date.now();
+        refresh();
+      }
+    });
     return () => {
-      off();
+      offPaper();
+      offChallenge();
       clearInterval(expiry);
       setOverlay(PRIMARY_CELL, "trading", []);
     };

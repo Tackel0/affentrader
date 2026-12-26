@@ -13,11 +13,49 @@ import type {
 } from "@/lib/challenge/types";
 
 const STORAGE_KEY = "affentrader-wsb-challenge-session";
+const MODE_KEY = "affentrader-wsb-challenge-mode";
 
 interface PersistedChallengeSession {
   token: string;
   redditUsername: string;
   tradingMode: "paper" | "challenge";
+}
+
+function consumeRedditHashToken(): string | null {
+  if (typeof window === "undefined") return null;
+  const hash = window.location.hash;
+  if (!hash || !hash.includes("reddit_token=")) return null;
+  const params = new URLSearchParams(hash.slice(1));
+  const raw = params.get("reddit_token")?.trim() ?? "";
+  if (raw.length < 16) return null;
+  try {
+    params.delete("reddit_token");
+    const nextHash = params.toString();
+    const cleanUrl = `${window.location.pathname}${window.location.search}${nextHash ? `#${nextHash}` : ""}`;
+    window.history.replaceState(window.history.state, "", cleanUrl);
+  } catch {
+    // ignore history restrictions
+  }
+  return raw;
+}
+
+function readStoredMode(): "paper" | "challenge" | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const v = window.localStorage.getItem(MODE_KEY);
+    return v === "challenge" || v === "paper" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredMode(mode: "paper" | "challenge") {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    // ignore
+  }
 }
 
 function readStoredSession(): PersistedChallengeSession | null {
@@ -64,6 +102,7 @@ export interface ChallengeStoreState {
   refresh: (options?: { silent?: boolean }) => Promise<ChallengeSnapshot | null>;
   join: (redditUsername: string) => Promise<{ ok: boolean; error?: string; restored?: boolean }>;
   restore: (token: string) => Promise<{ ok: boolean; error?: string }>;
+  verifyRedditBio: () => Promise<{ ok: boolean; error?: string }>;
   leaveLocal: () => void;
   executeAction: (
     action: ChallengeOrderAction,
@@ -100,24 +139,37 @@ export const useChallengeStore = create<ChallengeStoreState>((set, get) => ({
   error: null,
 
   hydrate: () => {
+    const hashToken = consumeRedditHashToken();
+    if (hashToken) {
+      writeStoredSession({ token: hashToken, redditUsername: "", tradingMode: "challenge" });
+      writeStoredMode("challenge");
+      set({
+        hydrated: true,
+        token: hashToken,
+        tradingMode: "challenge",
+      });
+      return;
+    }
     if (get().hydrated) return;
     const saved = readStoredSession();
+    const savedMode = readStoredMode();
     if (saved) {
       set({
         hydrated: true,
         token: saved.token,
         redditUsername: saved.redditUsername || null,
-        tradingMode: saved.tradingMode,
+        tradingMode: savedMode ?? saved.tradingMode,
       });
     } else {
-      set({ hydrated: true });
+      set({ hydrated: true, ...(savedMode ? { tradingMode: savedMode } : {}) });
     }
   },
 
   setTradingMode: (mode) => {
     const state = get();
-    const nextMode = mode === "challenge" && !state.token ? "paper" : mode;
+    const nextMode = mode === "challenge" && !state.token && !state.me ? "paper" : mode;
     set({ tradingMode: nextMode });
+    writeStoredMode(nextMode);
     if (state.token) {
       writeStoredSession({
         token: state.token,
@@ -146,13 +198,21 @@ export const useChallengeStore = create<ChallengeStoreState>((set, get) => ({
       const snapshot = data as ChallengeSnapshot;
       const nextUsername = snapshot.me?.redditUsername ?? get().redditUsername;
       const tokenStillValid = Boolean(!token || snapshot.me);
+      const hasSession = Boolean(snapshot.me);
+      // If this device just discovered an account-bound Challenge with open positions and no explicit mode choice yet,
+      // activate Challenge mode automatically so open positions appear on the chart immediately.
+      const explicitMode = readStoredMode();
+      let nextMode = hasSession ? get().tradingMode : "paper";
+      if (hasSession && !explicitMode && (snapshot.me?.account.positions.length ?? 0) > 0) {
+        nextMode = "challenge";
+      }
       if (token && !tokenStillValid) {
         writeStoredSession(null);
       } else if (token && nextUsername) {
         writeStoredSession({
           token,
           redditUsername: nextUsername,
-          tradingMode: get().tradingMode,
+          tradingMode: nextMode,
         });
       }
       set({
@@ -161,8 +221,8 @@ export const useChallengeStore = create<ChallengeStoreState>((set, get) => ({
         leaderboard: snapshot.leaderboard,
         me: snapshot.me,
         token: tokenStillValid ? token : null,
-        redditUsername: tokenStillValid ? nextUsername : null,
-        tradingMode: tokenStillValid ? get().tradingMode : "paper",
+        redditUsername: hasSession ? nextUsername : null,
+        tradingMode: nextMode,
         loading: false,
         error: null,
       });
@@ -255,8 +315,43 @@ export const useChallengeStore = create<ChallengeStoreState>((set, get) => ({
     }
   },
 
+  verifyRedditBio: async () => {
+    const token = get().token;
+    set({ submitting: true, error: null });
+    try {
+      const headers: HeadersInit = {};
+      if (token) headers["x-challenge-token"] = token;
+      const res = await fetch("/api/challenge/verify", {
+        method: "POST",
+        headers,
+      });
+      const data = (await res.json().catch(() => ({}))) as Partial<ChallengeSnapshot> & {
+        error?: string;
+      };
+      if (!res.ok || !data.me) {
+        const errMsg = data.error ?? "Verifizierung fehlgeschlagen.";
+        set({ submitting: false, error: errMsg });
+        return { ok: false, error: errMsg };
+      }
+      set({
+        challenge: data.challenge ?? get().challenge,
+        summary: data.summary ?? get().summary,
+        leaderboard: data.leaderboard ?? get().leaderboard,
+        me: data.me,
+        submitting: false,
+        error: null,
+      });
+      return { ok: true };
+    } catch {
+      const errMsg = "Netzwerkfehler bei der Verifizierung.";
+      set({ submitting: false, error: errMsg });
+      return { ok: false, error: errMsg };
+    }
+  },
+
   leaveLocal: () => {
     writeStoredSession(null);
+    writeStoredMode("paper");
     set({
       token: null,
       redditUsername: null,
@@ -268,17 +363,17 @@ export const useChallengeStore = create<ChallengeStoreState>((set, get) => ({
 
   executeAction: async (action) => {
     const token = get().token;
-    if (!token) {
+    const hasSession = Boolean(token || get().me);
+    if (!hasSession) {
       return { ok: false, error: "Bitte zuerst mit deinem Reddit-Usernamen teilnehmen." };
     }
     set({ submitting: true, error: null });
     try {
+      const headers: HeadersInit = { "Content-Type": "application/json" };
+      if (token) headers["x-challenge-token"] = token;
       const res = await fetch("/api/challenge/order", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-challenge-token": token,
-        },
+        headers,
         body: JSON.stringify(action),
       });
       const data = (await res.json().catch(() => ({}))) as Partial<ChallengeOrderResponse> & {

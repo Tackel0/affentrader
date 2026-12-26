@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { ACCOUNT_COOKIE, readAccountSession } from "@/lib/server/accounts";
 import { isSameOriginRequest } from "@/lib/server/security";
 import { ChallengeError, getChallengeService } from "@/lib/server/challenge";
 
@@ -11,7 +12,7 @@ function clientIp(request: Request): string {
   return request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   if (!isSameOriginRequest(request, { allowMissingOrigin: false })) {
     return NextResponse.json({ error: "Ungültige Anfrage-Herkunft." }, { status: 403 });
   }
@@ -22,10 +23,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Ungültiges JSON-Format." }, { status: 400 });
   }
   try {
+    const account = await readAccountSession(request.cookies.get(ACCOUNT_COOKIE)?.value).catch(() => null);
     const result = await getChallengeService().joinOrRestore({
       redditUsername: typeof body.redditUsername === "string" ? body.redditUsername : undefined,
       token: typeof body.token === "string" ? body.token : undefined,
       ip: clientIp(request),
+      accountId: account?.id ?? null,
     });
     return NextResponse.json(result, {
       status: result.restored ? 200 : 201,

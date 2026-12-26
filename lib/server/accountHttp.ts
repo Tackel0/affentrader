@@ -1,6 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ACCOUNT_SCOPE_COOKIE } from "@/lib/accountScope";
-import { ACCOUNT_COOKIE, AccountError, changeAccountPassword, createAccountSession, createPasswordAccount, loginPasswordAccount, readAccountSession, revokeAccountSession, revokeOtherAccountSessions, type Account } from "./accounts";
+import {
+  ACCOUNT_COOKIE,
+  AccountError,
+  changeAccountPassword,
+  createAccountSession,
+  createPasswordAccount,
+  createPasswordResetToken,
+  loginPasswordAccount,
+  normalizeAccountEmail,
+  readAccountSession,
+  resetAccountPasswordWithToken,
+  revokeAccountSession,
+  revokeOtherAccountSessions,
+  type Account,
+} from "./accounts";
+import { buildPasswordResetEmailContent, isTransactionalEmailConfigured, sendTransactionalEmail } from "./feedbackEmail";
 import { isSameOriginRequest } from "./security";
 import { matchesSitePassword, safeReturnPath, SESSION_SECONDS, SITE_COOKIE, siteAccessConfig, sitePasswordRequired, takeLoginAttempt } from "./siteAccess";
 import { accountOverviewPage, siteLoginPage, type SignInMode } from "./siteLoginPage";
@@ -83,7 +98,8 @@ async function readAccountForm(request: NextRequest) {
 export async function passwordAccountForm(request: NextRequest, mode: Extract<SignInMode, "account" | "register">) {
   let next = "/";
   const passwordGate = sitePasswordRequired();
-  const failure = (status: number, message: string) => accountHtml(siteLoginPage(next, message, mode, Boolean(googleSettings()), passwordGate), status);
+  const failure = (status: number, message: string) =>
+    accountHtml(siteLoginPage(next, message, mode, Boolean(googleSettings()), passwordGate), status);
   const config = passwordGate ? siteAccessConfig() : null;
   if (passwordGate && !config) return failure(503, "Der Workspace-Zugang ist noch nicht eingerichtet.");
   if (!isSameOriginRequest(request, { allowMissingOrigin: false, fallbackHost: request.nextUrl.host })) return failure(403, "Öffne die Anmeldung auf diesem Workspace erneut.");
@@ -127,5 +143,87 @@ export async function accountSecurityForm(request: NextRequest, action: "passwor
     return accountSessionResponse(request, changed.user, changed.token, "/konto?updated=password");
   } catch (error) {
     return error instanceof AccountError ? failure(error.status, error.message) : failure(503, "Die Änderung konnte gerade nicht gespeichert werden.");
+  }
+}
+
+export async function forgotPasswordForm(request: NextRequest) {
+  let next = "/";
+  const passwordGate = sitePasswordRequired();
+  const google = Boolean(googleSettings());
+  const renderForgot = (status: number, error = "", notice = "") =>
+    accountHtml(siteLoginPage(next, error, "forgot", google, passwordGate, { notice }), status);
+  if (!isSameOriginRequest(request, { allowMissingOrigin: false, fallbackHost: request.nextUrl.host })) {
+    return renderForgot(403, "Öffne die Seite bitte erneut.");
+  }
+  if (!takeLoginAttempt()) {
+    return renderForgot(429, "Zu viele Anfragen. Bitte warte eine Minute.");
+  }
+  if (!isTransactionalEmailConfigured()) {
+    return renderForgot(503, "Der E-Mail-Versand ist auf dieser Instanz noch nicht eingerichtet.");
+  }
+  try {
+    const form = await readAccountForm(request);
+    next = safeReturnPath(form.get("next"));
+    const email = normalizeAccountEmail(form.get("email"));
+    if (!email) {
+      return renderForgot(400, "Bitte gib eine gültige E-Mail-Adresse ein.");
+    }
+    const issued = await createPasswordResetToken(email);
+    if (issued) {
+      const origin = accountOrigin(request);
+      const resetUrl = `${origin}/login?${new URLSearchParams({ mode: "reset", token: issued.token, next })}`;
+      const content = buildPasswordResetEmailContent({ email: issued.email, resetUrl, expiresMinutes: 30 });
+      const delivery = await sendTransactionalEmail({
+        to: issued.email,
+        subject: content.subject,
+        plainText: content.plainText,
+        html: content.html,
+      });
+      if (!delivery.sent) {
+        console.error("[account] password reset email failed", delivery.error);
+        return renderForgot(503, "Die Wiederherstellungs-E-Mail konnte gerade nicht versendet werden. Bitte versuche es in Kürze erneut.");
+      }
+    }
+    return renderForgot(
+      200,
+      "",
+      "Falls ein Konto mit dieser E-Mail existiert, haben wir dir gerade einen Link zum Zurücksetzen geschickt (30 Minuten gültig). Prüfe ggf. auch deinen Spam-Ordner.",
+    );
+  } catch (error) {
+    return error instanceof AccountError
+      ? renderForgot(error.status, error.message)
+      : renderForgot(503, "Die Anfrage konnte gerade nicht verarbeitet werden.");
+  }
+}
+
+export async function resetPasswordForm(request: NextRequest) {
+  let next = "/";
+  let token = "";
+  const passwordGate = sitePasswordRequired();
+  const google = Boolean(googleSettings());
+  const renderReset = (status: number, error: string) =>
+    accountHtml(siteLoginPage(next, error, "reset", google, passwordGate, { resetToken: token }), status);
+  if (!isSameOriginRequest(request, { allowMissingOrigin: false, fallbackHost: request.nextUrl.host })) {
+    return renderReset(403, "Öffne den Wiederherstellungs-Link bitte erneut.");
+  }
+  if (!takeLoginAttempt()) {
+    return renderReset(429, "Zu viele Versuche. Bitte warte eine Minute.");
+  }
+  try {
+    const form = await readAccountForm(request);
+    next = safeReturnPath(form.get("next"));
+    token = (form.get("token") ?? "").trim();
+    const password = form.get("password") ?? "";
+    const confirm = form.get("confirm") ?? "";
+    if (password !== confirm) {
+      return renderReset(400, "Die beiden Passwörter stimmen nicht überein.");
+    }
+    const result = await resetAccountPasswordWithToken(token, password);
+    await revokeAccountSession(request.cookies.get(ACCOUNT_COOKIE)?.value);
+    return accountSessionResponse(request, result.user, result.token, "/konto?updated=reset");
+  } catch (error) {
+    return error instanceof AccountError
+      ? renderReset(error.status, error.message)
+      : renderReset(503, "Das Passwort konnte gerade nicht zurückgesetzt werden.");
   }
 }

@@ -42,6 +42,10 @@ export interface ChallengeParticipantRecord {
   redditUsername: string;
   usernameLower: string;
   tokenHash: string;
+  accountId?: string;
+  redditVerified?: boolean;
+  verifiedMethod?: "oauth" | "bio";
+  verificationCode?: string;
   joinedAt: string;
   lastTradeAt: string | null;
   account: Account;
@@ -73,15 +77,49 @@ const MAX_PARTICIPANTS = 2_500;
 const JOIN_RATE_WINDOW_MS = 60 * 60_000;
 const JOIN_RATE_MAX_PER_IP = 5;
 
-const CHALLENGE_META: ChallengeMeta = {
-  id: CHALLENGE_ID,
-  title: CHALLENGE_TITLE,
-  subreddit: CHALLENGE_SUBREDDIT,
-  initialBalance: CHALLENGE_INITIAL_BALANCE,
-  leverage: CHALLENGE_LEVERAGE,
-  feeRate: CHALLENGE_FEE_RATE,
-  slippageBps: CHALLENGE_SLIPPAGE_BPS,
-};
+export function redditOAuthSettings(env: NodeJS.ProcessEnv = process.env) {
+  const clientId = env.AFFENTRADER_REDDIT_CLIENT_ID?.trim();
+  const clientSecret = env.AFFENTRADER_REDDIT_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) return null;
+  const configuredRedirect = env.AFFENTRADER_REDDIT_REDIRECT_URI?.trim();
+  if (configuredRedirect) {
+    try {
+      const redirect = new URL(configuredRedirect);
+      if (
+        (redirect.protocol !== "https:" &&
+          !(redirect.protocol === "http:" && ["localhost", "127.0.0.1"].includes(redirect.hostname))) ||
+        redirect.pathname !== "/api/challenge/reddit/callback" ||
+        redirect.username ||
+        redirect.password ||
+        redirect.search ||
+        redirect.hash
+      ) {
+        return null;
+      }
+      return { clientId, clientSecret, redirect };
+    } catch {
+      return null;
+    }
+  }
+  return { clientId, clientSecret, redirect: null };
+}
+
+function challengeMeta(): ChallengeMeta {
+  return {
+    id: CHALLENGE_ID,
+    title: CHALLENGE_TITLE,
+    subreddit: CHALLENGE_SUBREDDIT,
+    initialBalance: CHALLENGE_INITIAL_BALANCE,
+    leverage: CHALLENGE_LEVERAGE,
+    feeRate: CHALLENGE_FEE_RATE,
+    slippageBps: CHALLENGE_SLIPPAGE_BPS,
+    redditOAuthEnabled: Boolean(redditOAuthSettings()),
+  };
+}
+
+function makeVerificationCode(id: string): string {
+  return `TL-${createHash("sha256").update(`wsb-bio-v1:${id}`).digest("hex").slice(0, 6).toUpperCase()}`;
+}
 
 function hashToken(raw: string): string {
   return createHash("sha256").update(`wsb-challenge:v1:${raw.trim()}`).digest("hex");
@@ -185,6 +223,7 @@ function buildLeaderboard(
 
     rows.push({
       redditUsername: participant.redditUsername,
+      redditVerified: Boolean(participant.redditVerified),
       equity: Number(stats.equity.toFixed(2)),
       returnPct: Number(stats.returnPercent.toFixed(2)),
       realizedPnl: Number(stats.realized.toFixed(2)),
@@ -245,6 +284,12 @@ function buildMeState(
     leaderboard.length;
   return {
     redditUsername: participant.redditUsername,
+    redditVerified: Boolean(participant.redditVerified),
+    ...(participant.verifiedMethod ? { verifiedMethod: participant.verifiedMethod } : {}),
+    ...(!participant.redditVerified
+      ? { verificationCode: participant.verificationCode ?? makeVerificationCode(participant.id) }
+      : {}),
+    accountBound: Boolean(participant.accountId),
     joinedAt: participant.joinedAt,
     rank,
     equity: Number(stats.equity.toFixed(2)),
@@ -343,7 +388,20 @@ export class ChallengeService {
     return null;
   }
 
-  async getSnapshot(rawToken?: string | null): Promise<ChallengeSnapshot> {
+  private findParticipant(
+    participants: readonly ChallengeParticipantRecord[],
+    rawToken: string | null | undefined,
+    accountId?: string | null,
+  ): ChallengeParticipantRecord | null {
+    const byToken = this.findByToken(participants, rawToken);
+    if (byToken) return byToken;
+    if (accountId && accountId.trim().length > 0) {
+      return participants.find((p) => p.accountId === accountId) ?? null;
+    }
+    return null;
+  }
+
+  async getSnapshot(rawToken?: string | null, accountId?: string | null): Promise<ChallengeSnapshot> {
     let db = await this.store.read();
     const symbols = new Set<string>();
     for (const p of db.participants) {
@@ -353,19 +411,35 @@ export class ChallengeService {
       symbols.size > 0 ? await this.priceResolver([...symbols], { ttlMs: 12_000 }) : {};
 
     // Trigger any resting limit / stop / TP / SL orders that crossed live market prices
+    // and bind an existing token-based participant to the signed-in account automatically.
     const now = Date.now();
     const hasWorking = db.participants.some((p) =>
       p.account.orders.some((o) => o.status === "working" && o.symbol in livePrices),
     );
-    if (hasWorking) {
+    const matchedByToken = this.findByToken(db.participants, rawToken);
+    const shouldBindAccount = Boolean(
+      accountId &&
+        matchedByToken &&
+        !matchedByToken.accountId &&
+        !db.participants.some((p) => p.accountId === accountId),
+    );
+    if (hasWorking || shouldBindAccount) {
       db = await this.store.update((draft) => {
-        for (const p of draft.participants) {
-          const prevFills = p.account.fills.length;
-          const evaluated = evaluateWorkingOrders(p.account, livePrices, now);
-          if (evaluated.changed) {
-            p.account = evaluated.account;
-            if (p.account.fills.length > prevFills) {
-              p.lastTradeAt = new Date(now).toISOString();
+        if (shouldBindAccount && accountId) {
+          const target = this.findByToken(draft.participants, rawToken);
+          if (target && !target.accountId && !draft.participants.some((p) => p.accountId === accountId)) {
+            target.accountId = accountId;
+          }
+        }
+        if (hasWorking) {
+          for (const p of draft.participants) {
+            const prevFills = p.account.fills.length;
+            const evaluated = evaluateWorkingOrders(p.account, livePrices, now);
+            if (evaluated.changed) {
+              p.account = evaluated.account;
+              if (p.account.fills.length > prevFills) {
+                p.lastTradeAt = new Date(now).toISOString();
+              }
             }
           }
         }
@@ -373,9 +447,9 @@ export class ChallengeService {
     }
 
     const { leaderboard, summary } = buildLeaderboard(db.participants, livePrices);
-    const meRecord = this.findByToken(db.participants, rawToken);
+    const meRecord = this.findParticipant(db.participants, rawToken, accountId);
     return {
-      challenge: CHALLENGE_META,
+      challenge: challengeMeta(),
       summary,
       leaderboard,
       me: meRecord ? buildMeState(meRecord, leaderboard, livePrices) : null,
@@ -386,10 +460,11 @@ export class ChallengeService {
     redditUsername?: string;
     token?: string;
     ip?: string;
+    accountId?: string | null;
   }): Promise<ChallengeJoinResponse> {
     if (input.token && input.token.trim().length >= 16) {
       const cleanToken = input.token.trim();
-      const snapshot = await this.getSnapshot(cleanToken);
+      const snapshot = await this.getSnapshot(cleanToken, input.accountId);
       if (!snapshot.me) {
         throw new ChallengeError("Zugangs-Code wurde nicht gefunden. Bitte prüfen.", 404);
       }
@@ -418,24 +493,37 @@ export class ChallengeService {
       if (draft.participants.length >= MAX_PARTICIPANTS) {
         throw new ChallengeError("Die maximale Teilnehmerzahl dieser Saison ist erreicht.", 409);
       }
+      if (input.accountId) {
+        const existingForAccount = draft.participants.find((p) => p.accountId === input.accountId);
+        if (existingForAccount) {
+          throw new ChallengeError(
+            `Dein AffenTerminal-Konto nimmt bereits als u/${existingForAccount.redditUsername} teil.`,
+            409,
+          );
+        }
+      }
       if (draft.participants.some((p) => p.usernameLower === lower)) {
         throw new ChallengeError(
-          `u/${cleanName} ist bereits in der Challenge registriert. Nutze deinen Zugangs-Code zum Anmelden.`,
+          `u/${cleanName} ist bereits in der Challenge registriert. Nutze deinen Zugangs-Code oder melde dich mit deinem verknüpften Konto an.`,
           409,
         );
       }
+      const id = randomBytes(8).toString("hex");
       draft.participants.push({
-        id: randomBytes(8).toString("hex"),
+        id,
         redditUsername: cleanName,
         usernameLower: lower,
         tokenHash,
+        ...(input.accountId ? { accountId: input.accountId } : {}),
+        redditVerified: false,
+        verificationCode: makeVerificationCode(id),
         joinedAt: nowIso,
         lastTradeAt: null,
         account: createChallengeAccount(),
       });
     });
 
-    const snapshot = await this.getSnapshot(rawToken);
+    const snapshot = await this.getSnapshot(rawToken, input.accountId);
     return {
       ...snapshot,
       token: rawToken,
@@ -443,12 +531,164 @@ export class ChallengeService {
     };
   }
 
+  /**
+   * Cryptographically verified Reddit OAuth join/reclaim.
+   * Prevents squatting: if an unverified user claimed the same Reddit username earlier,
+   * the verified Reddit owner reclaims u/<name> cleanly.
+   */
+  async joinOrVerifyViaRedditOAuth(input: {
+    redditUsername: string;
+    accountId?: string | null;
+  }): Promise<ChallengeJoinResponse> {
+    const cleanName = normalizeRedditUsername(input.redditUsername);
+    if (!isValidRedditUsername(cleanName)) {
+      throw new ChallengeError("Reddit hat keinen gültigen Benutzernamen geliefert.", 400);
+    }
+    const lower = cleanName.toLowerCase();
+    const rawToken = randomBytes(24).toString("base64url");
+    const tokenHash = hashToken(rawToken);
+    const nowIso = new Date().toISOString();
+    let restored = false;
+
+    await this.store.update((draft) => {
+      const existingByName = draft.participants.find((p) => p.usernameLower === lower);
+      const existingByAccount = input.accountId
+        ? draft.participants.find((p) => p.accountId === input.accountId)
+        : undefined;
+
+      if (existingByName) {
+        const ownedBySameUser =
+          Boolean(existingByName.redditVerified) ||
+          (Boolean(input.accountId) && existingByName.accountId === input.accountId);
+        if (ownedBySameUser) {
+          existingByName.redditUsername = cleanName;
+          existingByName.redditVerified = true;
+          existingByName.verifiedMethod = "oauth";
+          existingByName.tokenHash = tokenHash;
+          if (input.accountId && !existingByName.accountId && !existingByAccount) {
+            existingByName.accountId = input.accountId;
+          }
+          restored = true;
+          return;
+        }
+        // Unverified squatter: reclaim u/<name> for the real Reddit owner.
+        const hasActivity = existingByName.account.fills.length > 0 || existingByName.account.positions.length > 0;
+        if (hasActivity) {
+          const fallbackName = `${existingByName.redditUsername.slice(0, 12)}_${existingByName.id.slice(0, 4)}`;
+          existingByName.redditUsername = fallbackName;
+          existingByName.usernameLower = fallbackName.toLowerCase();
+        } else {
+          draft.participants = draft.participants.filter((p) => p.id !== existingByName.id);
+        }
+      }
+
+      // If this signed-in account already had an unverified entry, upgrade it to the verified Reddit name.
+      if (existingByAccount && !existingByAccount.redditVerified) {
+        existingByAccount.redditUsername = cleanName;
+        existingByAccount.usernameLower = lower;
+        existingByAccount.redditVerified = true;
+        existingByAccount.verifiedMethod = "oauth";
+        existingByAccount.tokenHash = tokenHash;
+        restored = true;
+        return;
+      }
+
+      if (draft.participants.length >= MAX_PARTICIPANTS) {
+        throw new ChallengeError("Die maximale Teilnehmerzahl dieser Saison ist erreicht.", 409);
+      }
+      const id = randomBytes(8).toString("hex");
+      draft.participants.push({
+        id,
+        redditUsername: cleanName,
+        usernameLower: lower,
+        tokenHash,
+        ...(input.accountId && !existingByAccount ? { accountId: input.accountId } : {}),
+        redditVerified: true,
+        verifiedMethod: "oauth",
+        joinedAt: nowIso,
+        lastTradeAt: null,
+        account: createChallengeAccount(),
+      });
+    });
+
+    const snapshot = await this.getSnapshot(rawToken, input.accountId);
+    return {
+      ...snapshot,
+      token: rawToken,
+      restored,
+    };
+  }
+
+  /** Zero-API-key ownership check: verifies the participant's code in their public Reddit profile bio. */
+  async verifyRedditBio(input: {
+    rawToken?: string | null;
+    accountId?: string | null;
+    fetcher?: typeof fetch;
+  }): Promise<ChallengeSnapshot> {
+    const db = await this.store.read();
+    const record = this.findParticipant(db.participants, input.rawToken, input.accountId);
+    if (!record) {
+      throw new ChallengeError("Challenge-Sitzung nicht gefunden.", 401);
+    }
+    if (record.redditVerified) {
+      return this.getSnapshot(input.rawToken, input.accountId);
+    }
+    const code = (record.verificationCode ?? makeVerificationCode(record.id)).toUpperCase();
+    const fetcher = input.fetcher ?? fetch;
+    let res: Response;
+    try {
+      res = await fetcher(
+        `https://www.reddit.com/user/${encodeURIComponent(record.redditUsername)}/about.json`,
+        {
+          headers: {
+            "User-Agent": "AffenTerminal/1.0 (+https://tradinglook.de)",
+            Accept: "application/json",
+          },
+          cache: "no-store",
+          signal: AbortSignal.timeout(8_000),
+        },
+      );
+    } catch {
+      throw new ChallengeError("Reddit-Profil konnte gerade nicht abgerufen werden. Bitte kurz erneut versuchen.", 503);
+    }
+    if (res.status === 404) {
+      throw new ChallengeError(`Der Reddit-Account u/${record.redditUsername} wurde auf Reddit nicht gefunden.`, 404);
+    }
+    if (!res.ok) {
+      throw new ChallengeError("Reddit blockiert gerade die Profilabfrage. Nutze alternativ Reddit-OAuth oder versuche es später erneut.", 503);
+    }
+    const json = (await res.json().catch(() => null)) as {
+      data?: {
+        name?: string;
+        subreddit?: { public_description?: string; title?: string };
+      };
+    } | null;
+    const bio = `${json?.data?.subreddit?.public_description ?? ""}\n${json?.data?.subreddit?.title ?? ""}`.toUpperCase();
+    if (!bio.includes(code)) {
+      throw new ChallengeError(
+        `Code ${code} wurde in der Profilbeschreibung von u/${record.redditUsername} noch nicht gefunden. Bitte speichern und 10 Sekunden warten.`,
+        400,
+      );
+    }
+    await this.store.update((draft) => {
+      const target = draft.participants.find((p) => p.id === record.id);
+      if (!target) return;
+      target.redditVerified = true;
+      target.verifiedMethod = "bio";
+      if (json?.data?.name && json.data.name.toLowerCase() === target.usernameLower) {
+        target.redditUsername = json.data.name;
+      }
+    });
+    return this.getSnapshot(input.rawToken, input.accountId);
+  }
+
   async executeOrderAction(
     rawToken: string | null | undefined,
     action: ChallengeOrderAction,
+    accountId?: string | null,
   ): Promise<ChallengeOrderResponse> {
     const initialDb = await this.store.read();
-    const current = this.findByToken(initialDb.participants, rawToken);
+    const current = this.findParticipant(initialDb.participants, rawToken, accountId);
     if (!current) {
       throw new ChallengeError(
         "Challenge-Sitzung ungültig. Bitte melde dich mit deinem Reddit-Usernamen oder Zugangs-Code an.",
@@ -497,7 +737,7 @@ export class ChallengeService {
     let updatedParticipant: ChallengeParticipantRecord | null = null;
 
     const updatedDb = await this.store.update((draft) => {
-      const record = this.findByToken(draft.participants, rawToken);
+      const record = this.findParticipant(draft.participants, rawToken, accountId);
       if (!record) {
         throw new ChallengeError("Challenge-Sitzung nicht mehr vorhanden.", 401);
       }
@@ -559,7 +799,7 @@ export class ChallengeService {
     });
 
     const { leaderboard, summary } = buildLeaderboard(updatedDb.participants, livePrices);
-    const meRecord = updatedParticipant ?? this.findByToken(updatedDb.participants, rawToken);
+    const meRecord = updatedParticipant ?? this.findParticipant(updatedDb.participants, rawToken, accountId);
     if (!meRecord) {
       throw new ChallengeError("Teilnehmerkonto konnte nicht geladen werden.", 500);
     }

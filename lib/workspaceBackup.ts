@@ -8,12 +8,34 @@ import { useStrategyStore } from "@/stores/useStrategyStore";
 import { editAlerts, browserAlertOwner } from "@/lib/alerts/browserOwnership";
 import { shallow } from "zustand/vanilla/shallow";
 import { useSetupJournal } from "@/stores/useSetupJournal";
+import { usePaperStore } from "@/stores/usePaperStore";
+import { DEFAULT_ACCOUNT, type Account as PaperAccount } from "@/lib/trading/broker";
 import { accountScopedName, readWorkspaceProfile, workspaceProfile } from "@/lib/accountScope";
+
+function isNonDefaultPaperAccount(account: PaperAccount): boolean {
+  return (
+    account.positions.length > 0 ||
+    account.orders.length > 0 ||
+    account.fills.length > 0 ||
+    account.equity.length > 0 ||
+    account.seq > 0 ||
+    account.initialBalance !== DEFAULT_ACCOUNT.initialBalance ||
+    account.cash !== DEFAULT_ACCOUNT.cash ||
+    account.leverage !== DEFAULT_ACCOUNT.leverage ||
+    account.feeRate !== DEFAULT_ACCOUNT.feeRate ||
+    account.slippageBps !== DEFAULT_ACCOUNT.slippageBps
+  );
+}
 
 /** Observe changes only while the sync dialog is open. The snapshot filters market updates. */
 export function subscribeWorkspace(notify: () => void) {
   const stores = [useChartStore, useWatchlistStore, useAlertStore, useWorkspaceStore, useStrategyStore, useSetupJournal];
   const unsubscribe = stores.map(store => store.subscribe(notify));
+  unsubscribe.push(
+    usePaperStore.subscribe((next, previous) => {
+      if (next.live !== previous.live) notify();
+    }),
+  );
   return () => { for (const stop of unsubscribe) stop(); };
 }
 
@@ -66,6 +88,7 @@ function readBackupState() {
     },
     strategy: { document: useStrategyStore.getState().document },
     setups: { records: useSetupJournal.getState().records },
+    paper: usePaperStore.getState().live,
     premium: {
       theme: premium.theme,
       layout: premium.layout,
@@ -105,6 +128,7 @@ function buildBackup(state: BackupState): WorkspaceBackup {
     },
     strategy: { version: 0, state: state.strategy },
     setups: { version: 0, state: state.setups },
+    ...(isNonDefaultPaperAccount(state.paper) ? { paper: { version: 1, state: { live: state.paper } } } : {}),
     premium: { version: 0, state: state.premium },
   };
 }
@@ -118,6 +142,7 @@ export function createWorkspaceBackup(): WorkspaceBackup {
 const backupStorage = {
   chart: "affentrader-chart-v1", watchlists: "affentrader-watchlists-v1", alerts: "affentrader-alerts-v1",
   premium: "affentrader-premium-v1", strategy: "affentrader-strategy-v1", setups: "affentrader-setups-v1",
+  paper: "affentrader-paper-v1",
 } as const;
 
 export async function restoreWorkspace(

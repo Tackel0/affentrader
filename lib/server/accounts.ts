@@ -11,6 +11,7 @@ interface Entry {
   passwordHash?: string;
   googleSubject?: string;
   sessions: { hash: string; expires: number }[];
+  resetTokens?: { hash: string; expires: number }[];
 }
 interface Directory { accounts: Entry[] }
 const globalScope = globalThis as typeof globalThis & { affentraderAccountDirectories?: Map<string, JsonStore<Directory>> };
@@ -160,6 +161,76 @@ export async function revokeOtherAccountSessions(token: string) {
     if (!entry) throw new AccountError(401, "Melde dich für diese Änderung neu an.");
     entry.sessions = entry.sessions.filter(session => session.hash === hash);
   });
+}
+
+export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+
+export async function createPasswordResetToken(
+  email: string,
+  now = Date.now(),
+): Promise<{ email: string; token: string } | null> {
+  const normalized = normalizeAccountEmail(email);
+  if (!normalized) return null;
+  let issued: { email: string; token: string } | null = null;
+  await directory().update(state => {
+    const entry = state.accounts.find(row => row.email === normalized);
+    if (!entry) return;
+    const token = `${entry.id}.${randomBytes(32).toString("hex")}`;
+    const record = { hash: digest(token), expires: now + PASSWORD_RESET_TTL_MS };
+    const active = (entry.resetTokens ?? []).filter(item => item.expires > now);
+    entry.resetTokens = [record, ...active].slice(0, 3);
+    issued = { email: entry.email, token };
+  });
+  return issued;
+}
+
+function entryForResetToken(state: Directory, token: string | undefined, now: number): Entry | null {
+  if (!token || !sessionPattern.test(token)) return null;
+  const entry = state.accounts.find(row => row.id === token.slice(0, 32));
+  if (!entry?.resetTokens?.length) return null;
+  const hash = digest(token);
+  const hashBuf = Buffer.from(hash, "hex");
+  return entry.resetTokens.some(
+    item => item.expires > now && item.hash.length === hash.length && timingSafeEqual(Buffer.from(item.hash, "hex"), hashBuf),
+  )
+    ? entry
+    : null;
+}
+
+export async function validatePasswordResetToken(
+  token: string | undefined,
+  now = Date.now(),
+): Promise<{ email: string } | null> {
+  const entry = entryForResetToken(await directory().read(), token, now);
+  return entry ? { email: entry.email } : null;
+}
+
+export async function resetAccountPasswordWithToken(
+  token: string,
+  nextPassword: string,
+  now = Date.now(),
+): Promise<{ user: Account; token: string }> {
+  if (!acceptablePassword(nextPassword)) {
+    throw new AccountError(400, "Das neue Passwort muss mindestens 10 Zeichen lang sein.");
+  }
+  const existing = entryForResetToken(await directory().read(), token, now);
+  if (!existing) {
+    throw new AccountError(400, "Der Wiederherstellungs-Link ist ungültig oder abgelaufen. Bitte fordere einen neuen Link an.");
+  }
+  const passwordHash = await newPasswordHash(nextPassword);
+  const fresh = mintSession(existing.id, now);
+  let updated!: Account;
+  await directory().update(state => {
+    const entry = entryForResetToken(state, token, now);
+    if (!entry) {
+      throw new AccountError(400, "Der Wiederherstellungs-Link ist ungültig oder abgelaufen. Bitte fordere einen neuen Link an.");
+    }
+    entry.passwordHash = passwordHash;
+    entry.resetTokens = [];
+    entry.sessions = [fresh.record];
+    updated = account(entry);
+  });
+  return { user: updated, token: fresh.token };
 }
 
 export async function changeAccountPassword(token: string, current: string, next: string) {

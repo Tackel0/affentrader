@@ -62,7 +62,7 @@ function SyncDialogBody() {
     <Modal title="Sync across devices" onClose={close} className="small-modal sync-modal">
       <div className="form-body">
         {account && <>
-          <p className="form-help">Dein Konto speichert Watchlists, Chart-Layouts, Zeichnungen, Indikatorvorlagen, Pine-Entwürfe, Alerts und das Setup-Journal.</p>
+          <p className="form-help">Dein Konto speichert Watchlists, Chart-Layouts, Zeichnungen, Paper-Trading-Positionen, Indikatorvorlagen, Pine-Entwürfe, Alerts, Setup-Journal und deine Challenge-Verknüpfung automatisch im Backend.</p>
           <div className={`sync-status ${s.status}`} role="status">{s.status === "conflict" ? "Es gibt Änderungen auf diesem Gerät und im Konto." : s.status === "syncing" ? "Workspace wird synchronisiert…" :
             s.status === "offline" ? "Keine Verbindung zum Konto." :
             needsLogin ? "Melde dich erneut mit demselben Konto an, um lokale Änderungen zu synchronisieren." :
@@ -114,9 +114,11 @@ function SyncDialogBody() {
         </>}
         {!s.key ? (
           <details open={account ? undefined : true}>
-            <summary>Mit einem Schlüssel synchronisieren</summary>
+            <summary>{account ? "Optional: Anonymer Sync-Schlüssel (ohne Konto)" : "Mit einem Schlüssel synchronisieren"}</summary>
             <p className="form-help">
-              Der Schlüssel öffnet einen eigenen Synchronisierungsbereich. Du kannst denselben Schlüssel auf deinen Geräten verwenden.
+              {account
+                ? "Dein Konto synchronisiert bereits automatisch im Backend. Ein manueller Schlüssel ist nur für anonyme Browser ohne Anmeldung nötig."
+                : "Der Schlüssel öffnet einen eigenen Synchronisierungsbereich im Backend. Alternativ kannst du ein kostenloses Konto für automatische Cloud-Synchronisierung erstellen."}
             </p>
             <button className="button primary" onClick={() => connect(newSyncKey(), true)}>
               <Cloud size={14} /> Create a sync key

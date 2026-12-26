@@ -1,5 +1,6 @@
 import {useChartStore} from "@/stores/useChartStore";
 import {usePaperStore} from "@/stores/usePaperStore";
+import {useChallengeStore} from "@/stores/useChallengeStore";
 import {useWorkspaceStore} from "@/stores/useWorkspaceStore";
 import {paperCommands} from "./paperCommands";
 import type {NewOrder,Side} from "./broker";
@@ -19,7 +20,25 @@ export function activateTradingChart(symbol:string,cellId:string){
 }
 export async function tradeFromChart(symbol:string,cellId:string,side:Side){
   const chart=useChartStore.getState(),paper=usePaperStore.getState(),instant=chart.chartTrading.instantOrders;
+  const challenge=useChallengeStore.getState();
+  const challengeActive=paper.mode!=="replay"&&challenge.tradingMode==="challenge"&&Boolean(challenge.me);
   activateTradingChart(symbol,cellId);
+  if(challengeActive){
+    if(!instant){
+      usePaperStore.getState().setTicket({side,type:"market",price:undefined,stopPrice:undefined,takeProfit:undefined,stopLoss:undefined,exitLevels:undefined,reduceOnly:false});
+      useChartStore.getState().set({bottomTab:"trading",bottomOpen:true});
+      return "ticket" as const;
+    }
+    const order=chartMarketOrder(symbol,side,paper.ticket.quantity);
+    const result=await useChallengeStore.getState().placeOrder(order);
+    const ord=result.response?.order;
+    useChartStore.getState().toast(
+      result.ok?"Challenge-Order ausgeführt":"Challenge-Order abgelehnt",
+      result.ok?`${side==="buy"?"Bought":"Sold"} ${ord?.quantity??order.quantity} ${symbol}${ord?.fillPrice?` at ${ord.fillPrice}`:""}`:(result.error??"Order abgelehnt."),
+      result.ok?"success":"error",
+    );
+    return result;
+  }
   const selected=useOrderPresetStore.getState().selectedId;
   if(selected){
     const preset=useOrderPresetStore.getState().presets.find(p=>p.id===selected);if(!preset)throw new Error("The selected preset is unavailable. Reopen the preset menu.");

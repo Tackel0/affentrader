@@ -41,7 +41,7 @@ function decodeConfigJson(raw: string): unknown {
 }
 
 export function readFeedbackEmailConfig(env: NodeJS.ProcessEnv = process.env): FeedbackEmailConfig | null {
-  const raw = env.AFFENTRADER_FEEDBACK_EMAIL_JSON;
+  const raw = env.AFFENTRADER_FEEDBACK_EMAIL_JSON ?? env.AFFENTRADER_EMAIL_JSON;
   if (!raw) return null;
   const parsed = decodeConfigJson(raw);
   if (!parsed || typeof parsed !== "object") return null;
@@ -134,23 +134,35 @@ export function signAcsRequest(
   };
 }
 
-export async function sendFeedbackEmail(
-  entry: FeedbackEntry,
+export function isTransactionalEmailConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(readFeedbackEmailConfig(env));
+}
+
+export async function sendTransactionalEmail(
+  message: {
+    to: string;
+    subject: string;
+    plainText: string;
+    html: string;
+    replyTo?: string;
+  },
   config: FeedbackEmailConfig | null = readFeedbackEmailConfig(),
+  fetcher: typeof fetch = fetch,
 ): Promise<{ sent: boolean; provider?: string; error?: string }> {
-  if (!config) return { sent: false };
-  const { subject, plainText, html } = buildFeedbackEmailContent(entry);
+  if (!config) return { sent: false, error: "E-Mail-Versand ist auf dieser Instanz nicht konfiguriert." };
+  const toAddress = message.to.trim();
+  if (!looksLikeEmail(toAddress)) return { sent: false, error: "Ungültige Empfänger-E-Mail." };
 
   if (config.provider === "acs") {
     const pathAndQuery = "/emails:send?api-version=2023-03-31";
     const url = new URL(`${config.endpoint}${pathAndQuery}`);
     const payload: Record<string, unknown> = {
       senderAddress: config.senderAddress,
-      content: { subject, plainText, html },
-      recipients: { to: [{ address: config.toAddress }] },
+      content: { subject: message.subject, plainText: message.plainText, html: message.html },
+      recipients: { to: [{ address: toAddress }] },
     };
-    if (looksLikeEmail(entry.contact)) {
-      payload.replyTo = [{ address: entry.contact.trim() }];
+    if (looksLikeEmail(message.replyTo)) {
+      payload.replyTo = [{ address: message.replyTo.trim() }];
     }
     const body = JSON.stringify(payload);
     const dateUtc = new Date().toUTCString();
@@ -162,7 +174,7 @@ export async function sendFeedbackEmail(
       body,
       config.accessKey,
     );
-    const res = await fetch(url.toString(), {
+    const res = await fetcher(url.toString(), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -180,7 +192,7 @@ export async function sendFeedbackEmail(
     return { sent: true, provider: "acs" };
   }
 
-  const res = await fetch("https://api.resend.com/emails", {
+  const res = await fetcher("https://api.resend.com/emails", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -188,11 +200,11 @@ export async function sendFeedbackEmail(
     },
     body: JSON.stringify({
       from: config.senderAddress,
-      to: [config.toAddress],
-      subject,
-      text: plainText,
-      html,
-      ...(looksLikeEmail(entry.contact) ? { reply_to: entry.contact.trim() } : {}),
+      to: [toAddress],
+      subject: message.subject,
+      text: message.plainText,
+      html: message.html,
+      ...(looksLikeEmail(message.replyTo) ? { reply_to: message.replyTo.trim() } : {}),
     }),
     signal: AbortSignal.timeout(12_000),
   });
@@ -201,4 +213,55 @@ export async function sendFeedbackEmail(
     return { sent: false, provider: "resend", error: `HTTP ${res.status} ${detail.slice(0, 200)}` };
   }
   return { sent: true, provider: "resend" };
+}
+
+export function buildPasswordResetEmailContent(input: { email: string; resetUrl: string; expiresMinutes?: number }) {
+  const mins = input.expiresMinutes ?? 30;
+  const subject = "Passwort zurücksetzen · AffenTerminal";
+  const plainText = [
+    "Hallo,",
+    "",
+    "du hast angefordert, das Passwort für dein AffenTerminal-Konto zurückzusetzen.",
+    "Öffne diesen Link innerhalb der nächsten " + mins + " Minuten, um ein neues Passwort zu vergeben:",
+    "",
+    input.resetUrl,
+    "",
+    "Falls du diese Anfrage nicht gestellt hast, kannst du diese E-Mail einfach ignorieren – dein Passwort bleibt unverändert.",
+  ].join("\n");
+  const safeUrl = escapeHtml(input.resetUrl);
+  const html = [
+    `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;color:#111827;">`,
+    `<div style="padding:16px 20px;border-radius:12px;background:#0c0f16;color:#f8fafc;margin-bottom:16px;">`,
+    `<div style="font-size:11px;text-transform:uppercase;letter-spacing:0.12em;color:#ffb84d;font-weight:700;">AFFENTERMINAL</div>`,
+    `<div style="font-size:18px;font-weight:700;margin-top:6px;">Passwort zurücksetzen</div>`,
+    `</div>`,
+    `<div style="padding:18px 20px;border-radius:12px;border:1px solid #e2e8f0;background:#ffffff;line-height:1.55;font-size:15px;">`,
+    `<p style="margin-top:0;">Hallo,</p>`,
+    `<p>für das Konto <strong>${escapeHtml(input.email)}</strong> wurde ein Link zum Zurücksetzen des Passworts angefordert.</p>`,
+    `<p style="margin:20px 0;"><a href="${safeUrl}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#ff9e00;color:#07090e;font-weight:700;text-decoration:none;">Neues Passwort festlegen</a></p>`,
+    `<p style="font-size:13px;color:#475569;">Der Link ist <strong>${mins} Minuten</strong> gültig und kann nur einmal verwendet werden. Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:</p>`,
+    `<p style="font-size:12px;word-break:break-all;color:#334155;">${safeUrl}</p>`,
+    `<p style="font-size:12px;color:#64748b;margin-bottom:0;">Falls du das nicht warst, ignoriere diese E-Mail einfach.</p>`,
+    `</div>`,
+    `</div>`,
+  ].join("");
+  return { subject, plainText, html };
+}
+
+export async function sendFeedbackEmail(
+  entry: FeedbackEntry,
+  config: FeedbackEmailConfig | null = readFeedbackEmailConfig(),
+): Promise<{ sent: boolean; provider?: string; error?: string }> {
+  if (!config) return { sent: false };
+  const { subject, plainText, html } = buildFeedbackEmailContent(entry);
+  return sendTransactionalEmail(
+    {
+      to: config.toAddress,
+      subject,
+      plainText,
+      html,
+      replyTo: looksLikeEmail(entry.contact) ? entry.contact.trim() : undefined,
+    },
+    config,
+  );
 }

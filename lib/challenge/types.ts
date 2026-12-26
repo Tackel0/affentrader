@@ -28,11 +28,13 @@ export interface ChallengeMeta {
   leverage: number;
   feeRate: number;
   slippageBps: number;
+  redditOAuthEnabled: boolean;
 }
 
 export interface ChallengeLeaderboardRow {
   rank: number;
   redditUsername: string;
+  redditVerified?: boolean;
   equity: number;
   returnPct: number;
   realizedPnl: number;
@@ -58,6 +60,10 @@ export interface ChallengeSummary {
 
 export interface ChallengeMeState {
   redditUsername: string;
+  redditVerified: boolean;
+  verifiedMethod?: "oauth" | "bio";
+  verificationCode?: string;
+  accountBound: boolean;
   joinedAt: string;
   rank: number;
   equity: number;

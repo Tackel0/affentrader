@@ -2,6 +2,7 @@
 import {createPortal} from "react-dom";
 import {useRef,useState,type FormEvent} from "react";
 import {activeAccount,usePaperStore} from "@/stores/usePaperStore";
+import {useChallengeStore} from "@/stores/useChallengeStore";
 import {paperCommands} from "@/lib/trading/paperCommands";
 import type {Order,OrderPatch} from "@/lib/trading/broker";
 import {formatPrice} from "@/lib/symbols";
@@ -44,11 +45,21 @@ export function OrderModification({order,onClose,draft,reviewContext}:{order:Ord
   </Modal>,document.getElementById("native-chart-dialog-host")??document.body);
 }
 export function WorkingOrderControls({symbol}:{symbol:string}){
-  const orders=usePaperStore(s=>activeAccount(s).orders),[open,setOpen]=useState(false),[editing,setEditing]=useState<Order|null>(null),working=orders.filter(o=>o.symbol===symbol&&o.status==="working");
+  const mode=usePaperStore(s=>s.mode);
+  const paperOrders=usePaperStore(s=>activeAccount(s).orders);
+  const challengeMode=useChallengeStore(s=>s.tradingMode);
+  const challengeMe=useChallengeStore(s=>s.me);
+  const challengeActive=mode!=="replay"&&challengeMode==="challenge"&&Boolean(challengeMe);
+  const orders=challengeActive&&challengeMe?challengeMe.account.orders:paperOrders;
+  const [open,setOpen]=useState(false),[editing,setEditing]=useState<Order|null>(null),working=orders.filter(o=>o.symbol===symbol&&o.status==="working");
   if(!working.length&&!editing)return null;
   return <div className="working-order-controls">
-    <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)} aria-label={`Manage working orders ${symbol}`}>Orders ({working.length})</button>
-    {open&&typeof document!=="undefined"?createPortal(<Modal title="Working orders" onClose={()=>setOpen(false)}><div className="form-body working-order-list">{working.map(order=><button type="button" className="button" key={order.id} onClick={()=>{setEditing({...order});setOpen(false);}}>{order.side.toUpperCase()} {order.type.replace("_"," ")} {order.quantity} @ {formatPrice(order.price??order.stopPrice??0)} · Modify {order.id}</button>)}</div></Modal>,document.getElementById("native-chart-dialog-host")??document.body):null}
+    <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)} aria-label={`Manage working orders ${symbol}`}>{challengeActive?"🏆 ":""}Orders ({working.length})</button>
+    {open&&typeof document!=="undefined"?createPortal(<Modal title={challengeActive?"Challenge working orders":"Working orders"} onClose={()=>setOpen(false)}><div className="form-body working-order-list">{working.map(order=>challengeActive?(
+      <button type="button" className="button" key={order.id} onClick={()=>{void useChallengeStore.getState().cancelOrder(order.id);setOpen(false);}}>{order.side.toUpperCase()} {order.type.replace("_"," ")} {order.quantity} @ {formatPrice(order.price??order.stopPrice??0)} · Cancel</button>
+    ):(
+      <button type="button" className="button" key={order.id} onClick={()=>{setEditing({...order});setOpen(false);}}>{order.side.toUpperCase()} {order.type.replace("_"," ")} {order.quantity} @ {formatPrice(order.price??order.stopPrice??0)} · Modify {order.id}</button>
+    ))}</div></Modal>,document.getElementById("native-chart-dialog-host")??document.body):null}
     {editing?<OrderModification order={editing} onClose={()=>setEditing(null)}/>:null}
   </div>;
 }

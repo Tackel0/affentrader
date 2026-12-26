@@ -36,7 +36,16 @@ const CACHEABLE_GET_API_PATHS = new Set([
   "/api/terminal-opportunities",
   "/api/terminal-setups",
 ]);
-const ACCOUNT_ENTRY_PATHS = new Set(["/api/account/login", "/api/account/register", "/api/account/google/start", "/api/account/google/callback"]);
+const ACCOUNT_ENTRY_PATHS = new Set([
+  "/api/account/login",
+  "/api/account/register",
+  "/api/account/forgot-password",
+  "/api/account/reset-password",
+  "/api/account/google/start",
+  "/api/account/google/callback",
+  "/api/challenge/reddit/start",
+  "/api/challenge/reddit/callback",
+]);
 
 // Browsers fetch manifests with credentials omitted per HTML spec, and push SWs reference icons before auth.
 const PUBLIC_PWA_PATHS = new Set([
@@ -90,9 +99,18 @@ function appCsp(https: boolean): string {
   return directives.join("; ");
 }
 
-function login(next: string, error = "", status = 200, mode: SignInMode = "account", passwordGate = false): NextResponse {
-  return new NextResponse(siteLoginPage(next, error, mode, Boolean(googleSettings()), passwordGate), { status, headers: {
-    ...privateHeaders, "Content-Type": "text/html; charset=utf-8",
+function login(
+  next: string,
+  error = "",
+  status = 200,
+  mode: SignInMode = "account",
+  passwordGate = false,
+  options: { notice?: string; resetToken?: string } = {},
+): NextResponse {
+  return new NextResponse(siteLoginPage(next, error, mode, Boolean(googleSettings()), passwordGate, options), { status, headers: {
+    ...privateHeaders,
+    ...(mode === "reset" ? { "Referrer-Policy": "no-referrer" } : {}),
+    "Content-Type": "text/html; charset=utf-8",
     "Permissions-Policy": PERMISSIONS_POLICY,
     "Content-Security-Policy": "default-src 'none'; img-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   } });
@@ -180,9 +198,15 @@ export async function proxy(request: NextRequest) {
     if (request.method === "GET" || request.method === "HEAD") {
       const selected = request.nextUrl.searchParams.get("mode");
       const defaultMode: SignInMode = passwordGate ? "legacy" : "account";
-      const mode: SignInMode = selected === "account" || selected === "register" ? selected : defaultMode;
+      const mode: SignInMode =
+        selected === "account" || selected === "register" || selected === "forgot" || selected === "reset"
+          ? selected
+          : defaultMode;
+      const resetToken = mode === "reset" ? (request.nextUrl.searchParams.get("token") ?? "").trim() : undefined;
       const shouldRedirect = passwordGate ? (authenticated && selected === null) : (Boolean(account) && selected === null);
-      return shouldRedirect ? NextResponse.redirect(externalUrl(request, next), { status: 303, headers: privateHeaders }) : login(next, "", 200, mode, passwordGate);
+      return shouldRedirect
+        ? NextResponse.redirect(externalUrl(request, next), { status: 303, headers: privateHeaders })
+        : login(next, "", 200, mode, passwordGate, { resetToken });
     }
     if (!passwordGate || !settings) {
       return NextResponse.redirect(externalUrl(request, "/login?mode=account"), { status: 303, headers: privateHeaders });

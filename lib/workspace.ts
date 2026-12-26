@@ -25,6 +25,8 @@ import { parseDrawingPreferences } from "@/lib/drawings/preferences";
 import { COLUMN_LABELS } from "@/lib/watchlist";
 import { opportunityPlan } from "@/lib/screener/opportunities";
 import type { SetupRecord } from "@/lib/screener/setupJournal";
+import type { Account as PaperAccount } from "@/lib/trading/broker";
+import { validPaperAccount } from "@/lib/trading/paperPersistence";
 type JsonRecord = Record<string, unknown>;
 const BOTTOM_TABS = [
   "overview",
@@ -51,6 +53,7 @@ export interface WorkspaceBackup {
     version?: number;
   };
   setups?: { state: { records: readonly SetupRecord[] }; version?: number };
+  paper?: { state: { live: PaperAccount }; version?: number };
 }
 const record = (value: unknown): value is JsonRecord =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -373,6 +376,15 @@ export function parseWorkspace(content: string): WorkspaceBackup {
       ids.add(row.id);
       return false;
     })) throw new Error("Invalid saved setups.");
+  }
+  if (backup.paper !== undefined) {
+    if (
+      !record(backup.paper) ||
+      !record(backup.paper.state) ||
+      Object.keys(backup.paper.state).some((k) => k !== "live") ||
+      !validPaperAccount(backup.paper.state.live)
+    )
+      throw new Error("Invalid saved paper trading account.");
   }
   return backup;
 }

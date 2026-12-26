@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { ACCOUNT_COOKIE, readAccountSession } from "@/lib/server/accounts";
 import { isSameOriginRequest } from "@/lib/server/security";
 import { ChallengeError, getChallengeService } from "@/lib/server/challenge";
 import type { ChallengeOrderAction } from "@/lib/challenge/types";
@@ -6,7 +7,7 @@ import type { ChallengeOrderAction } from "@/lib/challenge/types";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   if (!isSameOriginRequest(request, { allowMissingOrigin: false })) {
     return NextResponse.json({ error: "Ungültige Anfrage-Herkunft." }, { status: 403 });
   }
@@ -21,7 +22,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Ungültige Order-Aktion." }, { status: 400 });
   }
   try {
-    const result = await getChallengeService().executeOrderAction(token, body);
+    const account = await readAccountSession(request.cookies.get(ACCOUNT_COOKIE)?.value).catch(() => null);
+    const result = await getChallengeService().executeOrderAction(token, body, account?.id ?? null);
     return NextResponse.json(result, {
       status: result.ok ? 200 : 400,
       headers: { "Cache-Control": "no-store" },

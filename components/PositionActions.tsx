@@ -2,6 +2,7 @@
 import {useRef,useState} from "react";
 import {useChartStore} from "@/stores/useChartStore";
 import {activeAccount,usePaperStore} from "@/stores/usePaperStore";
+import {useChallengeStore} from "@/stores/useChallengeStore";
 import {useWorkspaceStore} from "@/stores/useWorkspaceStore";
 import {paperCommands,captureCloseReview,captureProtectionReview,type CloseReview,type ProtectionReview} from "@/lib/trading/paperCommands";
 import {ClosePositionDialog} from "./ClosePositionDialog";
@@ -31,16 +32,42 @@ export function PositionActions({symbol,cellId,closeLabel="Close",alwaysVisible=
   </span>;
 }
 export function ChartPositionBar({symbol,cellId}:{symbol:string;cellId:string}){
-  const position=usePaperStore(s=>activeAccount(s).positions.find(p=>p.symbol===symbol));
+  const mode=usePaperStore(s=>s.mode);
+  const paperPosition=usePaperStore(s=>activeAccount(s).positions.find(p=>p.symbol===symbol));
+  const challengeMode=useChallengeStore(s=>s.tradingMode);
+  const challengeMe=useChallengeStore(s=>s.me);
+  const challengeActive=mode!=="replay"&&challengeMode==="challenge"&&Boolean(challengeMe);
+  const challengePosition=challengeActive?challengeMe?.account.positions.find(p=>p.symbol===symbol):undefined;
+  const position=challengeActive?challengePosition:paperPosition;
   if(!position)return null;
-  return <ChartPositionBarContent symbol={symbol} cellId={cellId} position={position}/>;
+  return <ChartPositionBarContent symbol={symbol} cellId={cellId} position={position} challengeActive={challengeActive} challengeMark={challengeMe?.marks[symbol]}/>;
 }
-function ChartPositionBarContent({symbol,cellId,position}:{symbol:string;cellId:string;position:Position}){
+function ChartPositionBarContent({symbol,cellId,position,challengeActive,challengeMark}:{symbol:string;cellId:string;position:Position;challengeActive:boolean;challengeMark?:number}){
   const last=usePaperStore(s=>s.prices[symbol]),mode=usePaperStore(s=>s.mode),book=usePaperQuote(symbol);
-  const mark=book?(position.quantity>0?book.bid:book.ask):last,pnl=mark?unrealizedPnl(position,mark):undefined;
+  const [busy,setBusy]=useState(false);
+  const mark=book?(position.quantity>0?book.bid:book.ask):(last??challengeMark),pnl=mark?unrealizedPnl(position,mark):undefined;
+  const runChallenge=async(kind:"close"|"reverse")=>{
+    if(busy)return;
+    setBusy(true);
+    try{
+      const res=kind==="close"
+        ?await useChallengeStore.getState().closePosition(symbol)
+        :await useChallengeStore.getState().reversePosition(symbol);
+      useChartStore.getState().toast(
+        res.ok?(kind==="close"?"Challenge-Position geschlossen":"Challenge-Position gedreht"):"Challenge-Aktion fehlgeschlagen",
+        res.ok?symbolLabel(symbol):(res.error??"Fehler"),
+        res.ok?"success":"error",
+      );
+    }finally{setBusy(false);}
+  };
   return <div className="chart-position-bar" aria-label={`Position ${symbol}`}>
-    <span className={position.quantity>0?"positive":"negative"}>{position.quantity>0?"LONG":"SHORT"} {formatVolume(Math.abs(position.quantity))}</span>
-    <span className="mono" title={`${mode==="replay"?"Replay":"Paper"} · entry ${formatPrice(position.avgPrice)} · ${book?"bid/ask exit mark":"last/bar exit mark"}`}>{pnl===undefined?"—":`${pnl>=0?"+":""}${pnl.toFixed(2)}`} USDT</span>
-    <PositionActions symbol={symbol} cellId={cellId}/>
+    <span className={position.quantity>0?"positive":"negative"}>{challengeActive?"🏆 ":""}{position.quantity>0?"LONG":"SHORT"} {formatVolume(Math.abs(position.quantity))}</span>
+    <span className="mono" title={`${challengeActive?"WSB-Challenge (5×)":mode==="replay"?"Replay":"Paper"} · entry ${formatPrice(position.avgPrice)} · ${book?"bid/ask exit mark":"last/bar exit mark"}`}>{pnl===undefined?"—":`${pnl>=0?"+":""}${pnl.toFixed(2)}`} {challengeActive?"USD":"USDT"}</span>
+    {challengeActive?(
+      <span className="position-action-buttons">
+        <button type="button" className="button small" disabled={busy} onClick={()=>void runChallenge("reverse")}>Reverse</button>
+        <button type="button" className="button small" disabled={busy} onClick={()=>void runChallenge("close")}>Close</button>
+      </span>
+    ):<PositionActions symbol={symbol} cellId={cellId}/>}
   </div>;
 }

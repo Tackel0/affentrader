@@ -75,7 +75,7 @@ export function PhoneTradingQuickBar({
     if (mode === "replay") return;
     if (challengeActive) {
       useChallengeStore.getState().setTradingMode("paper");
-    } else if (challengeToken && challengeMe) {
+    } else if (challengeToken || challengeMe) {
       useChallengeStore.getState().setTradingMode("challenge");
     } else {
       openPanel("trading");

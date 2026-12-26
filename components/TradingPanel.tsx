@@ -247,7 +247,7 @@ function OrderTicket({
             type="button"
             className={challengeActive ? "active challenge" : "challenge"}
             onClick={() => {
-              if (challengeToken && challengeMe) {
+              if (challengeToken || challengeMe) {
                 useChallengeStore.getState().setTradingMode("challenge");
               } else {
                 onSelectChallengeTab();
@@ -451,8 +451,13 @@ function OrderTicket({
         Reduce only
       </label>
       <p className="ticket-estimate mono">
-        Notional {fmt(notional)} · fee {fmt(fee, 4)} · power {fmt(power, 0)} USDT
+        Notional {fmt(notional)} · fee {fmt(fee, 4)} · {account.leverage}× power {fmt(power, 0)} {challengeActive ? "USD" : "USDT"}
       </p>
+      {!ticket.reduceOnly && notional > 0 && power > 0 && notional + fee * account.leverage > power + 1e-6 ? (
+        <p className="form-help negative" role="status">
+          Hinweis: Ordergröße ({fmt(notional)}) übersteigt die freie Kaufkraft ({fmt(power, 0)} {challengeActive ? "USD" : "USDT"} bei {account.leverage}× Hebel) und würde abgelehnt werden.
+        </p>
+      ) : null}
       <button className={`button primary submit-${ticket.side}`} type="submit" disabled={busy}>
         {ticket.side === "buy" ? "Buy" : "Sell"} {asset.base}
         {ticket.type === "market" ? " at market" : ""}
@@ -602,7 +607,14 @@ function OrdersTable({
                 ? formatPrice(o.fillPrice)
                 : formatPrice(o.type === "stop" ? (o.stopPrice ?? 0) : (o.price ?? o.stopPrice ?? 0))}
             </td>
-            <td title={o.reason}>{o.status}</td>
+            <td title={o.reason}>
+              <span className={o.status === "rejected" ? "negative" : o.status === "filled" ? "positive" : ""}>
+                {o.status}
+              </span>
+              {o.status === "rejected" && o.reason ? (
+                <small className="muted" style={{ display: "block", fontSize: 11 }}>{o.reason}</small>
+              ) : null}
+            </td>
             <td className={`paper-source ${(o.status==="filled"?o.fillSource:o.createdSource)??"unknown"}`}>{paperSourceLabel(o.status==="filled"?o.fillSource:o.createdSource)}</td>
             <td>
               {o.status === "working" ? (
@@ -840,7 +852,7 @@ export function TradingPanel() {
             <span className="mode-badge challenge">
               🏆 u/{challengeMe.redditUsername} · #{challengeMe.rank}
             </span>
-          ) : challengeToken && challengeMe ? (
+          ) : challengeMe ? (
             <button
               type="button"
               className="link-button"

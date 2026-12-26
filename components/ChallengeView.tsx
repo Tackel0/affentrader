@@ -58,6 +58,7 @@ export function ChallengeView({
   onJumpSymbol?: (symbol: string) => void;
 }) {
   const token = useChallengeStore((s) => s.token);
+  const challengeMeta = useChallengeStore((s) => s.challenge);
   const me = useChallengeStore((s) => s.me);
   const leaderboard = useChallengeStore((s) => s.leaderboard);
   const summary = useChallengeStore((s) => s.summary);
@@ -72,6 +73,7 @@ export function ChallengeView({
   const [search, setSearch] = useState("");
   const [showToken, setShowToken] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedVerify, setCopiedVerify] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [joinSuccess, setJoinSuccess] = useState<string | null>(null);
@@ -79,6 +81,27 @@ export function ChallengeView({
   useEffect(() => {
     const store = useChallengeStore.getState();
     store.hydrate();
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const oauthError = params.get("reddit_error");
+      const oauthOk = params.get("reddit_verified");
+      if (oauthError) {
+        setLocalError(oauthError);
+        params.delete("reddit_error");
+      } else if (oauthOk === "1") {
+        setJoinSuccess("Dein Reddit-Account wurde erfolgreich per OAuth verifiziert!");
+        params.delete("reddit_verified");
+      }
+      if (oauthError || oauthOk) {
+        const nextSearch = params.toString();
+        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+        try {
+          window.history.replaceState(window.history.state, "", nextUrl);
+        } catch {
+          // ignore
+        }
+      }
+    }
     void store.refresh();
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
@@ -141,6 +164,28 @@ export function ChallengeView({
     } catch {
       setShowToken(true);
     }
+  };
+
+  const copyVerifyCode = async () => {
+    if (!me?.verificationCode) return;
+    try {
+      await navigator.clipboard.writeText(me.verificationCode);
+      setCopiedVerify(true);
+      window.setTimeout(() => setCopiedVerify(false), 2200);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleBioVerify = async () => {
+    setLocalError(null);
+    setJoinSuccess(null);
+    const res = await useChallengeStore.getState().verifyRedditBio();
+    if (!res.ok) {
+      setLocalError(res.error ?? "Verifizierung fehlgeschlagen.");
+      return;
+    }
+    setJoinSuccess("Reddit-Account erfolgreich verifiziert! Du kannst den Code jetzt wieder aus deiner Bio entfernen.");
   };
 
   const copyShareLink = async () => {
@@ -254,9 +299,20 @@ export function ChallengeView({
               <div>
                 <div className="challenge-me-name">
                   <strong>u/{me.redditUsername}</strong>
-                  <span className="challenge-verified-chip">
-                    <ShieldCheck size={12} /> Aktiv
-                  </span>
+                  {me.redditVerified ? (
+                    <span className="challenge-verified-chip" title="Echter Reddit-Account verifiziert">
+                      <ShieldCheck size={12} /> Verifiziert
+                    </span>
+                  ) : (
+                    <span className="challenge-unverified-chip" title="Noch nicht als Reddit-Besitzer bestätigt">
+                      Unverifiziert
+                    </span>
+                  )}
+                  {me.accountBound ? (
+                    <span className="challenge-sync-chip" title="Automatisch über dein AffenTerminal-Konto auf Handy & PC synchronisiert">
+                      Konto-Sync aktiv
+                    </span>
+                  ) : null}
                 </div>
                 <div className="challenge-me-metrics mono">
                   <span>Equity: <strong>{fmtUsd(me.equity, 2)}</strong></span>
@@ -324,12 +380,58 @@ export function ChallengeView({
               </button>
             </div>
           </div>
+          {!me.redditVerified ? (
+            <div className="challenge-verify-box">
+              <div className="challenge-verify-copy">
+                <strong>Reddit-Besitz bestätigen (Schutz vor Fake-Accounts)</strong>
+                {challengeMeta?.redditOAuthEnabled ? (
+                  <span>Verbinde deinen echten Reddit-Account mit einem Klick, um das grüne Verifiziert-Abzeichen zu erhalten.</span>
+                ) : (
+                  <span>
+                    Füge kurz den Code <code className="mono">{me.verificationCode}</code> in deine{" "}
+                    <a href="https://www.reddit.com/settings/profile" target="_blank" rel="noopener noreferrer">
+                      Reddit-Profilbeschreibung
+                    </a>{" "}
+                    ein und klicke auf „Jetzt prüfen“ (danach kannst du ihn wieder entfernen).
+                  </span>
+                )}
+              </div>
+              <div className="challenge-verify-actions">
+                {challengeMeta?.redditOAuthEnabled ? (
+                  <a
+                    className="button small primary"
+                    href={`/api/challenge/reddit/start?next=${encodeURIComponent(compact ? "/?challenge=1" : "/challenge")}`}
+                  >
+                    <ShieldCheck size={13} />
+                    Mit Reddit verifizieren
+                  </a>
+                ) : (
+                  <>
+                    <button type="button" className="button small" onClick={() => void copyVerifyCode()}>
+                      {copiedVerify ? <Check size={12} /> : <Copy size={12} />}
+                      {copiedVerify ? "Code kopiert" : `${me.verificationCode ?? ""} kopieren`}
+                    </button>
+                    <button
+                      type="button"
+                      className="button small primary"
+                      disabled={submitting}
+                      onClick={() => void handleBioVerify()}
+                    >
+                      <ShieldCheck size={13} />
+                      {submitting ? "Prüfe…" : "Jetzt prüfen"}
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          ) : null}
           {showToken && token ? (
             <div className="challenge-token-box">
               <span>Dein persönlicher Zugangs-Code (nicht teilen):</span>
               <code className="mono">{token}</code>
             </div>
           ) : null}
+          {displayError ? <p className="error-message challenge-error">{displayError}</p> : null}
           {joinSuccess ? <p className="challenge-success-note">{joinSuccess}</p> : null}
         </div>
       ) : (
@@ -341,6 +443,17 @@ export function ChallengeView({
                 Du startest sofort mit <strong>$100.000</strong> (5× Hebel, alle Aktien, ETFs &amp; Krypto) und erscheinst direkt im Leaderboard.
               </span>
             </div>
+            {challengeMeta?.redditOAuthEnabled ? (
+              <div className="challenge-oauth-row">
+                <a
+                  className="button primary"
+                  href={`/api/challenge/reddit/start?next=${encodeURIComponent(compact ? "/?challenge=1" : "/challenge")}`}
+                >
+                  <ShieldCheck size={15} />
+                  Mit Reddit verifizieren &amp; starten (Empfohlen)
+                </a>
+              </div>
+            ) : null}
             <div className="challenge-join-controls">
               <div className="challenge-username-field">
                 <span className="challenge-u-prefix" aria-hidden="true">u/</span>
@@ -483,6 +596,11 @@ export function ChallengeView({
                         >
                           u/{row.redditUsername}
                         </a>
+                        {row.redditVerified ? (
+                          <span className="challenge-verified-dot" title="Reddit-Account verifiziert" aria-label="Verifiziert">
+                            ✓
+                          </span>
+                        ) : null}
                         {isMe ? <span className="challenge-you-tag">Du</span> : null}
                       </td>
                       <td className="mono">{fmtUsd(row.equity, 2)}</td>
