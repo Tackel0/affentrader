@@ -80,7 +80,7 @@ export function ChartToolbarOverflow({toggleSidebar, phone, tablet = false}:{
           <span className="phone-hub-coffee-divider" aria-hidden="true" />
           <a
             className="phone-hub-paypal-cta"
-            href={phone.paypalUrl || "https://paypal.me/NiklasStehle"}
+            href={phone.paypalUrl || "https://www.paypal.com/ncp/payment/LG9F4X575FJPS"}
             target="_blank"
             rel="noopener noreferrer"
             onClick={()=>setOpen(false)}

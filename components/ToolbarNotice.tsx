@@ -122,7 +122,7 @@ export function ToolbarNotice({
   const linkRel = isSponsored ? "noopener noreferrer sponsored" : "noopener noreferrer";
   const secondaryUrl =
     notice.secondaryUrl ||
-    (notice.icon === "coffee" ? "https://paypal.me/NiklasStehle" : "");
+    (notice.icon === "coffee" ? "https://www.paypal.com/ncp/payment/LG9F4X575FJPS" : "");
   const secondaryLabel = notice.secondaryLabel || "PayPal";
 
   const mainContent = (
@@ -190,7 +190,7 @@ export function ToolbarNotice({
               target="_blank"
               rel={linkRel}
               className="sidebar-notice-paypal-pill"
-              title="Über PayPal.me unterstützen"
+              title="Über PayPal unterstützen"
             >
               {secondaryLabel} <span className="sidebar-notice-arrow" aria-hidden="true">↗</span>
             </a>

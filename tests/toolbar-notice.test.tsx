@@ -74,7 +74,7 @@ describe("ToolbarNotice", () => {
         tag: "Support",
         accent: "coffee",
         icon: "coffee",
-        secondaryUrl: "https://paypal.me/NiklasStehle",
+        secondaryUrl: "https://www.paypal.com/ncp/payment/LG9F4X575FJPS",
         secondaryLabel: "PayPal",
       }),
     });
@@ -83,17 +83,17 @@ describe("ToolbarNotice", () => {
       tag: "Support",
       accent: "coffee",
       icon: "coffee",
-      secondaryUrl: "https://paypal.me/NiklasStehle",
+      secondaryUrl: "https://www.paypal.com/ncp/payment/LG9F4X575FJPS",
       secondaryLabel: "PayPal",
     });
   });
 
-  it("renders unified Buy me a coffee and PayPal.me buttons inside one compact footer row", async () => {
+  it("renders unified Buy me a coffee and PayPal buttons inside one compact footer row", async () => {
     render(
       <ToolbarNotice
         notice={{
           url: "https://buymeacoffee.com/tackel",
-          secondaryUrl: "https://paypal.me/NiklasStehle",
+          secondaryUrl: "https://www.paypal.com/ncp/payment/LG9F4X575FJPS",
           secondaryLabel: "PayPal",
           tag: "Support",
           lead: "Servus Affen",
@@ -110,7 +110,7 @@ describe("ToolbarNotice", () => {
 
     const links = await screen.findAllByRole("link");
     expect(links.some((a) => a.getAttribute("href") === "https://buymeacoffee.com/tackel")).toBe(true);
-    expect(links.some((a) => a.getAttribute("href") === "https://paypal.me/NiklasStehle")).toBe(true);
+    expect(links.some((a) => a.getAttribute("href") === "https://www.paypal.com/ncp/payment/LG9F4X575FJPS")).toBe(true);
   });
 
   it("renders nothing when no notice config is provided", () => {
