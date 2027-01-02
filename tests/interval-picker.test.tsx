@@ -47,3 +47,16 @@ it("keeps custom favorites removable without exceeding the workspace limit", () 
   expect(useChartStore.getState().favoriteIntervals).toHaveLength(60);
   expect(screen.queryByText(/60 favorites/)).toBeNull();
 });
+
+it("switches intervals directly and keeps the favorites in sync with the picker", () => {
+  useChartStore.setState({ timeframe: "15m", favoriteIntervals: ["1h", "15m", "5m"] });
+  render(<IntervalPicker showFavorites />);
+  const button = screen.getByRole("button", { name: "Intervall 1h" });
+  fireEvent.click(button);
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByRole("menu")).toBeNull();
+  fireEvent.click(screen.getByLabelText("Chart interval 1h"));
+  fireEvent.click(screen.getByLabelText("Unfavorite 1h"));
+  expect(screen.queryByLabelText("Intervall 1h")).toBeNull();
+  expect(useChartStore.getState().timeframe).toBe("1h");
+});

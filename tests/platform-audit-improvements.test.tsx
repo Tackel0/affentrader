@@ -251,7 +251,7 @@ describe("Platform Audit Improvements (UX, Performance, A11y, Caching)", () => {
       useChartStore.setState({ searchOpen: true, searchTarget: "chart", symbol: "BTCUSDT" });
 
       render(<SymbolSearch />);
-      const input = screen.getByLabelText("Search symbols") as HTMLInputElement;
+      const input = screen.getByLabelText("Symbole suchen") as HTMLInputElement;
 
       const results = document.querySelectorAll<HTMLButtonElement>(".symbol-result");
       expect(results.length).toBeGreaterThan(1);
@@ -263,7 +263,7 @@ describe("Platform Audit Improvements (UX, Performance, A11y, Caching)", () => {
       fireEvent.change(input, { target: { value: "ETH" } });
       expect(input.value).toBe("ETH");
 
-      const clearBtn = screen.getByRole("button", { name: "Clear search" });
+      const clearBtn = screen.getByRole("button", { name: "Suche leeren" });
       fireEvent.click(clearBtn);
       expect(input.value).toBe("");
     });

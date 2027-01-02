@@ -2021,15 +2021,15 @@ async function run() {
 
         activeLabel = "universal mobile symbol search & exchange priority";
         await tapWorkspaceTarget(cdp, ".workspace-toolbar .symbol-selector", 36);
-        await waitForPagePredicate(cdp, '!!document.querySelector(\'.search-modal input[aria-label="Search symbols"]\')', "symbol search opens");
-        await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(\'.search-modal input[aria-label="Search symbols"]\').focus()' });
+        await waitForPagePredicate(cdp, '!!document.querySelector(\'.search-modal input[aria-label="Symbole suchen"]\')', "symbol search opens");
+        await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(\'.search-modal input[aria-label="Symbole suchen"]\').focus()' });
         await cdp.send("Input.insertText", { text: "BINANCE:Alphabet" });
         await waitForPagePredicate(cdp, `(() => {
           const row = document.querySelector(".search-modal .symbol-result.highlighted");
           return row?.textContent.includes("GOOGLB") && row.textContent.includes("Binance")
             && row.textContent.includes("269.25") && row.scrollWidth <= row.clientWidth + 1;
         })()`, "Alphabet highlights the Binance token with its price and fits the search row");
-        await tapWorkspaceTarget(cdp, '.search-modal [aria-label="Clear search"]', 44);
+        await tapWorkspaceTarget(cdp, '.search-modal [aria-label="Suche leeren"]', 44);
         await waitForPagePredicate(cdp, `document.activeElement === document.querySelector('.search-modal input')
           && document.activeElement.value === ''`, "clear keeps the mobile search input focused");
         await cdp.send("Input.insertText", { text: "binance:Google/USDT" });
@@ -2038,7 +2038,7 @@ async function run() {
           return row?.textContent.includes("GOOGLB") && row.textContent.includes("Binance")
             && row.scrollWidth <= row.clientWidth + 1;
         })()`, "Google alias resolves to the Binance USDT token on mobile");
-        await tapWorkspaceTarget(cdp, '.search-modal [aria-label="Clear search"]', 44);
+        await tapWorkspaceTarget(cdp, '.search-modal [aria-label="Suche leeren"]', 44);
         await waitForPagePredicate(cdp, `document.activeElement === document.querySelector('.search-modal input')
           && document.activeElement.value === ''`, "clearing an alias keeps focus");
         await cdp.send("Input.insertText", { text: "TSLA" });
@@ -2873,7 +2873,7 @@ async function run() {
         "the restored equity chart renders with incomplete market metadata");
       await tapWorkspaceTarget(cdp, ".phone-chart-actions .symbol-selector", 36);
       await waitForPagePredicate(cdp, '!!document.querySelector(".search-modal .market-tabs")', "mobile market tabs");
-      await cdp.send("Runtime.evaluate", { expression: `[...document.querySelectorAll(".market-tabs button")].find(b => b.textContent === "Stocks").click()` });
+      await cdp.send("Runtime.evaluate", { expression: `[...document.querySelectorAll(".market-tabs button")].find(b => b.textContent === "Aktien").click()` });
       await waitForPagePredicate(cdp, `document.querySelector(".exchange-select select")?.value === "iex"
         && document.querySelector(".exchange-select select").getBoundingClientRect().height >= 44
         && document.querySelector(".result-exchange")?.textContent.includes("IEX")`, "mobile stocks respect the synced exchange filter");

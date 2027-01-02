@@ -4,6 +4,7 @@ import "./tradingview.css";
 import "./strategy.css";
 import "./features.css";
 import "./workspace-chrome.css";
+import "./workspace-ui.css";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,

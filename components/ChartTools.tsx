@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ChartCandlestick,
+  ChevronDown,
   Check,
   Eye,
   EyeOff,
@@ -59,7 +60,7 @@ import { useDismiss } from "./WorkspaceMenus";
 
 const COLORS = ["#f7b955", "#e91e63", "#9c27b0", "#00bcd4", "#8bc34a", "#ff7043"];
 
-export function IntervalPicker() {
+export function IntervalPicker({ showFavorites = false }: { showFavorites?: boolean } = {}) {
   const timeframe = useChartStore((s) => s.timeframe);
   const favorites = useChartStore((s) => s.favoriteIntervals);
   const sortedFavorites = useMemo(() => sortFavoriteIntervals(favorites), [favorites]);
@@ -73,6 +74,7 @@ export function IntervalPicker() {
     setCustom("");
     setError("");
   };
+  const shortcuts = showFavorites ? sortedFavorites.slice(0, 6) : [];
   const full = favorites.length >= MAX_FAVORITE_INTERVALS;
   const toggleFavorite = (value: string) => {
     if (full && !favorites.includes(value)) {
@@ -100,7 +102,19 @@ export function IntervalPicker() {
   };
   return (
     <div ref={ref} className="toolbar-popover-host interval-picker">
+      {shortcuts.length > 0 && (
+        <div className="interval-shortcuts" role="group" aria-label="Favorisierte Intervalle">
+          {shortcuts.map(value => (
+            <button type="button" key={value} aria-pressed={value === timeframe}
+              aria-label={`Intervall ${value}`} title={intervalLabel(value)}
+              onClick={() => choose(value)}>
+              {value}
+            </button>
+          ))}
+        </div>
+      )}
       <button
+        title="Zeitintervall auswählen"
         className="toolbar-button interval-button"
         aria-label={`Chart interval ${timeframe}`}
         aria-haspopup="menu"
@@ -108,6 +122,7 @@ export function IntervalPicker() {
         onClick={() => setOpen(!open)}
       >
         <strong>{timeframe}</strong>
+        {showFavorites && <ChevronDown size={14} aria-hidden="true" />}
       </button>
       {open ? (
         <div className="tv-popover interval-popover" role="menu">

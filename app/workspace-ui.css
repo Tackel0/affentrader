@@ -1,0 +1,284 @@
+/* One palette for the chart shell, portals and standalone research window. */
+:root, :root[data-theme="light"], [data-theme="light"], .affen-window-shell.theme-light {
+  --surface: #fff;
+  --surface2: #f3f5f8;
+  --text: #19202f;
+  --muted: #596579;
+  --border: #e0e5ec;
+  --accent: #2056d6;
+  --tv-hover: #eff2f7;
+  --tv-selection: #e7efff;
+  --tv-dialog: var(--surface);
+  --tv-shell: #dce1ea;
+  --ui-action: #245be0;
+  --ui-shadow: 0 12px 40px #17243b24, 0 2px 6px #17243b0d;
+  --green: #007b64;
+  --red: #c83044;
+}
+:root[data-theme="dark"], [data-theme="dark"], .affen-window-shell.theme-dark {
+  --surface: #131722;
+  --surface2: #1c2130;
+  --text: #e4e8f1;
+  --muted: #a0abc1;
+  --border: #2b3142;
+  --accent: #88adff;
+  --tv-hover: #222939;
+  --tv-selection: #22375c;
+  --tv-dialog: var(--surface);
+  --tv-shell: #080b12;
+  --ui-action: #3465dc;
+  --ui-shadow: 0 14px 48px #0006, 0 2px 8px #0002;
+  --green: #29c2a2;
+  --red: #ff6b79;
+}
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+:is(.trading-app, .affen-window-shell) :is(.tv-toolbar, .drawing-toolbar, .utility-rail, .range-toolbar, .bottom-panel-tabs, .right-sidebar, .panel-heading, .terminal-nav-bar, .terminal-tile-header) {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+.trading-app:not(.classic-overlay, .phone-workspace),
+.trading-app:not(.classic-overlay, .phone-workspace) .workspace-main { gap: 2px; }
+.trading-app .tv-toolbar .toolbar-divider { background: var(--border); }
+.trading-app .tv-toolbar .symbol-selector {
+  background: var(--surface2);
+  border-radius: 6px;
+  color: var(--text);
+}
+.trading-app .tv-toolbar .symbol-selector:hover { background: var(--tv-selection); }
+.trading-app .tv-toolbar .symbol-selector > .lucide-search { display: block; color: var(--muted); flex: none; }
+.trading-app:not(.phone-workspace) .tv-toolbar .symbol-selector > .asset-badge { display: none; }
+.trading-app .workspace-panel-strip > .panel-tab.active,
+.trading-app .utility-rail .icon-button[aria-pressed="true"],
+.research-terminal .terminal-category-tab.active,
+.trading-app .watchlist-row.selected:not(.multi) {
+  background: var(--tv-selection);
+  color: var(--accent);
+}
+.trading-app .watchlist-row.selected:not(.multi) { color: var(--text); box-shadow: inset 2px 0 var(--accent); }
+.trading-app .watchlist-grid .watchlist-row { font-size: 13px; }
+.trading-app .watchlist-grid .watchlist-columns { font-size: 11px; font-weight: 500; background: var(--surface2); }
+.trading-app .watchlist-grid .watchlist-asset { font-weight: 600; }
+:is(.trading-app, .affen-window-shell) :is(.tv-popover, .dropdown, .modal, .context-menu) {
+  background: var(--tv-dialog);
+  color: var(--text);
+  border-color: var(--border);
+  box-shadow: var(--ui-shadow);
+}
+:is(.tv-popover, .dropdown, .context-menu) > button:not(:disabled):hover { background: var(--tv-hover); color: var(--text); }
+.modal:not(.phone-action-sheet), .tv-popover, .dropdown { border-radius: 10px; }
+.modal-backdrop { background: rgb(9 15 27 / 48%); }
+.modal .modal-header { border-color: var(--border); }
+.modal .modal-header h2 { font-weight: 600; }
+.modal .modal-actions { border-color: var(--border); }
+.modal .button.primary, .trading-app .button.primary, .affen-window-shell .button.primary {
+  color: white; background: var(--ui-action); border-color: var(--ui-action);
+}
+.modal .button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ui-action) 90%, black); }
+:is(.modal, .research-terminal, .right-sidebar) :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+:is(.modal, .research-terminal, .right-sidebar) :is(.filter-tabs, .panel-tabs) > button:is(.active, [aria-selected="true"]) {
+  color: var(--accent);
+  background: var(--tv-selection);
+}
+.research-terminal .terminal-pane { border-color: var(--border); }
+.research-terminal .terminal-pane.active-pane { border-color: color-mix(in srgb, var(--accent) 42%, var(--border)); }
+.research-terminal .terminal-tile-header.active { background: var(--surface2); }
+.research-terminal .terminal-shortcuts > button[aria-current="page"] { color: var(--accent); }
+:is(.trading-app, .affen-window-shell) :is(.positive, .negative, .mono, td) { font-variant-numeric: tabular-nums; }
+
+/* Stable columns keep the same target under the cursor as prices stream in. */
+.modal.symbol-picker {
+  --inset: 20px;
+  --action: 44px;
+  --quote: 102px;
+  --venue: 35%;
+  width: min(760px, 100%);
+  height: min(700px, 90dvh);
+  background: var(--surface);
+}
+.symbol-picker .modal-header { min-height: 56px; padding-inline: var(--inset) 12px; }
+.symbol-picker .search-field {
+  height: 54px;
+  padding-inline: var(--inset);
+  background: var(--surface);
+  box-shadow: none;
+  border-block: 0 1px solid var(--border);
+}
+.symbol-picker .search-field:focus-within { box-shadow: inset 0 -2px var(--accent); color: var(--accent); }
+.symbol-picker.modal .search-field input:not([type]):focus-visible { outline: none; }
+.symbol-picker .search-field > input { font-size: 16px; }
+.symbol-picker .search-field > svg { flex: none; }
+.symbol-picker .filter-tabs { flex: none; gap: 4px; padding: 8px var(--inset); overflow-x: auto; }
+.symbol-picker .filter-tabs > button {
+  flex: none;
+  min-height: 32px;
+  padding-inline: 12px;
+  border: none;
+  border-radius: 18px;
+  background: var(--surface2);
+  font-size: 13px;
+  color: var(--text);
+}
+.symbol-picker.modal .market-tabs > button.active { background: var(--text); color: var(--surface); }
+.symbol-picker .filter-tabs > button:hover:not(.active) { background: var(--tv-selection); }
+.symbol-picker .search-venue-bar {
+  flex: none;
+  padding: 2px var(--inset) 8px;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.symbol-picker .search-venue-bar .search-venue-toggle {
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  flex: 0 1 auto;
+  min-width: 0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.symbol-picker .search-venue-bar .search-venue-toggle.active { background: var(--tv-selection); color: var(--accent); border-color: transparent; }
+.symbol-picker .search-venue-reset { margin-left: auto; border: 0; color: var(--accent); }
+.symbol-picker .search-venue-panel { flex: 0 1 auto; min-height: 110px; }
+.symbol-picker .search-exchange-chip.active { color: var(--accent); background: var(--tv-selection); border-color: var(--accent); }
+.symbol-picker .search-caption {
+  flex: none;
+  display: grid;
+  padding: 8px var(--inset);
+  grid-template-columns: minmax(0, 1fr) var(--venue) var(--quote) var(--action);
+  background: var(--surface2);
+  text-transform: uppercase;
+  letter-spacing: .045em;
+  font-weight: 600;
+  font-size: 10px;
+}
+.symbol-picker .search-caption span:nth-child(3) { text-align: right; }
+.symbol-picker .search-results { height: auto; min-height: 86px; flex: 1 1 0; scrollbar-gutter: auto; }
+.search-hit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--action);
+  align-items: center;
+  padding-inline: var(--inset);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+}
+.search-hit:has(.highlighted), .search-hit:hover { background: var(--tv-hover); }
+.search-hit:has(.highlighted) { box-shadow: inset 3px 0 var(--accent); }
+.symbol-picker .search-hit .symbol-result {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 32px minmax(0, 1fr) var(--venue) var(--quote) var(--action);
+  min-height: 62px;
+  padding: 7px 0;
+  background: none;
+  box-shadow: none;
+  gap: 0;
+  border: 0;
+}
+.search-hit[data-target="chart"] > .symbol-result { grid-row: 1; }
+.search-hit[data-target="chart"] > .search-add-icon { grid-area: 1 / 2; z-index: 1; height: 100%; pointer-events: auto; }
+.symbol-picker .search-hit .asset-copy,
+.symbol-picker .search-source { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 3px; padding-right: 10px; }
+.symbol-picker .search-hit .asset-copy { padding-left: 8px; }
+.symbol-picker .search-hit .asset-copy strong { font-size: 14px; font-weight: 600; }
+.symbol-picker .search-hit .asset-copy small,
+.symbol-picker .search-source .result-exchange { display: block; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.symbol-picker .search-source .result-exchange { white-space: normal; overflow-wrap: anywhere; }
+.symbol-picker .search-hit .asset-copy :is(strong, small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.symbol-picker .search-kind { color: var(--text); font-size: 12px; font-weight: 500; }
+.symbol-picker .search-hit .mono { text-align: right; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.search-add-icon { display: grid; place-items: center; width: var(--action); height: 44px; color: var(--muted); }
+.search-add-icon:not(:disabled):hover { color: var(--accent); background: var(--tv-selection); border-radius: 8px; }
+.symbol-picker .modal-footnote { min-height: 38px; padding-inline: var(--inset); color: var(--muted); font-size: 12px; border-top: 1px solid var(--border); }
+.search-list-hint { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search-key-hint { display: flex; align-items: center; gap: 5px; }
+.search-key-hint kbd { border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+.symbol-picker .empty-state { gap: 12px; padding: 18px; }
+@media (max-width: 760px), (pointer: coarse) {
+  .symbol-picker .filter-tabs > button { min-height: 36px; }
+  .symbol-picker .search-api-keys { min-height: 44px; }
+}
+@media (max-width: 690px) {
+  .modal.symbol-picker { --inset: 12px; --quote: 82px; }
+  .symbol-picker .search-venue-reset span, .search-key-hint, .symbol-picker .search-market-heading { display: none; }
+  .symbol-picker .search-venue-reset { width: 36px; justify-content: center; }
+  .symbol-picker .search-caption { grid-template-columns: minmax(0, 1fr) var(--quote) var(--action); }
+  .symbol-picker .search-hit .symbol-result {
+    grid-template-columns: 28px minmax(0, 1fr) var(--quote) var(--action);
+    grid-template-areas: "badge asset price action" "source source source source";
+    row-gap: 5px;
+  }
+  .symbol-picker .search-hit .asset-copy { grid-area: asset; }
+  .symbol-picker .search-hit .mono { grid-area: price; }
+  .symbol-picker .symbol-result > .search-add-icon { grid-area: action; }
+  .symbol-picker .search-source { grid-area: source; display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 8px; padding: 0; }
+  .symbol-picker .search-source .result-exchange { font-size: 11px; }
+  .symbol-picker .search-hit .asset-copy small { font-size: 11px; }
+  .symbol-picker .search-hit .search-kind { font-size: 11px; color: var(--muted); }
+  .symbol-picker .search-list-hint { margin-left: 0; }
+  .symbol-picker .search-venue-bar { gap: 4px; padding-inline: 8px; }
+  .symbol-picker .search-venue-bar .search-venue-toggle { padding-inline: 7px; gap: 4px; }
+  .phone-workspace .modal.symbol-picker .modal-header { height: 50px; min-height: 50px; }
+  .phone-workspace .modal.symbol-picker .search-field { height: 48px; }
+  .phone-workspace .modal.symbol-picker .search-results { min-height: 78px; }
+  .symbol-picker .exchange-select { display: flex; flex-wrap: wrap; }
+  .symbol-picker .exchange-select label { flex: 1 1 100px; min-width: 0; }
+  .symbol-picker .exchange-select select { width: 100%; }
+}
+@media (max-height: 560px) {
+  .modal.symbol-picker { height: 100dvh; max-height: 100dvh; overflow-y: auto; }
+  .symbol-picker .search-results { min-height: 155px; }
+  .symbol-picker .search-venue-panel { flex: none; }
+  .symbol-picker .search-recents, .symbol-picker .modal-footnote:not(:has([role="status"])) { display: none; }
+}
+
+/* Chart commands stay in the same order as the compact interval menu. */
+.interval-shortcuts { display: none; }
+@media (min-width: 1400px) {
+  .workspace-toolbar .interval-picker { display: flex; align-items: center; }
+  .interval-shortcuts { display: flex; gap: 1px; align-items: center; }
+  .interval-shortcuts button {
+    min-width: 32px;
+    height: 32px;
+    padding: 0 6px;
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .interval-shortcuts button:hover { background: var(--tv-hover); }
+  .interval-shortcuts button[aria-pressed="true"] { color: var(--accent); background: var(--tv-selection); }
+  .workspace-toolbar .interval-shortcuts:has([aria-pressed="true"]) + .interval-button { min-width: 26px; }
+  .interval-shortcuts:has([aria-pressed="true"]) + .interval-button strong { display: none; }
+}
+@media (min-width: 1400px) and (max-width: 1650px) {
+  .trading-app:not(.classic-overlay) .workspace-toolbar.tv-toolbar :is(.patterns-toolbar-button,.ai-analysis-toolbar-button) > span { display: none; }
+}
+@media (min-width: 1400px) {
+  .trading-app:not(.classic-overlay) .workspace-toolbar.tv-toolbar:not(.tablet-workspace-header) > :is([aria-label="Alert"], .replay-toggle) > span { display: inline; }
+}
+@media (max-width: 1220px) {
+  .trading-app:not(.classic-overlay) .workspace-toolbar.tv-toolbar > :is(.compare-toolbar-button, [aria-label="Take a snapshot (Alt+S)"]) { display: none; }
+}
+.trading-app:not(.classic-overlay,.phone-workspace,.tablet-workspace) .workspace-toolbar.tv-toolbar .toolbar-divider {
+  width: 1px;
+  height: 22px;
+  opacity: 1;
+  background: var(--border);
+}
+.trading-app:not(.classic-overlay,.phone-workspace,.tablet-workspace) :is(.drawing-rail-actions,.utility-rail,.workspace-toolbar) .icon-button:hover,
+.trading-app:not(.classic-overlay) .workspace-toolbar .toolbar-button:hover {
+  background: var(--tv-hover);
+  color: var(--text);
+}
+.trading-app :is(.drawing-rail-actions,.utility-rail,.workspace-toolbar) :is(.icon-button,.replay-toggle)[aria-pressed="true"] {
+  background: var(--tv-selection);
+  color: var(--accent);
+}
+.trading-app:not(.classic-overlay) .range-toolbar .range-shortcuts > button.active,
+.trading-app:not(.classic-overlay) .workspace-panel-strip > .panel-tab.active {
+  background: var(--tv-selection);
+  color: var(--accent);
+}

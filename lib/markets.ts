@@ -82,7 +82,7 @@ export interface PopularInstrument {
 const i = (ticker: string, name: string, exchange: string, currency = "USD"): PopularInstrument => ({ ticker, name, exchange, currency });
 
 /** Suggestions shown before the user types anything. */
-export const POPULAR: Record<Exclude<MarketTab, "crypto" | "perps">, PopularInstrument[]> = {
+export const POPULAR: Record<Exclude<MarketTab, "perps">, PopularInstrument[]> = {
   stock: [
     i("AAPL", "Apple Inc.", "NASDAQ"),
     i("MSFT", "Microsoft Corporation", "NASDAQ"),
@@ -126,13 +126,16 @@ export const POPULAR: Record<Exclude<MarketTab, "crypto" | "perps">, PopularInst
     i("USDCAD=X", "USD/CAD", "FX", "CAD"),
     i("USDCHF=X", "USD/CHF", "FX", "CHF"),
     i("EURGBP=X", "EUR/GBP", "FX", "GBP"),
+  ],
+  crypto: [
     i("BTC-USD", "Bitcoin USD", "CCC", "USD"),
   ],
 };
 
-export const TYPE_FOR_TAB: Record<Exclude<MarketTab, "crypto" | "perps">, InstrumentType> = {
+export const TYPE_FOR_TAB: Record<Exclude<MarketTab, "perps">, InstrumentType> = {
   stock: "stock",
   etf: "etf",
   index: "index",
   forex: "forex",
+  crypto: "crypto",
 };

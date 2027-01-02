@@ -84,7 +84,7 @@ export function WorkspaceToolbar({
     }
   };
   const search = (
-    <button className="symbol-selector" aria-label={`Search symbols · ${symbolLabel(symbol)}`}
+    <button className="symbol-selector" title="Symbol suchen · Zum Suchen einfach tippen" aria-label={`Search symbols · ${symbolLabel(symbol)}`}
       onClick={() => useChartStore.getState().set({ searchOpen: true, searchTarget: "chart" })}>
       <Search size={15} />
       <AssetBadge symbol={symbol} size="xs" />
@@ -106,6 +106,7 @@ export function WorkspaceToolbar({
       {search}
     </div>
   );
+  const desktop = !tabletStatus;
   const menuFooter = tabletStatus ? (
     <div className="phone-menu-footer">
       <span>Powered by <a href="https://github.com/luxalgo/vela" target="_blank" rel="noreferrer">Vela™</a> &amp; PineTS</span>
@@ -133,10 +134,10 @@ export function WorkspaceToolbar({
       ) : null}
       {search}
       <SymbolVenueSwitcher />
-      {classicOverlay ? <CompareButton /> : null}
-      {classicOverlay ? <span className="toolbar-divider" /> : null}
-      <IntervalPicker />
-      {classicOverlay ? <span className="toolbar-divider" /> : null}
+      {classicOverlay || desktop ? <CompareButton /> : null}
+      {classicOverlay || desktop ? <span className="toolbar-divider" /> : null}
+      <IntervalPicker showFavorites={desktop && !classicOverlay} />
+      {classicOverlay || desktop ? <span className="toolbar-divider" /> : null}
       <ChartTypeMenu />
       <span className="toolbar-divider" />
       <button
@@ -179,7 +180,7 @@ export function WorkspaceToolbar({
         <ChevronsLeft size={19} />
         <span>Replay</span>
       </button>
-      {classicOverlay ? (
+      {classicOverlay || desktop ? (
         <>
           <span className="toolbar-divider" />
           <IconButton label="Undo drawing" className="tablet-wide-tool" onClick={() => command("undo")}>
@@ -199,7 +200,7 @@ export function WorkspaceToolbar({
       ) : null}
       <div className="desktop-chart-tools"><LayoutMenu /><SavedLayoutsMenu /></div>
       {tabletStatus ? <div className="tablet-layout-control"><LayoutMenu /></div> : null}
-      {classicOverlay ? <span className="toolbar-divider" /> : null}
+      {classicOverlay || desktop ? <span className="toolbar-divider" /> : null}
       <div className="desktop-chart-tools">
         {classicOverlay ? (
           <IconButton
@@ -241,7 +242,6 @@ export function WorkspaceToolbar({
         <SlidersHorizontal size={18} />
       </IconButton>
       {classicOverlay ? (
-        <>
           <IconButton
             label={focusMode ? "Focus Mode beenden (Alt+Shift+F)" : "Focus Mode (Alt+Shift+F)"}
             className={`focus-mode-toggle${focusMode ? " active" : ""}`}
@@ -250,6 +250,9 @@ export function WorkspaceToolbar({
           >
             <Focus size={18} />
           </IconButton>
+      ) : null}
+      {classicOverlay || desktop ? (
+        <>
           <IconButton
             label="Full screen"
             onClick={() => {

@@ -10,7 +10,6 @@ import { binanceEquity } from "@/lib/market/binanceEquities";
 import { loadSymbolCatalog } from "@/hooks/useSymbolCatalog";
 import {
   exchangeOfTicker,
-  MARKET_TABS,
   POPULAR,
   POPULAR_BY_EXCHANGE,
   STOCK_EXCHANGES,
@@ -42,7 +41,27 @@ import { Modal, AssetBadge } from "./ui";
 import { CurrentAssetVenuesStrip } from "./SymbolVenueSwitcher";
 
 type SearchMarket = MarketTab | "all";
-const SEARCH_TABS = [{ id: "all", label: "All markets" } as const, ...MARKET_TABS];
+const SEARCH_TABS: { id: SearchMarket; label: string }[] = [
+  { id: "all", label: "Alle" }, { id: "stock", label: "Aktien" },
+  { id: "etf", label: "ETFs" }, { id: "crypto", label: "Krypto" },
+  { id: "perps", label: "Perps" }, { id: "forex", label: "Forex" }, { id: "index", label: "Indizes" },
+];
+
+function instrumentLabel(row: Row) {
+  const provider = providerOf(row.symbol);
+  if (provider === "hyperliquid" || row.symbol.startsWith("BYBIT:LINEAR:")) return "Perpetual";
+  if (isCryptoBrokerEquity(row)) return "Aktien-Token";
+  if (provider === "alpaca" && !row.type) return "Aktie";
+  switch (row.type) {
+    case "crypto": return "Krypto";
+    case "stock": return "Aktie";
+    case "etf": return "ETF";
+    case "index": return "Index";
+    case "forex": return "Forex";
+    case "future": return "Future";
+    default: return provider === "yahoo" ? "Wertpapier" : "Krypto";
+  }
+}
 const STABLE_QUOTE = /(?:USDT|USDC)$/;
 const DEFAULT_KRAKEN_PAIRS = ["BTC/USD", "ETH/USD", "SOL/USD"];
 const BYBIT_PERPS = "bybit-linear";
@@ -154,9 +173,10 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
     if (twelveDataEnabled) list.push("yahoo");
     return list;
   }, [alpacaEnabled, twelveDataEnabled]);
-  const watchSymbols = useWatchlistStore((state) => target === "watchlist"
-    ? state.lists.find((list) => list.id === state.activeId)?.symbols
-    : undefined);
+  const activeList = useWatchlistStore(state => state.lists.find(list => list.id === state.activeId));
+  const members = useMemo(() => new Set(activeList?.symbols), [activeList]);
+  const listFull = !activeList || remainingWatchlistSlots(activeList.symbols) === 0;
+  const watchSymbols = target === "watchlist" ? activeList?.symbols : undefined;
   const validSection = target === "watchlist"
     && sectionIndex !== undefined
     && watchSymbols !== undefined
@@ -167,7 +187,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
   const addSectionIndex = validSection ? sectionIndex : undefined;
   const addSectionName = validSection ? sectionName(watchSymbols[sectionIndex]) : undefined;
   const pendingList = useRef<{ id: string; symbols: string[] } | null>(null);
-  const watchMembers = useMemo(() => watchSymbols && new Set(watchSymbols), [watchSymbols]);
+  const watchMembers = target === "watchlist" ? members : undefined;
   const watchFull = useMemo(() => watchSymbols !== undefined && remainingWatchlistSlots(watchSymbols) === 0, [watchSymbols]);
   const seed = useChartStore(state => state.searchSeed);
   const [query, setQuery] = useState(seed ?? ""),
@@ -258,7 +278,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
     setPerpsError("");
     void hyperliquidCatalog()
       .then(assets => { if (!cancelled) setPerps(assets); })
-      .catch(() => { if (!cancelled) setPerpsError("Hyperliquid is temporarily unavailable."); })
+      .catch(() => { if (!cancelled) setPerpsError("Hyperliquid ist gerade nicht verfügbar."); })
       .finally(() => { if (!cancelled) setPerpsLoading(false); });
     return () => { cancelled = true; };
   }, [needsPerps, perpsRetry]);
@@ -435,7 +455,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
     }), [bybit, category, dex, market, crossStockSearch]);
 
   const listings = useMemo<Row[]>(() => {
-    if (market === "crypto" || market === "perps") return [];
+    if (market === "perps" || (market === "crypto" && category !== "All")) return [];
     const baseListings = market === "all" ? Object.entries(POPULAR).flatMap(([kind, rows]) =>
       rows.map(row => ({ ...row, type: TYPE_FOR_TAB[kind as keyof typeof TYPE_FOR_TAB] }))) :
       ((market === "stock" || market === "etf") && exchange !== "all" && exchange !== "us" ?
@@ -448,7 +468,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
     ].filter(row => (market === "all" || row.type === TYPE_FOR_TAB[market] || (market === "stock" && row.type === "other"))
       && (market === "all" || exchange === "all" || (market !== "stock" && market !== "etf")
         || exchangeOfTicker(tickerOf(row.symbol)).id === exchange));
-  }, [market, exchange, remote, debounced, twelveDataEnabled]);
+  }, [market, category, exchange, remote, debounced, twelveDataEnabled]);
 
   const crossTickers = useMemo(() => {
     if (remote.query !== debounced.trim() || !remote.hits.length) return [] as string[];
@@ -529,7 +549,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
   }, [crypto, krakenRows, perpRows, bybitRows, listings, equityRows, liveDirectRow, hideCryptoEquities]);
   const results = useMemo(() => rankedSearchRows(
     market === "all" ? allMarketRows :
-    market === "crypto" ? [...crypto, ...krakenRows, ...bybitRows] :
+    market === "crypto" ? [...crypto, ...krakenRows, ...bybitRows, ...listings] :
     market === "perps" ? [...perpRows, ...bybitRows] :
     alpaca(market) ? [...(direct ? [direct] : []), ...equityRows] :
     crossStockSearch ? [...equityRows, ...(liveDirectRow ? [liveDirectRow] : []), ...tokenizedEquityRows, ...listings] : [...equityRows, ...listings],
@@ -646,8 +666,8 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
     || (needsPerps && perpsLoading) || (needsBybit && bybitLoading)
     || (needsSnapshots && sources.includes("binance") && loading)
     || (needsSnapshots && sources.includes("kraken") && quotesLoading && !results.length);
-  const choose = (row: Row) => {
-    if (watchFull || watchMembers?.has(row.symbol)) return;
+  const choose = (row: Row, add = target === "watchlist") => {
+    if (add && (listFull || members.has(row.symbol))) return;
     if ((row.symbol.startsWith("IEX:") || row.symbol.startsWith("SIP:")) && row.name !== direct?.name) registerSymbolInfo({ symbol: row.symbol, name: row.name, exchange: row.venue, currency: "USD", type: row.type ?? "stock", delayed: row.symbol.startsWith("SIP:"), timezone: "America/New_York" });
     if (row.symbol.startsWith("YF:") && !symbolInfo(row.symbol)) {
       const wanted = row.type ?? "stock";
@@ -670,8 +690,12 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
         delayed: false,
       });
     setRecents(recordRecentSymbol(row.symbol));
-    if (target === "watchlist") useWatchlistStore.getState().addSymbols([row.symbol], undefined, addSectionIndex);
-    else {
+    if (add) {
+      const count = useWatchlistStore.getState().addSymbols([row.symbol], activeList?.id, addSectionIndex);
+      if (count && target === "chart") {
+        useChartStore.getState().toast("Zur Watchlist hinzugefügt", row.base + " · " + activeList?.name, "success");
+      }
+    } else {
       useChartStore.getState().set({ symbol: row.symbol });
       close();
     }
@@ -729,17 +753,28 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
     (Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) ||
       (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024));
   const shouldAutoFocusInput = Boolean(seed) || !isTouchDevice;
+  const filtersChanged = !allExchangesEnabled || !isDefaultPriority;
+  const resetFilters = () => {
+    setPendingEnter(false);
+    setVenueControlsOpen(false);
+    setMarket("all");
+    setCategory("All");
+    setExchange("all");
+    setDex("all");
+    if (venue) setQuery(term);
+    inputRef.current?.focus();
+  };
   return (
     <Modal
       title={
         target === "watchlist"
           ? addSectionName
-            ? `Add symbols to “${addSectionName}”`
-            : "Add symbols to watchlist"
-          : "Symbol search"
+            ? `Zu „${addSectionName}“ hinzufügen`
+            : "Zur Watchlist hinzufügen"
+          : "Symbolsuche"
       }
       onClose={close}
-      className="search-modal"
+      className="search-modal symbol-picker"
       headerAction={
         <button
           type="button"
@@ -749,14 +784,14 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
           title="API-Keys für Alpaca und Twelve Data verwalten"
           onClick={() => {
             close();
-            useAlpacaStore.getState().openModal(twelveDataEnabled && !alpacaEnabled ? "twelvedata" : "alpaca");
+            useAlpacaStore.getState().openModal((market === "stock" || market === "etf") ? (feed === "yahoo" ? "twelvedata" : "alpaca") : twelveDataEnabled && !alpacaEnabled ? "twelvedata" : "alpaca");
           }}
         >
           <KeyRound size={15} aria-hidden="true" />
           API-Keys
         </button>
       }
-      initialFocusSelector={shouldAutoFocusInput ? 'input[aria-label="Search symbols"]' : undefined}
+      initialFocusSelector={shouldAutoFocusInput ? 'input[aria-label="Symbole suchen"]' : undefined}
     >
       <div className="search-field">
         <Search size={19} />
@@ -766,13 +801,13 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
           autoCorrect="off"
           spellCheck={false}
           enterKeyHint="search"
-          aria-label="Search symbols"
+          aria-label="Symbole suchen"
           aria-controls="symbol-search-results"
           aria-activedescendant={clampedIndex >= 0 ? `symbol-result-${clampedIndex}` : undefined}
-          placeholder={market === "crypto" || market === "perps" ? "Search symbol or asset name" : "Search by name or ticker"}
+          placeholder="Name oder Symbol, z. B. Apple"
           value={query}
           onBlur={() => setPendingEnter(false)}
-          onChange={(e) => { setPendingEnter(false); setQuery(e.target.value); }}
+          onChange={(e) => { setPendingEnter(false); setVenueControlsOpen(false); setQuery(e.target.value); }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if ((e.key === "ArrowDown" || e.key === "ArrowUp") && selectable.length) {
@@ -800,7 +835,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
           <button
             type="button"
             className="icon-button"
-            aria-label="Clear search"
+            aria-label="Suche leeren"
             onMouseDown={event => event.preventDefault()}
             onClick={() => {
               inputRef.current?.focus();
@@ -814,7 +849,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
         ) : null}
         <kbd>{pendingEnter ? "…" : "↵"}</kbd>
       </div>
-      <div className="filter-tabs market-tabs" role="tablist" aria-label="Market">
+      <div className="filter-tabs market-tabs" role="tablist" aria-label="Markt">
         {SEARCH_TABS.map((m) => (
           <button
             key={m.id}
@@ -822,7 +857,12 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
             role="tab"
             aria-selected={market === m.id}
             className={market === m.id ? "active" : ""}
-            onClick={() => setMarket(m.id)}
+            onClick={() => {
+              setPendingEnter(false);
+              setVenueControlsOpen(false);
+              setMarket(m.id);
+              if (!isTouchDevice) inputRef.current?.focus();
+            }}
           >
             {m.label}
           </button>
@@ -833,13 +873,12 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
           type="button"
           className={`search-venue-toggle${venueControlsOpen || !allExchangesEnabled || !isDefaultPriority ? " active" : ""}`}
           aria-expanded={venueControlsOpen}
+          title={filtersChanged ? "Börsenpriorität: " + activePriorityPreview : "Börsen & Priorität"}
           onClick={() => setVenueControlsOpen((v) => !v)}
         >
           <SlidersHorizontal size={13} />
           <span className="search-venue-summary">
-            {allExchangesEnabled && isDefaultPriority
-              ? "Börsen & Priorität"
-              : `Börsen: ${allExchangesEnabled ? "Alle" : `${searchPreferences.enabledExchanges.length}/${SEARCH_EXCHANGES.length}`}${activePriorityPreview ? ` · ${activePriorityPreview}` : ""}`}
+            {venueControlsOpen ? "Fertig" : allExchangesEnabled ? "Alle Börsen" : `Börsen (${enabledExchanges.size})`}
           </span>
         </button>
         {market === "all" || market === "stock" || market === "etf" ? (
@@ -854,6 +893,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
               writeHideCryptoStocks(next);
             }}
           >
+            {hideCryptoEquities && <Check size={14} aria-hidden="true" />}
             <span>Ohne Krypto-Aktien</span>
           </button>
         ) : null}
@@ -865,18 +905,10 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
             onClick={() => useWorkspaceStore.getState().resetSearchPreferences()}
           >
             <RotateCcw size={13} />
-            <span>Standard</span>
+            <span>Zurücksetzen</span>
           </button>
         ) : null}
       </div>
-      {target === "chart" && !term && !venueControlsOpen && market === "all" ? (
-        <CurrentAssetVenuesStrip
-          onSelect={(sym) => {
-            setRecents(recordRecentSymbol(sym));
-            close();
-          }}
-        />
-      ) : null}
       {!term && !venueControlsOpen && market === "all" && recents.length > 0 ? (
         <div className="search-recents" role="region" aria-label="Zuletzt gesucht">
           <span className="search-recents-label">
@@ -889,6 +921,8 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
                 key={sym}
                 type="button"
                 className="search-recent-chip"
+                disabled={watchFull || watchMembers?.has(sym)}
+                title={symbolInfo(sym)?.exchange ?? providerOf(sym)}
                 onClick={() => {
                   setRecents(recordRecentSymbol(sym));
                   if (target === "watchlist") {
@@ -992,11 +1026,19 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
               })}
             </ol>
           </div>
+          {target === "chart" && !term && market === "all" ? (
+            <CurrentAssetVenuesStrip
+              onSelect={(sym) => {
+                setRecents(recordRecentSymbol(sym));
+                close();
+              }}
+            />
+          ) : null}
         </div>
       ) : null}
       {market === "perps" ? (
-        <div className="filter-tabs" role="group" aria-label="Perpetual venues">
-          {([["all", "All venues"], [BYBIT_PERPS, "Bybit"], ["main", "Hyperliquid"], ...dexes] as [string, string][]).map(([id, label]) => (
+        <div className="filter-tabs" role="group" aria-label="Perpetual-Börsen">
+          {([["all", "Alle Börsen"], [BYBIT_PERPS, "Bybit"], ["main", "Hyperliquid"], ...dexes] as [string, string][]).map(([id, label]) => (
             <button key={id} type="button" className={dex === id ? "active" : ""} onClick={() => setDex(id)}>
               {label}
             </button>
@@ -1007,22 +1049,17 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
         <div className="exchange-select">
           <label>
             <span className="exchange-select-label">Quelle</span>
-            <select aria-label="Equity data source" value={feed}
+            <select aria-label="Kursquelle" value={feed}
               onChange={event => { setEquityFeed(event.target.value as typeof equityFeed); setExchange("all"); }}>
               <option value="yahoo" disabled={!yahooAvailable}>Twelve Data</option>
               <option value="iex" disabled={!alpacaAvailable}>Alpaca · IEX</option>
               {target === "chart" && <option value="sip" disabled={!alpacaAvailable}>Alpaca · SIP</option>}
             </select>
           </label>
-          {alpaca(market) ? (
-            <button type="button" className="button" onClick={() => { close(); useAlpacaStore.getState().openModal("alpaca"); }}>
-              API-Keys…
-            </button>
-          ) : (
-            <>
+          {!alpaca(market) && (
               <label>
                 <span className="exchange-select-label">Börse</span>
-                <select aria-label="Exchange" value={exchange} onChange={(e) => setExchange(e.target.value)}>
+                <select aria-label="Börse" value={exchange} onChange={(e) => setExchange(e.target.value)}>
                   <option value="all">Alle Börsen</option>
                   {STOCK_EXCHANGES.map((ex) => (
                     <option key={ex.id} value={ex.id}>
@@ -1031,14 +1068,6 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
                   ))}
                 </select>
               </label>
-              <button
-                type="button"
-                className="button"
-                onClick={() => { close(); useAlpacaStore.getState().openModal("twelvedata"); }}
-              >
-                API-Keys
-              </button>
-            </>
           )}
         </div>
       ) : null}
@@ -1059,48 +1088,57 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
               className={category === c ? "active" : ""}
               onClick={() => setCategory(c)}
             >
-              {c === "All" ? "All assets" : c}
+              {c === "All" ? "Alle Kategorien" : c}
             </button>
           ))}
         </div>
       ) : null}
       <div className="search-caption">
-        <span>{term ? `TREFFER (${results.length})` : "SYMBOL / NAME"}</span>
-        <span>{market === "all" ? "PRICE" : market === "crypto" ? "SPOT" : market === "perps" ? "PERPETUAL" : noEquitySource ? "" : alpaca(market) ? (alpacaEnabled ? `${equityVenue.toUpperCase()} · LIVE` : `${equityVenue.toUpperCase()} · ALPACA KEY REQUIRED`) : "ALLE QUELLEN · AKTIEN"}</span>
+        <span aria-live="polite">{term ? `Treffer (${results.length})` : "Symbol / Name"}</span>
+        <span className="search-market-heading">Instrument / Börse</span>
+        <span>Kurs</span>
+        <span aria-hidden="true" />
       </div>
       <div id="symbol-search-results" aria-busy={searching || pendingEnter} className="search-results" ref={resultsRef}>
         {results.map((s, idx) => {
           const prov = providerOf(s.symbol);
           const liveSnapshot = s.price ?? (prov === "alpaca" || prov === "yahoo" ? apiQuotes[tickerOf(s.symbol)] : undefined);
+          const listed = members.has(s.symbol);
+          const action = listed ? "Bereits in" : listFull ? "Watchlist voll" : "Hinzufügen zu";
+          const actionLabel = `${s.base} · ${s.venue} · ${action} ${activeList?.name ?? "Watchlist"}`;
+          const icon = listed ? <Check size={16} className="positive" /> : listFull ? null : <Plus size={16} />;
+          const source = searchVenue(s);
           return (
-          <button
-            type="button"
-            className={`symbol-result${idx === clampedIndex ? " highlighted" : ""}`}
-            data-active={idx === clampedIndex ? "true" : undefined}
-            id={`symbol-result-${idx}`}
-            key={s.symbol}
-            disabled={watchFull || watchMembers?.has(s.symbol)}
-            onMouseMove={() => { setPendingEnter(false); setActiveSymbol(s.symbol); }}
-            onClick={() => choose(s)}
-          >
-            <AssetBadge symbol={s.symbol} queuedIcon eager={idx < 16} />
-            <span className="asset-copy">
-              <strong>
-                {s.base}
-                {s.quote ? <span className="muted">{s.quote}</span> : null}
-              </strong>
-              {s.name !== s.base && <small title={s.name}>{s.name}</small>}
-              <span className="result-exchange">{searchVenue(s)}</span>
-            </span>
-            <SearchQuote symbol={s.symbol} snapshot={liveSnapshot} />
-            {target === "watchlist" ? (
-              watchMembers?.has(s.symbol) ? (
-                <Check size={16} className="positive" />
-              ) : watchFull ? null : (
-                <Plus size={16} />
-              )
-            ) : null}
-          </button>
+            <div className="search-hit" data-target={target} key={s.symbol}>
+              <button
+                type="button"
+                className={`symbol-result${idx === clampedIndex ? " highlighted" : ""}`}
+                data-active={idx === clampedIndex ? "true" : undefined}
+                id={`symbol-result-${idx}`}
+                disabled={watchFull || watchMembers?.has(s.symbol)}
+                onMouseMove={() => { setPendingEnter(false); setActiveSymbol(s.symbol); }}
+                onClick={() => choose(s)}
+              >
+                <AssetBadge symbol={s.symbol} queuedIcon eager={idx < 16} />
+                <span className="asset-copy">
+                  <strong title={s.base}>{s.base}{s.quote && !s.base.endsWith("-" + s.quote) && <span className="muted">{s.quote}</span>}</strong>
+                  {s.name !== s.base && <small title={s.name}>{s.name}</small>}
+                </span>
+                <span className="search-source">
+                  <span className="search-kind">{instrumentLabel(s)}</span>
+                  <span className="result-exchange" title={source}>{source}</span>
+                </span>
+                <SearchQuote symbol={s.symbol} snapshot={liveSnapshot} />
+                {target === "watchlist" && <span className="search-add-icon" title={actionLabel}>{icon}</span>}
+              </button>
+              {target === "chart" && icon && (
+                <button type="button" className="search-add-icon" title={actionLabel} aria-label={actionLabel}
+                  disabled={listed || listFull}
+                  onClick={() => { setPendingEnter(false); choose(s, true); }}>
+                  {icon}
+                </button>
+              )}
+            </div>
           );
         })}
         {!results.length ? (
@@ -1124,36 +1162,34 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
               <>
                 <span>{perpsError}</span>{" "}
                 <button type="button" className="link-button" onClick={() => setPerpsRetry((n) => n + 1)}>
-                  Retry
+                  Erneut versuchen
                 </button>
               </>
             ) : venue && !enabledExchanges.has(venue) ? `${searchExchangeLabel(venue)} ist im Börsenfilter deaktiviert.`
             : noEquitySource ? venue ? "Dieses Börsenpräfix passt nicht zu Aktien oder ETFs." : "Twelve Data oder Alpaca im Börsenfilter aktivieren."
-            : searching ? "Searching…" : `No symbols match “${query.trim()}”.`}
+            : searching ? "Suche läuft …" : `Keine Treffer für „${query.trim()}“.`}
+            {!searching && enabledExchanges.size > 0 && (
+              market !== "all" || venue
+                ? <button className="button small" type="button" onClick={resetFilters}>Alle Märkte durchsuchen</button>
+                : <button className="button small" type="button" onClick={() => { setQuery(""); inputRef.current?.focus(); }}>Neue Suche</button>
+            )}
           </div>
         ) : null}
       </div>
       <div className="modal-footnote">
         {watchFull ? (
           <span role="status" className="watchlist-full">Watchlist voll. Einträge entfernen oder Liste wechseln.</span>
-        ) : searching
-          ? "Searching…"
-          : market === "all"
-            ? isDefaultPriority
-              ? connectedApiProviders.length > 0
-                ? "Verbundene API-Echtzeitkurse zuerst · danach nach 24h-Umsatz"
-                : "Exakte Treffer zuerst · Sortiert nach 24h-Umsatz"
-              : "Exakte Treffer zuerst · Eigene Börsenreihenfolge"
-            : market === "crypto"
-            ? "Spot markets from Binance, Kraken and Bybit."
-            : market === "perps"
-              ? "Perpetual markets from Hyperliquid and Bybit. Equity perpetuals are separate from listed shares."
-              : noEquitySource ? null : alpaca(market) ? feed === "sip" ? "US-Aktien (SIP, 16 Min. verzögert) · Alpaca API-Key erforderlich." : "Echtzeit US-Aktien (IEX) · Kostenloser Alpaca API-Key." : "BYOK (Twelve Data / Alpaca) für klassische Aktien · Tokenisierte Aktien ohne Key."}
+        ) : searching ? <span role="status">Suche läuft …</span> : (
+          <>
+            <span className="search-key-hint"><kbd>↑</kbd><kbd>↓</kbd> Auswählen <kbd>↵</kbd> {target === "watchlist" ? "Hinzufügen" : "Chart öffnen"}</span>
+            <span className="search-list-hint">{target === "chart" ? "+ Watchlist" : "Ziel"} · {activeList?.name}</span>
+          </>
+        )}
         {needsBybit && bybitUnavailable && (venue === "bybit" || market === "perps" || dex === BYBIT_PERPS || !results.length) ? (
           <span role="status">
-            {" "}Bybit data is temporarily unavailable.{" "}
+            {" "}Bybit ist vorübergehend nicht verfügbar.{" "}
             <button type="button" className="link-button" onClick={() => setBybitRetry((n) => n + 1)}>
-              Retry
+              Erneut versuchen
             </button>
           </span>
         ) : null}
@@ -1161,7 +1197,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
           <span role="status">
             {" "}{perpsError}{" "}
             <button type="button" className="link-button" onClick={() => setPerpsRetry((n) => n + 1)}>
-              Retry
+              Erneut versuchen
             </button>
           </span>
         ) : null}
@@ -1175,5 +1211,5 @@ function SearchQuote({ symbol, snapshot }: { symbol: string; snapshot?: number }
     const quote = state.quotes[symbol];
     return quote?.simulated ? undefined : quote?.price;
   }) ?? snapshot;
-  return price === undefined ? null : <span className="mono">{formatPrice(price)}</span>;
+  return <span className="mono">{price === undefined ? "—" : formatPrice(price)}</span>;
 }

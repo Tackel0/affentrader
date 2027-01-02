@@ -127,8 +127,8 @@ it("ranks TSLA by turnover by default and supports filtering & reordering", asyn
   yahooSearch.mockResolvedValue([{ symbol: "TSLA", name: "Tesla, Inc.", exchange: "NASDAQ", type: "stock" }]);
   useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
   const { container, getByRole } = render(<SymbolSearch />);
-  expect(getByRole("tab", { name: "All markets" }).getAttribute("aria-selected")).toBe("true");
-  fireEvent.change(getByRole("textbox", { name: "Search symbols" }), { target: { value: "TSLA" } });
+  expect(getByRole("tab", { name: "Alle" }).getAttribute("aria-selected")).toBe("true");
+  fireEvent.change(getByRole("textbox", { name: "Symbole suchen" }), { target: { value: "TSLA" } });
   const rows = () => [...container.querySelectorAll(".symbol-result")];
   await waitFor(() => expect(rows()).toHaveLength(4));
   expect(rows().map(row => row.querySelector(".result-exchange")?.textContent)).toEqual([
@@ -154,7 +154,7 @@ it("ranks TSLA by turnover by default and supports filtering & reordering", asyn
   await waitFor(() => expect(rows()).toHaveLength(3));
   expect(rows().some(row => row.textContent?.includes("Twelve Data"))).toBe(false);
 
-  fireEvent.keyDown(getByRole("textbox", { name: "Search symbols" }), { key: "Enter" });
+  fireEvent.keyDown(getByRole("textbox", { name: "Symbole suchen" }), { key: "Enter" });
   expect(useChartStore.getState()).toMatchObject({ symbol: "HL:xyz:TSLA", searchOpen: false });
 });
 
@@ -164,7 +164,7 @@ it("finds Binance Alphabet by issuer and selects the real B-token pair on Enter"
   loadHyperliquid.mockResolvedValue([{ symbol: "HL:xyz:GOOGL", name: "GOOGL", dex: "xyz", dexName: "XYZ", volume: 1e6 }]);
   useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
   const { container, getByRole } = render(<SymbolSearch />);
-  const input = getByRole("textbox", { name: "Search symbols" });
+  const input = getByRole("textbox", { name: "Symbole suchen" });
   fireEvent.change(input, { target: { value: "GOOGL" } });
   await waitFor(() => expect(container.textContent).toContain("Hyperliquid"));
   expect(container.querySelector(".highlighted")?.textContent).toContain("GOOGLB");
@@ -183,7 +183,7 @@ it("buffers rapid chart typing and clears the seed on close", async () => {
     expect(useChartStore.getState().searchSeed).toBe("GOOGL");
     const { getByRole } = render(<SymbolSearch />);
     await act(async () => {});
-    const input = getByRole("textbox", { name: "Search symbols" }) as HTMLInputElement;
+    const input = getByRole("textbox", { name: "Symbole suchen" }) as HTMLInputElement;
     expect(input.value).toBe("GOOGL");
     fireEvent.keyDown(input, { key: "Enter" });
     expect(useChartStore.getState().searchSeed).toBeUndefined();
@@ -214,9 +214,9 @@ it("keeps searching until a slow Bybit catalog has settled", async () => {
   useWorkspaceStore.getState().setSearchPreferences({ enabledExchanges: ["bybit"] });
   useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
   const { container, getByRole } = render(<SymbolSearch />);
-  fireEvent.change(getByRole("textbox", { name: "Search symbols" }), { target: { value: "ZXTEST" } });
+  fireEvent.change(getByRole("textbox", { name: "Symbole suchen" }), { target: { value: "ZXTEST" } });
   await waitFor(() => expect(loadBybit).toHaveBeenCalled());
-  expect(container.querySelector(".empty-state")?.textContent).toContain("Searching");
+  expect(container.querySelector(".empty-state")?.textContent).toContain("Suche läuft");
   await act(async () => finish([{ category: "linear", ticker: { pair: "ZXTESTUSDT", turnover: 10, price: 1 } }]));
   expect(container.querySelector(".highlighted")?.textContent).toContain("ZXTEST");
 });
@@ -225,10 +225,10 @@ it("returns focus to the input after clearing a search", async () => {
   loadCatalog.mockResolvedValueOnce(SYMBOLS);
   useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
   const { getByRole } = render(<SymbolSearch />);
-  const input = getByRole("textbox", { name: "Search symbols" }) as HTMLInputElement;
+  const input = getByRole("textbox", { name: "Symbole suchen" }) as HTMLInputElement;
   await act(async () => {});
   fireEvent.change(input, { target: { value: "ABC" } });
-  const clear = getByRole("button", { name: "Clear search" });
+  const clear = getByRole("button", { name: "Suche leeren" });
   clear.focus();
   fireEvent.click(clear);
   expect(input.value).toBe("");
@@ -240,7 +240,7 @@ it("honours an explicit Binance prefix and the venue filter for Alphabet", async
   useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
   const { container, getByRole } = render(<SymbolSearch />);
   await act(async () => {});
-  const input = getByRole("textbox", { name: "Search symbols" });
+  const input = getByRole("textbox", { name: "Symbole suchen" });
   fireEvent.change(input, { target: { value: "binance:GOOGL" } });
   expect(container.querySelector(".highlighted")?.textContent).toContain("GOOGLB");
   act(() => useWorkspaceStore.getState().setSearchPreferences({ enabledExchanges: ["yahoo"] }));
@@ -254,13 +254,13 @@ it("switches venue while Hyperliquid is pending without leaking its error into B
   useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
   const before = useWorkspaceStore.getState().searchPreferences;
   const { container, getByRole } = render(<SymbolSearch />);
-  const input = getByRole("textbox", { name: "Search symbols" });
+  const input = getByRole("textbox", { name: "Symbole suchen" });
   fireEvent.change(input, { target: { value: "hyperliquid:ZXTEST" } });
   await waitFor(() => expect(loadHyperliquid).toHaveBeenCalled());
-  expect(container.querySelector(".empty-state")?.textContent).toContain("Searching");
+  expect(container.querySelector(".empty-state")?.textContent).toContain("Suche läuft");
   fireEvent.change(input, { target: { value: "BINANCE: BTCUSDT" } });
   await act(async () => fail(new Error("timeout")));
-  expect(container.textContent).not.toContain("Hyperliquid is temporarily unavailable");
+  expect(container.textContent).not.toContain("Hyperliquid ist gerade nicht verfügbar");
   expect(container.querySelector(".highlighted")?.textContent).toContain("Binance");
   expect(useWorkspaceStore.getState().searchPreferences).toEqual(before);
 });
@@ -280,7 +280,7 @@ it("finds Alphabet by its Google alias and keeps the explicit quote currency ahe
   loadBybit.mockResolvedValueOnce([{ category: "spot", ticker: { pair: "GOOGLUSDC", turnover: 100, price: 245 } }]);
   useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
   const { container, getByRole } = render(<SymbolSearch />);
-  const input = getByRole("textbox", { name: "Search symbols" });
+  const input = getByRole("textbox", { name: "Symbole suchen" });
   await act(async () => {});
   for (const value of ["Google", "binance:google", "BINANCE:Google/USDT"]) {
     fireEvent.change(input, { target: { value } });
@@ -301,7 +301,7 @@ it("accepts Bybit watchlist identifiers without switching between spot and perpe
   })));
   useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
   const { container, getByRole } = render(<SymbolSearch />);
-  const input = getByRole("textbox", { name: "Search symbols" });
+  const input = getByRole("textbox", { name: "Symbole suchen" });
   fireEvent.change(input, { target: { value: "BYBIT:BTCUSDT" } });
   await waitFor(() => expect(container.querySelectorAll(".symbol-result")).toHaveLength(2));
   expect(container.querySelector(".highlighted")?.textContent).toContain("Perp");
@@ -348,7 +348,7 @@ it.each(["symbols", "rows"])("stops offering additions at the watchlist limit fo
   useChartStore.setState({ searchOpen: true, searchTarget: "watchlist" });
   const { container, getByRole } = render(<SymbolSearch />);
   await act(async () => {});
-  const input = getByRole("textbox", { name: "Search symbols" });
+  const input = getByRole("textbox", { name: "Symbole suchen" });
   fireEvent.change(input, { target: { value: "BINANCE:BTCUSDT" } });
   const row = container.querySelector<HTMLButtonElement>(".symbol-result.highlighted")!;
   fireEvent.click(row);
@@ -378,7 +378,7 @@ it("skips existing watchlist members with both arrows and clears selection when 
   useChartStore.setState({ searchOpen: true, searchTarget: "watchlist" });
   const { container, getByLabelText } = render(<SymbolSearch />);
   await act(async () => {});
-  const input = getByLabelText("Search symbols");
+  const input = getByLabelText("Symbole suchen");
   const rows = container.querySelectorAll<HTMLButtonElement>(".symbol-result");
   const selected = () => container.querySelector(".symbol-result.highlighted");
   fireEvent.click(rows[0]);
@@ -407,7 +407,7 @@ it("skips existing watchlist members with both arrows and clears selection when 
 });
 
 it.each([
-  ["Stocks", "AAPL", "chart"],
+  ["Aktien", "AAPL", "chart"],
   ["ETFs", "SPY", "watchlist"],
 ] as const)("uses the enabled equity source after reopening %s with Yahoo disabled", async (tab, ticker, target) => {
   loadCatalog.mockResolvedValue(SYMBOLS);
@@ -415,7 +415,7 @@ it.each([
   useChartStore.setState({ searchOpen: true, searchTarget: target, searchSeed: ticker });
   const { container, getByRole } = render(<SymbolSearch />);
   fireEvent.click(getByRole("tab", { name: tab }));
-  const feed = getByRole("combobox", { name: "Equity data source" }) as HTMLSelectElement;
+  const feed = getByRole("combobox", { name: "Kursquelle" }) as HTMLSelectElement;
   expect(feed.value).toBe("iex");
   expect(feed.options[0].disabled).toBe(true);
   await waitFor(() => expect(container.querySelector(".result-exchange")?.textContent).toContain("IEX"));
@@ -428,10 +428,10 @@ it("temporarily follows the equity provider prefix without overwriting the selec
   loadCatalog.mockResolvedValue(SYMBOLS);
   useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
   const { container, getByRole } = render(<SymbolSearch />);
-  fireEvent.click(getByRole("tab", { name: "Stocks" }));
-  const feed = getByRole("combobox", { name: "Equity data source" }) as HTMLSelectElement;
+  fireEvent.click(getByRole("tab", { name: "Aktien" }));
+  const feed = getByRole("combobox", { name: "Kursquelle" }) as HTMLSelectElement;
   fireEvent.change(feed, { target: { value: "sip" } });
-  const input = getByRole("textbox", { name: "Search symbols" });
+  const input = getByRole("textbox", { name: "Symbole suchen" });
   fireEvent.change(input, { target: { value: "twelvedata:AAPL" } });
   expect(feed.value).toBe("yahoo");
   expect(container.querySelector(".result-exchange")?.textContent).toContain("Twelve Data");
@@ -450,7 +450,7 @@ it.each(["wait", "edit", "arrow", "blur", "clear", "timeout", "manual", "repeat"
   loadHyperliquid.mockResolvedValueOnce([{ symbol: "HL:xyz:GOOGL", name: "GOOGL", dex: "xyz", dexName: "XYZ", volume: 1e6 }]);
   useChartStore.setState({ searchOpen: true, searchTarget: "chart", symbol: "BTCUSDT" });
   const { container, getByRole } = render(<SymbolSearch />);
-  const input = getByRole("textbox", { name: "Search symbols" });
+  const input = getByRole("textbox", { name: "Symbole suchen" });
   fireEvent.change(input, { target: { value: "GOOGL" } });
   await waitFor(() => expect(container.querySelector(".highlighted")?.textContent).toContain("Hyperliquid"));
   if (action === "manual") fireEvent.mouseMove(container.querySelector(".highlighted")!);
@@ -468,7 +468,7 @@ it.each(["wait", "edit", "arrow", "blur", "clear", "timeout", "manual", "repeat"
   if (action === "edit") fireEvent.change(input, { target: { value: "Apple" } });
   if (action === "arrow") fireEvent.keyDown(input, { key: "ArrowDown" });
   if (action === "blur") fireEvent.blur(input);
-  if (action === "clear") fireEvent.click(getByRole("button", { name: "Clear search" }));
+  if (action === "clear") fireEvent.click(getByRole("button", { name: "Suche leeren" }));
   if (action === "timeout") await waitFor(() => expect(useChartStore.getState().symbol).toBe("HL:xyz:GOOGL"));
   await act(async () => release({ binance: new Map([["GOOGLBUSDT", { price: 250, turnover: 20e6 }]]), kraken: new Map() }));
   const expected = (action === "wait" || action === "repeat") ? "GOOGLBUSDT" : action === "timeout" ? "HL:xyz:GOOGL" : "BTCUSDT";
@@ -480,7 +480,7 @@ it("accepts Enter on an explicit Binance search before the catalog arrives", asy
   loadCatalog.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
   useChartStore.setState({ searchOpen: true, searchTarget: "chart", symbol: "BTCUSDT" });
   const { getByRole } = render(<SymbolSearch />);
-  const input = getByRole("textbox", { name: "Search symbols" });
+  const input = getByRole("textbox", { name: "Symbole suchen" });
   fireEvent.change(input, { target: { value: "Binance:Alphabet" } });
   fireEvent.keyDown(input, { key: "Enter" });
   expect(useChartStore.getState().symbol).toBe("BTCUSDT");
@@ -527,7 +527,7 @@ it.each(["submit", "edit", "blur", "repeat", "watchlist"] as const)(
     const lists = useWatchlistStore.getState().lists;
     useChartStore.setState({ searchOpen: true, searchTarget: scenario === "watchlist" ? "watchlist" : "chart", symbol: "BTCUSDT" });
     const { getByRole } = render(<SymbolSearch />);
-    const input = getByRole("textbox", { name: "Search symbols" });
+    const input = getByRole("textbox", { name: "Symbole suchen" });
     fireEvent.change(input, { target: { value: "bybit:ZXTEST" } });
     await waitFor(() => expect(loadBybit).toHaveBeenCalled());
     fireEvent.keyDown(input, { key: "Enter", repeat: scenario === "repeat" });
@@ -549,7 +549,7 @@ it.each(["automatic", "manual", "timeout", "lower", "priority"] as const)(
     loadHyperliquid.mockResolvedValueOnce([{ symbol: "HL:xyz:TSLA", name: "TSLA", dex: "xyz", dexName: "XYZ", volume: 30_000_000 }]);
     useChartStore.setState({ searchOpen: true, searchTarget: "chart", symbol: "BTCUSDT" });
     const { getByRole, container } = render(<SymbolSearch />);
-    const input = getByRole("textbox", { name: "Search symbols" });
+    const input = getByRole("textbox", { name: "Symbole suchen" });
     fireEvent.change(input, { target: { value: "TSLA" } });
     await waitFor(() => expect(container.querySelector(".highlighted")?.textContent).toContain("Hyperliquid"));
     if (scenario === "manual") fireEvent.mouseMove(container.querySelector(".highlighted")!);
@@ -579,7 +579,7 @@ it.each(["fast", "twice", "already listed", "manual", "switch", "edit", "dismiss
     useWatchlistStore.setState({ activeId: "a", lists: [{ id: "a", name: "A", symbols }, { id: "b", name: "B", symbols: [] }] });
     useChartStore.setState({ searchOpen: true, searchTarget: "watchlist", symbol: "BTCUSDT" });
     const { getByRole, container } = render(<SymbolSearch />);
-    const input = getByRole("textbox", { name: "Search symbols" });
+    const input = getByRole("textbox", { name: "Symbole suchen" });
     fireEvent.change(input, { target: { value: "TSLA" } });
     await waitFor(() => expect(container.querySelector(".highlighted")?.textContent).toContain("Hyperliquid"));
     if (scenario === "manual") fireEvent.mouseMove(container.querySelector(".highlighted")!);
@@ -606,7 +606,7 @@ it.each(["chart", "watchlist"] as const)("waits for competing Kraken turnover on
   useWatchlistStore.setState({ activeId: "a", lists: [{ id: "a", name: "A", symbols: [] }] });
   useChartStore.setState({ searchOpen: true, searchTarget: target, symbol: "ETHUSDT" });
   const { getByRole, container } = render(<SymbolSearch />);
-  const input = getByRole("textbox", { name: "Search symbols" });
+  const input = getByRole("textbox", { name: "Symbole suchen" });
   fireEvent.change(input, { target: { value: "BTC" } });
   await waitFor(() => expect(loadBybit).toHaveBeenCalled());
   await waitFor(() => expect(container.querySelector(".highlighted")?.textContent).toContain("Binance"));
@@ -652,7 +652,7 @@ it("finds all NVDA / NVIDIA stocks across Binance (*B), Hyperliquid, Bybit (*X &
 
   useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
   const { container, getByRole } = render(<SymbolSearch />);
-  const input = getByRole("textbox", { name: "Search symbols" });
+  const input = getByRole("textbox", { name: "Symbole suchen" });
   const textList = () => [...container.querySelectorAll(".symbol-result")].map((r) => r.textContent ?? "");
 
   // 1. Search by company name "nvidia" -> must surface Binance NVDAB, Hyperliquid, Bybit, Kraken, Yahoo NVDA & Xetra NVD.DE
@@ -709,9 +709,9 @@ it("adds symbols directly into the targeted watchlist section and resets searchS
   useChartStore.setState({ searchOpen: true, searchTarget: "watchlist", searchSectionIndex: 0 });
   const { getByRole } = render(<SymbolSearch />);
 
-  expect(getByRole("region", { name: "Add symbols to “Technologie”" })).toBeTruthy();
+  expect(getByRole("region", { name: "Zu „Technologie“ hinzufügen" })).toBeTruthy();
 
-  const input = getByRole("textbox", { name: "Search symbols" });
+  const input = getByRole("textbox", { name: "Symbole suchen" });
   fireEvent.change(input, { target: { value: "SOL" } });
   await waitFor(() => {
     const solButton = document.querySelector<HTMLButtonElement>(".symbol-result");
@@ -749,13 +749,13 @@ it("does not auto-focus the search input on touch devices unless opened with a k
   try {
     useChartStore.setState({ searchOpen: true, searchTarget: "chart", searchSeed: undefined });
     const { getByRole, unmount } = render(<SymbolSearch />);
-    expect(getByRole("region", { name: "Symbol search" }).getAttribute("data-initial-focus")).toBe("");
+    expect(getByRole("region", { name: "Symbolsuche" }).getAttribute("data-initial-focus")).toBe("");
     unmount();
 
     useChartStore.setState({ searchOpen: true, searchTarget: "chart", searchSeed: "N" });
     const seeded = render(<SymbolSearch />);
-    expect(seeded.getByRole("region", { name: "Symbol search" }).getAttribute("data-initial-focus")).toBe(
-      'input[aria-label="Search symbols"]',
+    expect(seeded.getByRole("region", { name: "Symbolsuche" }).getAttribute("data-initial-focus")).toBe(
+      'input[aria-label="Symbole suchen"]',
     );
   } finally {
     window.matchMedia = originalMatchMedia;
@@ -786,7 +786,7 @@ it("ranks connected Alpaca real-time quotes #1 above tokenized stocks with live 
 
   useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
   const { container, getByRole } = render(<SymbolSearch />);
-  const input = getByRole("textbox", { name: "Search symbols" });
+  const input = getByRole("textbox", { name: "Symbole suchen" });
   fireEvent.change(input, { target: { value: "NVDA" } });
 
   await waitFor(() => {
@@ -816,7 +816,7 @@ it("ranks connected Twelve Data real-time quotes at the top with live prices", a
 
   useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
   const { container, getByRole } = render(<SymbolSearch />);
-  fireEvent.change(getByRole("textbox", { name: "Search symbols" }), { target: { value: "NVDA" } });
+  fireEvent.change(getByRole("textbox", { name: "Symbole suchen" }), { target: { value: "NVDA" } });
 
   await waitFor(() => {
     const rows = [...container.querySelectorAll(".symbol-result")];
@@ -861,7 +861,7 @@ it("hides crypto-broker tokenized equities when 'Ohne Krypto-Aktien' is toggled 
 
   useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
   const { container, getByRole } = render(<SymbolSearch />);
-  const input = getByRole("textbox", { name: "Search symbols" });
+  const input = getByRole("textbox", { name: "Symbole suchen" });
   fireEvent.change(input, { target: { value: "AAPL" } });
 
   await waitFor(() => {
@@ -882,4 +882,36 @@ it("hides crypto-broker tokenized equities when 'Ohne Krypto-Aktien' is toggled 
     expect(container.textContent).toContain("Binance · Spot");
   });
   window.localStorage.removeItem("affentrader-hide-crypto-stocks");
+});
+
+it("adds from chart search once without navigating, then opens the same result", async () => {
+  loadCatalog.mockResolvedValue(SYMBOLS);
+  useWatchlistStore.setState({ activeId: "my", lists: [{ id: "my", name: "Test", symbols: [] }] });
+  useChartStore.setState({ symbol: "BTCUSDT", searchOpen: true, searchTarget: "chart", searchSeed: "binance:SOLUSDT" });
+  const { findByRole, container } = render(<SymbolSearch />);
+  const add = await findByRole("button", { name: /SOL.*Hinzufügen zu Test/ });
+  fireEvent.click(add);
+  expect(useWatchlistStore.getState().lists[0].symbols).toEqual(["SOLUSDT"]);
+  expect(useChartStore.getState()).toMatchObject({ symbol: "BTCUSDT", searchOpen: true });
+  expect((await findByRole("button", { name: /SOL.*Bereits in Test/ })).hasAttribute("disabled")).toBe(true);
+  fireEvent.click(container.querySelector(".symbol-result")!);
+  expect(useChartStore.getState()).toMatchObject({ symbol: "SOLUSDT", searchOpen: false });
+});
+
+it("classifies BTC-USD as crypto and preserves exchange filters when broadening a Forex search", async () => {
+  loadCatalog.mockResolvedValue(SYMBOLS);
+  useWorkspaceStore.getState().setSearchPreferences({ enabledExchanges: ["yahoo"] });
+  const preferences = useWorkspaceStore.getState().searchPreferences;
+  useChartStore.setState({ searchOpen: true, searchTarget: "chart", searchSeed: "BTC-USD" });
+  const { getByRole, findByRole, container } = render(<SymbolSearch />);
+  const kind = () => container.querySelector(".symbol-result .search-kind")?.textContent;
+  await waitFor(() => expect(kind()).toBe("Krypto"));
+  fireEvent.click(getByRole("tab", { name: "Forex" }));
+  const expand = await findByRole("button", { name: "Alle Märkte durchsuchen" });
+  expect(kind()).toBeUndefined();
+  fireEvent.click(expand);
+  expect(kind()).toBe("Krypto");
+  expect(useWorkspaceStore.getState().searchPreferences).toEqual(preferences);
+  fireEvent.click(getByRole("tab", { name: "Krypto" }));
+  expect(kind()).toBe("Krypto");
 });
