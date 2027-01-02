@@ -38,6 +38,10 @@ for (const file of files) {
   };
   if (source.includes("var SettingsDialog = class {")) {
     settings++;
+    // Native defaults cover only Vela's own document. Reset the owning
+    // workspace section before refresh rebuilds its controls from their getters.
+    const factory = "if (this.factoryConfig) this.applyConfig(this.factoryResetDocument(this.factoryConfig));";
+    replace(factory, factory + "\n        for (const section of this.hostSettingsSections) section.resetWorkspaceSettings?.();");
     if (source.includes(begin)) {
       const start = source.indexOf(begin), finish = source.indexOf(end, start) + end.length;
       if (finish < start || source.split(begin).length !== 2) throw new Error(`Invalid settings helper in ${name}.`);

@@ -1,13 +1,19 @@
 "use client";
 import { SHORTCUT_GROUPS } from "@/lib/chart/workspaceShortcuts";
 import { useChartStore } from "@/stores/useChartStore";
+import { ChartGuide } from "./ChartGuide";
 import { Modal } from "./ui";
 
 export function KeyboardShortcutsModal() {
+  const guide = useChartStore(state => state.shortcutsOpen === "guide");
   const close = () => useChartStore.getState().set({ shortcutsOpen: false });
+  if (guide) return <ChartGuide onClose={close} />;
   return (
     <Modal title="Tastenkürzel & Power-Tricks" className="shortcuts-modal" onClose={close}>
       <div className="shortcuts-modal-body">
+        <button className="button" type="button" onClick={() => useChartStore.getState().set({ shortcutsOpen: "guide" })}>
+          Hilfe &amp; Funktionen
+        </button>
         <p className="shortcuts-modal-intro">
           TradingView-kompatible Shortcuts für schnelles Charting auf Windows, macOS &amp; Linux.
         </p>

@@ -14,6 +14,7 @@ import {
   ExternalLink,
   GitCompare,
   Keyboard,
+  BookOpen,
   Layers,
   LayoutGrid,
   ListFilter,
@@ -641,6 +642,15 @@ function CommandPaletteModal() {
           useChartStore.getState().set({ timezone: "Europe/Berlin" });
           useChartStore.getState().toast("Zeitzone gesetzt", "Deutschland (Berlin · MEZ/MESZ)", "success");
         },
+      },
+      {
+        id: "app-guide",
+        group: "App",
+        label: "Hilfe & Funktionen",
+        hint: "Chart bedienen, Einstellungen zurücksetzen und Werkzeuge kennenlernen",
+        keywords: "anleitung handbuch referenz einsteiger reset defaults hilfe guide",
+        icon: BookOpen,
+        run: () => useChartStore.getState().set({ shortcutsOpen: "guide" }),
       },
       {
         id: "app-shortcuts",

@@ -252,6 +252,13 @@ describe("TradingView-style Alt+ shortcuts & cross-OS keyboard support", () => {
     render(<KeyboardShortcutsModal />);
     expect(screen.getByText("Tastenkürzel & Power-Tricks")).toBeTruthy();
     expect(screen.getByText("Fibonacci Retracement")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hilfe & Funktionen" }));
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "reset defaults" } });
+    expect(screen.getByText(/Chart zurücksetzen mit Reset defaults/).closest("details")?.open).toBe(true);
+    fireEvent.change(search, { target: { value: "xyzunknown" } });
+    expect(screen.getByRole("status").textContent).toContain("Kein Treffer");
+    fireEvent.click(screen.getByRole("button", { name: "Tastenkürzel & Tricks" }));
     expect(screen.getByText("Zeichnung per Drag & Drop klonen")).toBeTruthy();
   });
 });

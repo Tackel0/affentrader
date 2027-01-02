@@ -80,6 +80,7 @@ describe("native mobile settings navigation", () => {
     const require = createRequire(import.meta.url), dist = path.dirname(require.resolve("@luxalgo/vela")); let tested = 0;
     for (const name of readdirSync(dist).filter(name => /\.(?:js|cjs)$/.test(name) && !name.endsWith(".min.js"))) {
       const source = readFileSync(path.join(dist, name), "utf8"); if (!source.includes("var SettingsDialog = class {")) continue;
+      expect(source.split("section.resetWorkspaceSettings?.()")).toHaveLength(2);
       expect(source.split("/* Affentrader settings navigation begin */")).toHaveLength(2);
       expect(source).toContain('p.tab.setAttribute("aria-current", i === idx ? "page" : "false")');
       expect(source.split("this.toggleRail = affentraderSettingsNavigation.installSettingsRail(")).toHaveLength(2); tested++;

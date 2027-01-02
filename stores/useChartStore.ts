@@ -102,7 +102,7 @@ interface ChartState {
   intervalSeed?: string;
   intervalSubmitAt?: number;
   feedbackOpen: boolean;
-  shortcutsOpen: boolean;
+  shortcutsOpen: boolean | "guide";
   pineLibraries: Record<string, string>;
   pineDraft: { name: string; source: string; activeId: string | null } | null;
   nativeCatalog: IndicatorDefinition[];

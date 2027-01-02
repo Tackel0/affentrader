@@ -16,6 +16,7 @@ import {
   Grid2X2,
   Check,
   BookTemplate,
+  BookOpen,
   Cloud,
   ExternalLink,
   LockKeyhole,
@@ -343,6 +344,16 @@ function MainMenuContent({
         <Command size={16} />
         <span>Command Palette</span>
         <kbd className="menu-shortcut-kbd">⌘K</kbd>
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          useChartStore.getState().set({ shortcutsOpen: "guide" });
+          close();
+        }}
+      >
+        <BookOpen size={16} />
+        <span>Hilfe &amp; Funktionen</span>
       </button>
       <button
         type="button"

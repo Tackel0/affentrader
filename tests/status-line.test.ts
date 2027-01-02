@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_STATUS_LINE, statusLinePreferences, studyArguments, validStatusLine } from "@/lib/chart/statusLine";
 import { statusLineBinding, statusLineSettings } from "@/lib/chart/statusLineSettings";
-import { installTradingSettings } from "@/lib/chart/tradingSettings";
+import { installTradingSettings, resetWorkspaceSettings } from "@/lib/chart/tradingSettings";
 import { useChartStore } from "@/stores/useChartStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import { createWorkspaceBackup } from "@/lib/workspaceBackup";
@@ -43,6 +43,27 @@ describe("chart status line preferences", () => {
     for (const row of rows) { row.set!(false); expect(row.get!()).toBe(false); }
     expect(useChartStore.getState().statusLine).toEqual(Object.fromEntries(Object.keys(DEFAULT_STATUS_LINE).map(key => [key, false])));
     expect(useChartStore.getState().indicators).toEqual(initialChart.indicators);
+  });
+
+  it("resets the owning chart and disables instant trading without clearing its studies", () => {
+    const owner = useWorkspaceStore.getState().activeId;
+    useChartStore.getState().set({
+      statusLine: { ...DEFAULT_STATUS_LINE, ohlc: false },
+      logarithmic: true, chartTrading: { showButtons: false, instantOrders: true },
+    });
+    resetWorkspaceSettings(owner);
+    expect(useChartStore.getState()).toMatchObject({
+      statusLine: DEFAULT_STATUS_LINE, logarithmic: false, scaleMode: "price",
+      chartTrading: { showButtons: true, instantOrders: false }, indicators: initialChart.indicators,
+      symbol: initialChart.symbol, timeframe: initialChart.timeframe, chartType: initialChart.chartType,
+    });
+    statusLineBinding(owner).write("ohlc", false);
+    useWorkspaceStore.getState().activate("cell-2");
+    statusLineBinding("cell-2").write("volume", false);
+    resetWorkspaceSettings(owner);
+    expect(statusLineBinding("cell-2").read().volume).toBe(false);
+    useWorkspaceStore.getState().activate(owner);
+    expect(useChartStore.getState().statusLine).toEqual(DEFAULT_STATUS_LINE);
   });
 
   it("targets the owning cell after activation changes without overwriting the new active chart", () => {
