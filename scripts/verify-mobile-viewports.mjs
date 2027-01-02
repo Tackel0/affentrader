@@ -1869,6 +1869,19 @@ async function run() {
         await cdp.send("Runtime.evaluate", { expression: `document.querySelector('.search-modal .highlighted').click()` });
         await waitForPagePredicate(cdp, `document.querySelector('.detail-title h2')?.textContent === 'Bitcoin'
           && !document.querySelector('.detail-title p')?.textContent.includes('Token')`, "switching away clears the token label");
+        for (const label of ["Marktnachrichten", "Wirtschaftskalender"]) {
+          const button = `document.querySelector('.utility-rail button[aria-label="${label}"]')`;
+          for (const pressed of [true, false]) {
+            await cdp.send("Runtime.evaluate", { expression: `${button}.click()` });
+            await waitForPagePredicate(cdp, `${button}.getAttribute("aria-pressed") === "${pressed}"`,
+              `${label} rail shortcut toggles the bottom panel (${pressed})`);
+          }
+        }
+        for (const expanded of [false, true]) {
+          await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".detail-toggle").click()' });
+          await waitForPagePredicate(cdp, `Boolean(document.querySelector(".symbol-detail .detail-price")) === ${expanded}`,
+            `watchlist detail visibility (${expanded})`);
+        }
       }
       await settleUi(cdp, 350);
       if (vp.mobile && !opts.liveApis) {

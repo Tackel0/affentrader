@@ -535,3 +535,33 @@ it.each(["alpaca", "twelve"])("switches saved preset equities on %s connect and 
     vi.unstubAllGlobals();
   }
 });
+
+it("filters a short desktop list and restores it without switching the chart", () => {
+  useWatchlistStore.setState({ activeId: "test", lists: [{ id: "test", name: "Test", symbols: ["BTCUSDT", "ETHUSDT"] }] });
+  useChartStore.setState({ symbol: "BTCUSDT" });
+  const { container } = render(<Watchlist />);
+  const toggle = screen.getByRole("button", { name: "Watchlist filtern" });
+  fireEvent.click(toggle);
+  const input = screen.getByLabelText("Filter watchlist");
+  expect(document.activeElement).toBe(input);
+  fireEvent.change(input, { target: { value: "ETH" } });
+  expect(container.querySelectorAll(".watchlist-row")).toHaveLength(1);
+  fireEvent.click(toggle);
+  expect(container.querySelectorAll(".watchlist-row")).toHaveLength(2);
+  expect(useChartStore.getState().symbol).toBe("BTCUSDT");
+});
+
+it("collapses details and shows only a valid price range for the current symbol", () => {
+  useChartStore.setState({ symbol: "BTCUSDT", quotes: {
+    BTCUSDT: { ...quote("BTCUSDT", 110), low: 100, high: 140 },
+    ETHUSDT: quote("ETHUSDT", 200),
+  } });
+  render(<Watchlist />);
+  expect(screen.getByRole("meter").firstElementChild?.getAttribute("style")).toContain("25%");
+  fireEvent.click(screen.getByRole("button", { name: "Kursdetails einklappen" }));
+  expect(screen.queryByRole("meter")).toBeNull();
+  act(() => useChartStore.setState({ symbol: "ETHUSDT" }));
+  fireEvent.click(screen.getByRole("button", { name: "Kursdetails anzeigen" }));
+  expect(screen.queryByRole("meter")).toBeNull();
+  expect(screen.getByRole("button", { name: "Create price alert" })).toBeTruthy();
+});

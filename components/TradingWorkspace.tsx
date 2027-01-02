@@ -12,6 +12,9 @@ import { bindSidebarResize, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH } from "@/lib/c
 import { bindBottomPanelResize, COMPACT_WORKSPACE_QUERY, TABLET_WORKSPACE_QUERY } from "@/lib/chart/bottomPanelResize";
 import {
   Bell,
+  Newspaper,
+  CalendarDays,
+  Bookmark,
   List,
   Layers,
   Rows3,
@@ -824,8 +827,8 @@ function WorkspaceNavigation({
 }) {
   const panel = useChartStore(s => s.bottomOpen ? s.bottomTab : null);
   const alertCount = useAlertStore(s => s.alerts.filter(a => a.status === "active").length);
-  const toggleBottom = (tab: "terminal" | "pine") => {
-    if (tablet && panel === tab) {
+  const toggleBottom = (tab: BottomTab) => {
+    if (panel === tab) {
       useChartStore.getState().set({ bottomOpen: false });
       return;
     }
@@ -846,7 +849,7 @@ function WorkspaceNavigation({
         </IconButton>
       ) : null}
       <IconButton label="Watchlists" aria-pressed={sidebar === "watchlist"} onClick={() => toggleSidebar("watchlist")}>
-        <List size={20} />
+        {phone || tablet ? <List size={20} /> : <Bookmark size={20} />}
         <span className="compact-nav-label" aria-hidden="true">Watchlist</span>
       </IconButton>
       <div className="rail-alert">
@@ -863,6 +866,17 @@ function WorkspaceNavigation({
         </>
       ) : (
         <>
+          {!tablet && (
+            <>
+              <IconButton label="Marktnachrichten" aria-pressed={panel === "news"} onClick={() => toggleBottom("news")}>
+                <Newspaper size={20} />
+              </IconButton>
+              <IconButton label="Wirtschaftskalender" aria-pressed={panel === "calendar"} onClick={() => toggleBottom("calendar")}>
+                <CalendarDays size={20} />
+              </IconButton>
+              <span className="rail-divider" aria-hidden="true" />
+            </>
+          )}
           <IconButton label="Object tree" aria-pressed={sidebar === "objects"} onClick={() => toggleSidebar("objects")}>
             <ListTree size={20} />
             <span className="compact-nav-label" aria-hidden="true">Objekte</span>

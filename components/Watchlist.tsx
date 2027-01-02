@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
 import {
   ChevronDown,
+  ChevronUp,
   Plus,
   MoreHorizontal,
   X,
@@ -594,6 +595,7 @@ const SymbolDetail = memo(function SymbolDetail({
   symbol: string;
   onOpenAlert?: () => void;
 }) {
+  const [collapsed, setCollapsed] = useState(false);
   const quote = useChartStore((s) => s.quotes[symbol]);
   const usClose = useUsCloseReference([symbol], true);
   const usClosePrice = usClose.prices[symbol];
@@ -604,15 +606,26 @@ const SymbolDetail = memo(function SymbolDetail({
   const up = (quote?.changePercent ?? 0) >= 0;
   const range = quoteRange(quote), volume = baseVolume(quote), notional = notionalVolume(quote);
   const rangePeriod = periodLabel(quote?.metrics?.range.period), volumePeriod = periodLabel(quote?.metrics?.volume.period);
+  const position = quote && range.low !== null && range.high !== null && range.high > range.low
+    && quote.price >= range.low && quote.price <= range.high
+    ? (quote.price - range.low) / (range.high - range.low) * 100 : null;
   return (
-    <div className="symbol-detail">
+    <div className="symbol-detail" data-collapsed={collapsed}>
       <header className="detail-title">
         <AssetBadge symbol={symbol} size="large" />
         <div>
           <h2>{token?.name ?? asset.name}</h2>
           <p>{about.crypto ? `${asset.base} / ${about.quote}` : asset.base} · {about.venue}{token && " · Token"}</p>
         </div>
+        {!onOpenAlert && (
+          <IconButton className="detail-toggle" aria-expanded={!collapsed}
+            label={collapsed ? "Kursdetails anzeigen" : "Kursdetails einklappen"}
+            onClick={() => setCollapsed(!collapsed)}>
+            {collapsed ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+          </IconButton>
+        )}
       </header>
+      {!collapsed && <>
       <div className="detail-price mono">
         <span>{quote ? formatPrice(quote.price) : "—"}</span>
         {about.quote && <small>{about.quote}</small>}
@@ -638,14 +651,21 @@ const SymbolDetail = memo(function SymbolDetail({
         </div>
       ) : null}
       <SymbolPriceTrend symbol={symbol} />
-      <dl className="detail-metrics">
-        <div>
-          <dt>{rangePeriod} high</dt>
-          <dd className="mono" title={rangeDescription(quote)}>{range.high === null ? "—" : formatPrice(range.high)}</dd>
+      {position !== null && (
+        <div className="detail-range" role="meter" aria-label={rangePeriod + " Kursspanne"}
+          aria-valuemin={range.low ?? undefined} aria-valuemax={range.high ?? undefined}
+          aria-valuenow={quote?.price} title={rangeDescription(quote)}>
+          <span style={{ left: position + "%" }} />
         </div>
+      )}
+      <dl className="detail-metrics">
         <div>
           <dt>{rangePeriod} low</dt>
           <dd className="mono" title={rangeDescription(quote)}>{range.low === null ? "—" : formatPrice(range.low)}</dd>
+        </div>
+        <div>
+          <dt>{rangePeriod} high</dt>
+          <dd className="mono" title={rangeDescription(quote)}>{range.high === null ? "—" : formatPrice(range.high)}</dd>
         </div>
         <div>
           <dt>{volumePeriod} volume</dt>
@@ -670,6 +690,7 @@ const SymbolDetail = memo(function SymbolDetail({
         {quote?.simulated ? "Simulated market data" : about.delayed ? "Delayed public data" : "Public exchange data"}
         {quote?.priceBasis && !quote.simulated ? ` · ${quotePriceLabel(quote)}` : ""}
       </p>
+      </>}
     </div>
   );
 });
@@ -701,8 +722,9 @@ export function Watchlist({
     [rowHeight, setRowHeight] = useState(DESKTOP_ROW),
     [flagMenu, setFlagMenu] = useState<{ symbol: string; anchor: HTMLElement } | null>(null);
   const [editing, setEditing] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [details, setDetails] = useState(false);
-  const [phoneListHeight, setPhoneListHeight] = useState(MAX_VIEW);
+  const [viewHeight, setViewHeight] = useState(MAX_VIEW);
   const filterRef = useRef<HTMLInputElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
@@ -714,15 +736,17 @@ export function Watchlist({
   const showActions = !touch || editMode;
   useLayoutEffect(() => {
     const rows = rowsRef.current;
-    if (!touch || !rows) return;
+    if (!rows || typeof ResizeObserver === "undefined") return;
     const header = headerRef.current;
-    const measure = () => setPhoneListHeight(Math.max(0, rows.clientHeight - (header?.offsetHeight ?? 0)));
+    const measure = () => {
+      if (rows.clientHeight) setViewHeight(Math.max(0, rows.clientHeight - (header?.offsetHeight ?? 0)));
+    };
     const observer = new ResizeObserver(measure);
     observer.observe(rows);
     if (header) observer.observe(header);
     measure();
     return () => observer.disconnect();
-  }, [touch]);
+  }, []);
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const query = window.matchMedia("(max-width: 768px), (pointer: coarse)");
@@ -835,7 +859,6 @@ export function Watchlist({
   const entries = useChartStore(useShallow(selectEntries));
   const count = active.symbols.filter((e) => !isSection(e)).length;
   const flowEligible = useMemo(() => active.symbols.some(entry => optionsFlowTicker(entry)), [active.symbols]);
-  const viewHeight = touch ? phoneListHeight : Math.min(entries.length * rowHeight, MAX_VIEW);
   const first = Math.max(0, Math.floor(scroll / rowHeight) - 4);
   const last = Math.min(entries.length, Math.ceil((scroll + viewHeight) / rowHeight) + 4);
   const visibleEntries = useMemo(() => entries.slice(first, last), [entries, first, last]);
@@ -847,6 +870,10 @@ export function Watchlist({
     pendingFocus.current = null;
     rowsRef.current?.querySelector<HTMLButtonElement>(`[data-watch-index="${index}"] .watchlist-asset`)?.focus({ preventScroll: true });
   });
+  const showFilter = filterOpen || count > 12 || !!filter || !!flagFilter;
+  useEffect(() => {
+    if (filterOpen) filterRef.current?.focus();
+  }, [filterOpen]);
   const navigatePrices = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented ||
         event.nativeEvent.isComposing || !rowsRef.current) return;
@@ -992,7 +1019,7 @@ export function Watchlist({
   }, [flagMenu, flagRef]);
   return (
     <>
-      <div className="panel-heading">
+      <div className="panel-heading watchlist-heading">
         <div ref={menuRef} className="watchlist-select">
           <button type="button" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu(!menu)}>
             <span className="watchlist-name" title={active.name}>{active.name}</span>
@@ -1049,6 +1076,19 @@ export function Watchlist({
               <Pencil size={15} />
             </IconButton>
           ) : null}
+          {!touch && count <= 12 && (
+            <IconButton label="Watchlist filtern" aria-expanded={showFilter}
+              onClick={() => {
+                if (showFilter) {
+                  setFilter("");
+                  setFlagFilter(null);
+                  resetScroll();
+                }
+                setFilterOpen(!showFilter);
+              }}>
+              <Search size={16} />
+            </IconButton>
+          )}
           <IconButton
             label="Add symbol"
             onClick={() => openWatchlistSearch()}
@@ -1080,7 +1120,7 @@ export function Watchlist({
           ) : null}
         </div>
       </div>
-      {count > 12 || filter || flagFilter ? (
+      {showFilter ? (
         <div className="watchlist-filter">
           <Search size={13} />
           <input
@@ -1088,7 +1128,7 @@ export function Watchlist({
             onKeyDown={navigatePrices}
             aria-keyshortcuts="ArrowUp ArrowDown Escape"
             aria-label="Filter watchlist"
-            placeholder={`Filter ${count} symbols`}
+            placeholder="Name oder Symbol"
             value={filter}
             onChange={(e) => {
               setFilter(e.target.value);
@@ -1203,11 +1243,11 @@ export function Watchlist({
       >
         <div className="watchlist-grid" style={{ minWidth: minimumWidth, "--watchlist-columns": gridColumns } as React.CSSProperties}>
           <div className="watchlist-columns dynamic" ref={headerRef}>
-            <button type="button" onClick={() => toggleSort("symbol")}>
+            <button type="button" data-sorted={store.sort?.column === "symbol"} onClick={() => toggleSort("symbol")}>
               Symbol{arrow("symbol")}
               <ArrowDownUp size={9} className="sort-hint" />
             </button>
-            {columns.map(c => <button key={c} type="button" title={COLUMN_LABELS[c]} onClick={() => toggleSort(c)}>
+            {columns.map(c => <button key={c} type="button" data-sorted={store.sort?.column === c} title={COLUMN_LABELS[c]} onClick={() => toggleSort(c)}>
               {COLUMN_LABELS[c]}{arrow(c)}
             </button>)}
           </div>

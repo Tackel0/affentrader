@@ -282,3 +282,104 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial
   background: var(--tv-selection);
   color: var(--accent);
 }
+
+/* Watchlist and market tools */
+.right-sidebar .watchlist-heading .watchlist-select { min-width: 0; flex: 1; }
+.right-sidebar .watchlist-heading .watchlist-select > button {
+  max-width: 100%;
+  gap: 5px;
+  padding-inline: 5px;
+  border-radius: 6px;
+  font-size: 15px;
+}
+.watchlist-heading .watchlist-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.right-sidebar .watchlist-heading :is(.icon-button,.watchlist-select > button):hover,
+.right-sidebar .watchlist-heading button[aria-expanded="true"] { background: var(--tv-hover); color: var(--text); }
+.right-sidebar .watchlist-heading [aria-label="Watchlist filtern"][aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--tv-selection);
+}
+.right-sidebar .watchlist-grid .watchlist-columns.dynamic {
+  color: var(--muted);
+  background: var(--surface);
+  border-block: 1px solid var(--border);
+  font-size: 12px;
+}
+.watchlist-columns.dynamic button:is(:hover,[data-sorted="true"]) { color: var(--accent); }
+.right-sidebar .watchlist-grid .watchlist-row.dynamic {
+  border-radius: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 58%, transparent);
+}
+.right-sidebar .watchlist-grid .watchlist-row.dynamic.selected:not(.multi) {
+  border-left-color: transparent;
+  background: var(--tv-selection);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.watchlist-grid .watch-cell { font-variant-numeric: tabular-nums; }
+.watchlist-grid .watchlist-section {
+  background: var(--surface2);
+  border-block: 1px solid var(--border);
+}
+.watchlist-section .watchlist-section-label {
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  font-weight: 600;
+  font-size: 11px;
+}
+.right-sidebar .add-symbol-row { color: var(--muted); justify-content: flex-start; padding-inline: 14px; }
+.right-sidebar .add-symbol-row:hover { color: var(--accent); background: var(--tv-hover); }
+.add-symbol-row .list-count { margin-left: auto; }
+.symbol-detail .detail-title > div { min-width: 0; }
+.symbol-detail .detail-title h2 { font-size: 16px; }
+.symbol-detail .detail-title .detail-toggle { margin-left: auto; flex: none; }
+.tablet-workspace .symbol-detail .detail-title .detail-toggle { min-width: 40px; min-height: 40px; }
+.symbol-detail[data-collapsed="true"] { padding-block: 9px; }
+.symbol-detail .detail-price { font-weight: 550; font-size: 29px; }
+.symbol-detail .detail-change { font-size: 13px; }
+.detail-range {
+  position: relative;
+  height: 4px;
+  margin: 10px 4px 2px;
+  background: linear-gradient(90deg, var(--red), var(--border) 50%, var(--green));
+  border-radius: 4px;
+}
+.detail-range > span {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  background: var(--text);
+  box-shadow: 0 0 0 1px var(--text);
+}
+.symbol-detail .detail-metrics > div:nth-child(even) { text-align: right; }
+.trading-app:not(.phone-workspace,.tablet-workspace) .watchlist-heading {
+  padding-inline: 7px;
+  min-height: 46px;
+}
+.trading-app:not(.phone-workspace,.tablet-workspace) .watchlist-heading .icon-button {
+  width: 29px;
+  height: 32px;
+  border-radius: 6px;
+}
+.trading-app:not(.phone-workspace,.tablet-workspace) .right-sidebar:has(.symbol-detail[data-collapsed="true"]) .watchlist-rows {
+  flex: 1;
+  max-height: none !important;
+}
+.utility-rail:not(.phone-bottom-nav,.tablet-right-rail) {
+  border-left: 1px solid var(--border);
+  padding-block: 6px;
+  gap: 5px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.utility-rail .rail-divider { width: 25px; height: 1px; background: var(--border); margin-block: 4px; }
+.utility-rail:not(.phone-bottom-nav,.tablet-right-rail) > * { flex-shrink: 0; }
+.utility-rail:not(.phone-bottom-nav,.tablet-right-rail) .icon-button {
+  height: 36px;
+  width: 36px;
+  border-radius: 7px;
+}
+.utility-rail:not(.phone-bottom-nav,.tablet-right-rail) .icon-button svg { stroke-width: 1.7; }
