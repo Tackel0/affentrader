@@ -29,9 +29,31 @@ import { indicatorHandles } from "@/hooks/useVelaChart";
 import { IconButton } from "./ui";
 import { PineLibraries } from "./PineLibraries";
 import { useStrategyStore } from "@/stores/useStrategyStore";
+import { startStrategy } from "@/lib/strategy/client";
 import { downloadFile } from "@/lib/files";
 import { ModuleErrorBoundary } from "./ModuleErrorBoundary";
 import type { BottomTab } from "@/types/trading";
+
+const NEW_INDICATOR_TEMPLATE = `//@version=6
+indicator("Mein Indikator", overlay=true)
+len = input.int(20, "EMA Länge", minval=1)
+emaLine = ta.ema(close, len)
+plot(emaLine, "EMA", color=color.new(#2962ff, 0), linewidth=2)
+`;
+
+const NEW_STRATEGY_TEMPLATE = `//@version=6
+strategy("Meine Strategie", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=100)
+fastLen = input.int(9, "Schneller EMA", minval=1)
+slowLen = input.int(21, "Langsamer EMA", minval=2)
+fast = ta.ema(close, fastLen)
+slow = ta.ema(close, slowLen)
+plot(fast, "Fast EMA", color=color.teal)
+plot(slow, "Slow EMA", color=color.orange)
+if ta.crossover(fast, slow)
+    strategy.entry("Long", strategy.long)
+if ta.crossunder(fast, slow)
+    strategy.close("Long")
+`;
 
 type DeferredTab = Exclude<BottomTab, "overview" | "pine">;
 const deferredPanels = {
@@ -91,6 +113,8 @@ function DeferredPanel({ tab }: { tab: DeferredTab }) {
 /** Tabs that share the resizable full-height tool layout. */
 const TOOL_TABS: BottomTab[] = ["trading", "dom", "portfolio", "screener", "terminal", "news", "calendar", "heatmap"];
 const examples: Record<string, string> = {
+  "Neuer Indikator (Vorlage)": NEW_INDICATOR_TEMPLATE,
+  "Neue Strategie (Backtest)": NEW_STRATEGY_TEMPLATE,
   "EMA crossover": STARTER_SCRIPT,
   "Market structure": STRUCTURE_SCRIPT,
   "Liquidity sweeps": LIQUIDITY_SCRIPT,
@@ -340,10 +364,31 @@ function PineEditor() {
       unsub?.();
     };
   }, [activeId, source, indicators]);
+  const isStrategyScript = /^\s*strategy\s*\(/m.test(source);
+  const runBacktest = () => {
+    if (!source.trim()) {
+      setStatus("Enter a Pine Script before running a backtest.");
+      return;
+    }
+    const strategy = useStrategyStore.getState();
+    strategy.edit({
+      name,
+      source,
+      inputs: strategy.document.source === source ? strategy.document.inputs : {},
+    });
+    useStrategyStore.getState().set({ inputSchema: [] });
+    useChartStore.getState().set({ bottomTab: "strategy", bottomOpen: true });
+    void startStrategy();
+  };
   const run = () => {
     const store = useChartStore.getState();
     if (!source.trim()) {
       setStatus("Enter a Pine Script before running.");
+      return;
+    }
+    // Just like TradingView: adding a strategy() script runs the Strategy Tester backtest directly.
+    if (isStrategyScript) {
+      runBacktest();
       return;
     }
     setBusy(true);
@@ -364,6 +409,19 @@ function PineEditor() {
         source: "close",
       });
       setActiveId(id);
+    }
+  };
+  const createTemplate = (kind: "indicator" | "strategy") => {
+    if (kind === "strategy") {
+      setName("Meine Strategie");
+      setSource(NEW_STRATEGY_TEMPLATE);
+      setActiveId(null);
+      setStatus("Neue Strategie bereit — Klicke auf „Backtest starten“");
+    } else {
+      setName("Mein Indikator");
+      setSource(NEW_INDICATOR_TEMPLATE);
+      setActiveId(null);
+      setStatus("Neuer Indikator bereit — Klicke auf „Add to chart“");
     }
   };
   return (
@@ -396,6 +454,22 @@ function PineEditor() {
           ))}
           <option value="custom">Custom script</option>
         </select>
+        <button
+          type="button"
+          className="button small"
+          title="Neuen Indikator aus Vorlage anlegen"
+          onClick={() => createTemplate("indicator")}
+        >
+          + Indikator
+        </button>
+        <button
+          type="button"
+          className="button small"
+          title="Neue Backtest-Strategie aus Vorlage anlegen"
+          onClick={() => createTemplate("strategy")}
+        >
+          + Strategie
+        </button>
         <span className="flex-1" />
         <IconButton
           label="Manage Pine libraries"
@@ -444,29 +518,24 @@ function PineEditor() {
         />
         <button type="button" className="button primary small" onClick={run} disabled={busy}>
           <Play size={12} />
-          {busy ? "Running…" : activeId ? "Update on chart" : "Add to chart"}
+          {busy
+            ? "Running…"
+            : isStrategyScript
+              ? "Backtest starten"
+              : activeId
+                ? "Update on chart"
+                : "Add to chart"}
         </button>
-        <button
-          type="button"
-          className="button small"
-          onClick={() => {
-            const strategy = useStrategyStore.getState();
-            strategy.edit({
-              name,
-              source,
-              inputs:
-                strategy.document.source === source
-                  ? strategy.document.inputs
-                  : {},
-            });
-            useStrategyStore.getState().set({ inputSchema: [] });
-            useChartStore
-              .getState()
-              .set({ bottomTab: "strategy", bottomOpen: true });
-          }}
-        >
-          Test strategy
-        </button>
+        {!isStrategyScript ? (
+          <button
+            type="button"
+            className="button small"
+            title="Im Strategy Tester öffnen & Backtest direkt starten"
+            onClick={runBacktest}
+          >
+            Test strategy
+          </button>
+        ) : null}
       </div>
       <div className="code-area">
         <div className="line-numbers" ref={gutterRef} aria-hidden="true">

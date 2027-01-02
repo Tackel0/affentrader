@@ -484,6 +484,76 @@ export function ServerKeyField() {
   );
 }
 
+export function WebhookFields({
+  url,
+  secret,
+  onUrlChange,
+  onSecretChange,
+  onError,
+  showServerKey = true,
+}: {
+  url: string;
+  secret: string;
+  onUrlChange: (value: string) => void;
+  onSecretChange: (value: string) => void;
+  onError?: (message: string) => void;
+  showServerKey?: boolean;
+}) {
+  const link = useServerStore((s) => s.link);
+  const key = useServerStore((s) => s.key);
+  const testWebhook = async () => {
+    onError?.("");
+    try {
+      await serverAlerts.testWebhook(key, {
+        url: url.trim(),
+        secret: secret || undefined,
+      });
+      useChartStore.getState().toast("Webhook zugestellt", url.trim(), "success");
+    } catch (e) {
+      onError?.(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <>
+      <div className="webhook-box">
+        <label>
+          Webhook URL (POST JSON · Discord, n8n, Bots)
+          <input
+            aria-label="Webhook URL"
+            type="url"
+            placeholder="https://example.com/hooks/alert"
+            value={url}
+            onChange={(e) => onUrlChange(e.target.value)}
+          />
+        </label>
+        {url.trim() ? (
+          <div className="form-grid">
+            <label>
+              Signing secret (optional)
+              <input
+                aria-label="Webhook signing secret"
+                type="password"
+                autoComplete="off"
+                value={secret}
+                onChange={(e) => onSecretChange(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="button small"
+              disabled={link !== "connected"}
+              onClick={testWebhook}
+            >
+              <Send size={12} /> Send test
+            </button>
+          </div>
+        ) : null}
+      </div>
+      {showServerKey && url.trim() ? <ServerKeyField /> : null}
+    </>
+  );
+}
+
 export function RuleForm({
   kind,
   existing,

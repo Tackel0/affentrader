@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { logError } from "@/lib/server/logger";
+import { TwelveDataError } from "@/lib/server/twelvedata";
 import {
   ByokRequiredError,
   yahooChart,
@@ -98,6 +99,12 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         { error: error.message, byokRequired: true },
         { status: 401 },
+      );
+    }
+    if (error instanceof TwelveDataError) {
+      return NextResponse.json(
+        { error: error.message, planRestricted: error.planRestricted },
+        { status: error.status },
       );
     }
     logError("api.yahoo.error", error, { kind });

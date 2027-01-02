@@ -76,10 +76,22 @@ describe("Asset icon resolution & security", () => {
     expect(sanitizeAndNormalizeSvg('<svg><image href="https://evil.example/x.png"/></svg>')).toBeNull();
   });
 
-  it("fetches, normalizes, and caches real SVG logos and serves built-in vector art & monogram fallbacks", async () => {
-    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+  it("fetches, normalizes, and caches open-source equity & crypto logos and serves built-in vector art & monogram fallbacks", async () => {
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       expect(url).not.toContain("tradingview.com");
+      if (url.includes("nvstly/icons@main/ticker_icons/NVDA.png")) {
+        return new Response(Uint8Array.from([137, 80, 78, 71]), {
+          status: 200,
+          headers: { "Content-Type": "image/png" },
+        });
+      }
+      if (url.includes("simple-icons@14/icons/bmw.svg")) {
+        return new Response(
+          `<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>BMW</title><path d="M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24z"/></svg>`,
+          { status: 200, headers: { "Content-Type": "image/svg+xml" } },
+        );
+      }
       if (url.includes("coincap.io/assets/icons/btc@2x.png")) {
         return new Response(Uint8Array.from([137, 80, 78, 71]), {
           status: 200,
@@ -87,22 +99,39 @@ describe("Asset icon resolution & security", () => {
         });
       }
       return new Response("Not Found", { status: 404 });
-    }) as unknown as typeof fetch;
+    });
+    const fetcher = mockFetch as unknown as typeof fetch;
 
+    // MIT nvstly/icons PNG resolves and caches across equity:NVDA and tokenized NVDABUSDT
     const nvda1 = await resolveAssetIcon("equity:NVDA", fetcher);
     expect(nvda1?.authentic).toBe(true);
-    expect(nvda1?.body.toString("utf8")).toContain('viewBox="0 0 56 56"');
+    expect(nvda1?.contentType).toBe("image/png");
     const nvda2 = await resolveAssetIcon("NVDABUSDT", fetcher);
     expect(nvda2?.authentic).toBe(true);
-    expect(fetcher).toHaveBeenCalledTimes(0);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    // CC0 simple-icons SVG fallback wraps EU/DAX brands into a 56x56 vector badge
+    const bmw = await resolveAssetIcon("YF:BMW.DE", fetcher);
+    expect(bmw?.authentic).toBe(true);
+    expect(bmw?.contentType).toContain("image/svg+xml");
+    expect(bmw?.body.toString("utf8")).toContain('viewBox="0 0 56 56"');
+    expect(bmw?.body.toString("utf8")).toContain("<path");
+
+    // Built-in ETF vector badge resolves locally with 0 extra fetches
+    const callsBeforeSpy = mockFetch.mock.calls.length;
+    const spy = await resolveAssetIcon("YF:SPY", fetcher);
+    expect(spy?.authentic).toBe(true);
+    expect(spy?.body.toString("utf8")).toContain("SPY");
+    expect(mockFetch).toHaveBeenCalledTimes(callsBeforeSpy);
 
     // Open CoinCap PNG icon resolves and caches for crypto
+    const callsBeforeBtc = mockFetch.mock.calls.length;
     const btc1 = await resolveAssetIcon("BTCUSDT", fetcher);
     expect(btc1?.authentic).toBe(true);
     expect(btc1?.contentType).toBe("image/png");
     const btc2 = await resolveAssetIcon("crypto:BTC", fetcher);
     expect(btc2?.authentic).toBe(true);
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(mockFetch).toHaveBeenCalledTimes(callsBeforeBtc + 1);
 
     const fx = await resolveAssetIcon("forex:EURUSD", fetcher);
     expect(fx?.authentic).toBe(true);

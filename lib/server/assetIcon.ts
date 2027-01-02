@@ -143,7 +143,159 @@ function builtInArtworkSvg(desc: AssetIconDescriptor): string | null {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56"><rect width="56" height="56" fill="${ca.bg}"/><polygon points="56,0 56,56 0,56" fill="${cb.bg}"/><line x1="0" y1="56" x2="56" y2="0" stroke="rgba(255,255,255,0.45)" stroke-width="2"/><text x="16" y="23" text-anchor="middle" fill="${ca.fg}" font-family="system-ui,-apple-system,sans-serif" font-weight="800" font-size="13">${escapeXml(a)}</text><text x="40" y="43" text-anchor="middle" fill="${cb.fg}" font-family="system-ui,-apple-system,sans-serif" font-weight="800" font-size="13">${escapeXml(b)}</text></svg>`;
   }
 
+  if (desc.category === "equity") {
+    const etfBadge = builtInEtfSvg(desc.code);
+    if (etfBadge) return etfBadge;
+  }
+
   return null;
+}
+
+const ETF_BADGES: Record<string, { label: string; sub: string; c1: string; c2: string }> = {
+  SPY: { label: "SPY", sub: "500", c1: "#16A34A", c2: "#14532D" },
+  VOO: { label: "VOO", sub: "500", c1: "#B91C1C", c2: "#7F1D1D" },
+  IVV: { label: "IVV", sub: "500", c1: "#0F172A", c2: "#334155" },
+  QQQ: { label: "QQQ", sub: "100", c1: "#0284C7", c2: "#1E3A8A" },
+  QQQM: { label: "QQQ", sub: "MINI", c1: "#0369A1", c2: "#1E3A8A" },
+  DIA: { label: "DIA", sub: "30", c1: "#2563EB", c2: "#1E3A8A" },
+  IWM: { label: "IWM", sub: "2000", c1: "#7C3AED", c2: "#4C1D95" },
+  VTI: { label: "VTI", sub: "US", c1: "#B91C1C", c2: "#450A0A" },
+  VT: { label: "VT", sub: "ALL", c1: "#DC2626", c2: "#7F1D1D" },
+  SCHD: { label: "SCHD", sub: "DIV", c1: "#0284C7", c2: "#075985" },
+  TLT: { label: "TLT", sub: "20Y", c1: "#0F766E", c2: "#134E4A" },
+  GLD: { label: "GLD", sub: "Au", c1: "#EAB308", c2: "#854D0E" },
+  SLV: { label: "SLV", sub: "Ag", c1: "#94A3B8", c2: "#334155" },
+  EWG: { label: "EWG", sub: "DE", c1: "#DC2626", c2: "#111827" },
+  EWU: { label: "EWU", sub: "UK", c1: "#1D4ED8", c2: "#1E3A8A" },
+  VGK: { label: "VGK", sub: "EU", c1: "#1E40AF", c2: "#172554" },
+  SMH: { label: "SMH", sub: "SEMI", c1: "#0891B2", c2: "#164E63" },
+  SOXX: { label: "SOXX", sub: "SEMI", c1: "#4F46E5", c2: "#312E81" },
+  ARKK: { label: "ARK", sub: "INNV", c1: "#6D28D9", c2: "#2E1065" },
+  IBIT: { label: "IBIT", sub: "BTC", c1: "#F7931A", c2: "#9A3412" },
+  FBTC: { label: "FBTC", sub: "BTC", c1: "#15803D", c2: "#14532D" },
+  XLF: { label: "XLF", sub: "FIN", c1: "#1D4ED8", c2: "#1E3A8A" },
+  XLE: { label: "XLE", sub: "NRG", c1: "#D97706", c2: "#78350F" },
+  XLK: { label: "XLK", sub: "TECH", c1: "#0284C7", c2: "#0C4A6E" },
+  XLV: { label: "XLV", sub: "HLTH", c1: "#0D9488", c2: "#115E59" },
+};
+
+function builtInEtfSvg(code: string): string | null {
+  const spec = ETF_BADGES[code];
+  if (!spec) return null;
+  const fs = spec.label.length >= 4 ? 13 : 15;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${spec.c1}"/><stop offset="100%" stop-color="${spec.c2}"/></linearGradient></defs><rect width="56" height="56" fill="url(#g)"/><text x="28" y="29" text-anchor="middle" fill="#FFFFFF" font-family="system-ui,-apple-system,sans-serif" font-weight="800" font-size="${fs}" letter-spacing="-0.3">${escapeXml(spec.label)}</text><text x="28" y="43" text-anchor="middle" fill="rgba(255,255,255,0.78)" font-family="system-ui,-apple-system,sans-serif" font-weight="700" font-size="9.5" letter-spacing="0.6">${escapeXml(spec.sub)}</text></svg>`;
+}
+
+/** Regional/European tickers mapped to their canonical primary icon ticker. */
+const EQUITY_ICON_ALIAS: Record<string, string> = {
+  "SAP.DE": "SAP",
+  "ASML.AS": "ASML",
+  "NOVO-B.CO": "NVO",
+  "AZN.L": "AZN",
+  "SHEL.L": "SHEL",
+  "BP.L": "BP",
+  "HSBA.L": "HSBC",
+  "ULVR.L": "UL",
+  "RIO.L": "RIO",
+  "GSK.L": "GSK",
+  "NVD.DE": "NVDA",
+  "APC.DE": "AAPL",
+  "MSF.DE": "MSFT",
+  "AMZ.DE": "AMZN",
+  "TL0.DE": "TSLA",
+  "ABEA.DE": "GOOGL",
+  "FB2A.DE": "META",
+  "RACE.MI": "RACE",
+  "NESN.SW": "NSRGY",
+  "NOVN.SW": "NVS",
+  "ROG.SW": "RHHBY",
+  "9988.HK": "BABA",
+  "0700.HK": "TCEHY",
+  "7203.T": "TM",
+  "6758.T": "SONY",
+  "BRK.B": "BRKB",
+  "BRK-B": "BRKB",
+  "BRK.A": "BRKB",
+  "BF.B": "BFB",
+  "BF-B": "BFB",
+};
+
+/** CC0 1.0 Public Domain Simple Icons slugs + brand colors for equities missing from nvstly/icons (EU/DAX + fallback). */
+const SIMPLE_ICON_BRANDS: Record<string, { slug: string; c1: string; c2: string }> = {
+  AVGO: { slug: "broadcom", c1: "#CC092F", c2: "#7F051D" },
+  SIE: { slug: "siemens", c1: "#009999", c2: "#005959" },
+  ENR: { slug: "siemens", c1: "#7B2CBF", c2: "#3C096C" },
+  BMW: { slug: "bmw", c1: "#1C69D4", c2: "#0E366D" },
+  VOW3: { slug: "volkswagen", c1: "#151F5D", c2: "#0A1030" },
+  VOW: { slug: "volkswagen", c1: "#151F5D", c2: "#0A1030" },
+  P911: { slug: "porsche", c1: "#B12B28", c2: "#5C1514" },
+  PAH3: { slug: "porsche", c1: "#B12B28", c2: "#5C1514" },
+  ADS: { slug: "adidas", c1: "#18181B", c2: "#09090B" },
+  AIR: { slug: "airbus", c1: "#00205B", c2: "#001030" },
+  DHL: { slug: "dhl", c1: "#D40511", c2: "#8F030B" },
+  DBK: { slug: "deutschebank", c1: "#0018A8", c2: "#000E63" },
+  DB: { slug: "deutschebank", c1: "#0018A8", c2: "#000E63" },
+  ZAL: { slug: "zalando", c1: "#FF6900", c2: "#B84B00" },
+  DTE: { slug: "tmobile", c1: "#E20074", c2: "#8A0047" },
+  TMUS: { slug: "tmobile", c1: "#E20074", c2: "#8A0047" },
+  LHA: { slug: "lufthansa", c1: "#05164D", c2: "#020A26" },
+  CBK: { slug: "commerzbank", c1: "#EAB308", c2: "#92400E" },
+  MBG: { slug: "mercedes", c1: "#1F2937", c2: "#090D16" },
+  SHEL: { slug: "shell", c1: "#DD1D21", c2: "#8F1114" },
+  TTE: { slug: "totalenergies", c1: "#EE2737", c2: "#8F131E" },
+  SAN: { slug: "santander", c1: "#EC0000", c2: "#8F0000" },
+  VOD: { slug: "vodafone", c1: "#E60000", c2: "#8A0000" },
+  BARC: { slug: "barclays", c1: "#00AEEF", c2: "#006991" },
+  HSBC: { slug: "hsbc", c1: "#DB0011", c2: "#80000A" },
+  UBS: { slug: "ubs", c1: "#E60000", c2: "#8A0000" },
+  UBSG: { slug: "ubs", c1: "#E60000", c2: "#8A0000" },
+  RACE: { slug: "ferrari", c1: "#DC0000", c2: "#850000" },
+  TM: { slug: "toyota", c1: "#EB0A1E", c2: "#8F0612" },
+  SONY: { slug: "sony", c1: "#18181B", c2: "#09090B" },
+  SMSN: { slug: "samsung", c1: "#1428A0", c2: "#0B1659" },
+  SAP: { slug: "sap", c1: "#0FAAFF", c2: "#0066B3" },
+  AAPL: { slug: "apple", c1: "#27272A", c2: "#09090B" },
+  NVDA: { slug: "nvidia", c1: "#76B900", c2: "#466E00" },
+  TSLA: { slug: "tesla", c1: "#CC0000", c2: "#7A0000" },
+  META: { slug: "meta", c1: "#0668E1", c2: "#043F8A" },
+  GOOGL: { slug: "google", c1: "#2563EB", c2: "#1E3A8A" },
+  GOOG: { slug: "google", c1: "#2563EB", c2: "#1E3A8A" },
+  AMZN: { slug: "amazon", c1: "#FF9900", c2: "#B36B00" },
+  AMD: { slug: "amd", c1: "#18181B", c2: "#09090B" },
+  INTC: { slug: "intel", c1: "#0071C5", c2: "#004275" },
+  NFLX: { slug: "netflix", c1: "#E50914", c2: "#8A050C" },
+  SPOT: { slug: "spotify", c1: "#1DB954", c2: "#116E32" },
+  UBER: { slug: "uber", c1: "#18181B", c2: "#09090B" },
+  PYPL: { slug: "paypal", c1: "#00457C", c2: "#002647" },
+  V: { slug: "visa", c1: "#1A1F71", c2: "#0E1140" },
+  MA: { slug: "mastercard", c1: "#EB001B", c2: "#9A3412" },
+  NKE: { slug: "nike", c1: "#18181B", c2: "#09090B" },
+  MCD: { slug: "mcdonalds", c1: "#DA291C", c2: "#8F1A12" },
+  SBUX: { slug: "starbucks", c1: "#00704A", c2: "#003D28" },
+  KO: { slug: "cocacola", c1: "#F40009", c2: "#910005" },
+  SHOP: { slug: "shopify", c1: "#7AB55C", c2: "#476E35" },
+  NET: { slug: "cloudflare", c1: "#F38020", c2: "#A3520F" },
+  DDOG: { slug: "datadog", c1: "#632CA6", c2: "#391961" },
+  SNOW: { slug: "snowflake", c1: "#29B5E8", c2: "#156C8C" },
+  QCOM: { slug: "qualcomm", c1: "#3253DC", c2: "#1D3182" },
+  CSCO: { slug: "cisco", c1: "#049FD9", c2: "#025E82" },
+  ARM: { slug: "arm", c1: "#0091BD", c2: "#005670" },
+  BA: { slug: "boeing", c1: "#0033A0", c2: "#001D5C" },
+  ABNB: { slug: "airbnb", c1: "#FF5A5F", c2: "#A63236" },
+  COIN: { slug: "coinbase", c1: "#0052FF", c2: "#002F94" },
+  PLTR: { slug: "palantir", c1: "#18181B", c2: "#09090B" },
+  ORCL: { slug: "oracle", c1: "#F80000", c2: "#940000" },
+  CRM: { slug: "salesforce", c1: "#00A1E0", c2: "#005D82" },
+  ADBE: { slug: "adobe", c1: "#FF0000", c2: "#990000" },
+  WMT: { slug: "walmart", c1: "#0071CE", c2: "#00427A" },
+};
+
+function wrapSimpleIconSvg(rawSvg: string, c1: string, c2: string): string | null {
+  const safe = sanitizeAndNormalizeSvg(rawSvg);
+  if (!safe) return null;
+  const inner = safe.replace(/^<svg\b[^>]*>/i, "").replace(/<\/svg>\s*$/i, "").replace(/<title>[\s\S]*?<\/title>/gi, "").trim();
+  if (!inner) return null;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="56" height="56" fill="url(#bg)"/><g transform="translate(13,13) scale(1.25)" fill="#FFFFFF">${inner}</g></svg>`;
 }
 
 /** Deterministic high-contrast vector monogram badge (guarantees HTTP 200, zero third-party trademark scraping, zero broken images). */
@@ -191,6 +343,36 @@ async function fetchIconUrl(url: string, fetcher: typeof fetch): Promise<Resolve
   }
 }
 
+async function fetchSimpleIconBadge(
+  brand: { slug: string; c1: string; c2: string },
+  fetcher: typeof fetch,
+): Promise<ResolvedAssetIcon | null> {
+  try {
+    const res = await fetcher(
+      `https://cdn.jsdelivr.net/npm/simple-icons@14/icons/${encodeURIComponent(brand.slug)}.svg`,
+      {
+        headers: { Accept: "image/svg+xml,*/*;q=0.5" },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      },
+    );
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      return null;
+    }
+    const raw = await res.text();
+    if (!raw || raw.length > MAX_UPSTREAM_BYTES) return null;
+    const wrapped = wrapSimpleIconSvg(raw, brand.c1, brand.c2);
+    if (!wrapped) return null;
+    return {
+      body: Buffer.from(wrapped, "utf8"),
+      contentType: "image/svg+xml; charset=utf-8",
+      authentic: true,
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function resolveUncached(desc: AssetIconDescriptor, fetcher: typeof fetch): Promise<ResolvedAssetIcon> {
   const builtIn = builtInArtworkSvg(desc);
   if (builtIn) {
@@ -208,11 +390,31 @@ async function resolveUncached(desc: AssetIconDescriptor, fetcher: typeof fetch)
     }
   }
 
-  // Crisp deterministic local SVG monogram badge for equities, ETFs, and unlisted tokens
+  if (desc.category === "equity") {
+    const fullCode = desc.suffix ? `${desc.code}${desc.suffix}` : desc.code;
+    const aliased = EQUITY_ICON_ALIAS[fullCode] ?? EQUITY_ICON_ALIAS[desc.code] ?? desc.code;
+    const tickerKey = aliased.replace(/[.-]/g, "").replace(/[^A-Z0-9]/g, "");
+    if (tickerKey) {
+      // 1. MIT-licensed open-source ticker icons (nvstly/icons via jsDelivr)
+      const nvstlyHit = await fetchIconUrl(
+        `https://cdn.jsdelivr.net/gh/nvstly/icons@main/ticker_icons/${encodeURIComponent(tickerKey)}.png`,
+        fetcher,
+      );
+      if (nvstlyHit) return nvstlyHit;
+    }
+    // 2. CC0 1.0 Public Domain brand vector icons (simple-icons via jsDelivr)
+    const brand = SIMPLE_ICON_BRANDS[aliased] ?? SIMPLE_ICON_BRANDS[desc.code];
+    if (brand) {
+      const siHit = await fetchSimpleIconBadge(brand, fetcher);
+      if (siHit) return siHit;
+    }
+  }
+
+  // Crisp deterministic local SVG monogram badge for unlisted equities and tokens
   return {
     body: Buffer.from(buildMonogramSvg(desc), "utf8"),
     contentType: "image/svg+xml; charset=utf-8",
-    authentic: desc.category === "equity",
+    authentic: false,
   };
 }
 

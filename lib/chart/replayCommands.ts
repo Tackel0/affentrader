@@ -14,6 +14,7 @@ export interface ReplayCommandHost {
   advance(): number;
   current(revision: number): boolean;
   environment(): ReplayEnvironment;
+  visibleRange?: () => { from: number; to: number } | null;
   present(bar: OHLCV | null): void;
   error(error: unknown): void;
 }
@@ -30,13 +31,28 @@ export function bindReplayCommands(chart: ReplayCommandChart, host: ReplayComman
       return now.epoch === initial.epoch && now.owner === initial.owner && now.symbol === requested.symbol && now.timeframe === requested.timeframe &&
         chart.market.symbol === requested.symbol && chart.market.timeframe === requested.timeframe;
     };
+    const pickDefaultStart = (bars: readonly OHLCV[]): number | undefined => {
+      const range = host.visibleRange?.();
+      if (range && Number.isFinite(range.from) && Number.isFinite(range.to) && range.to > range.from) {
+        const visible = bars.filter((bar) => bar.time >= range.from && bar.time <= range.to);
+        if (visible.length >= 6) {
+          const mid = visible[Math.floor(visible.length / 2)];
+          // Ensure at least 2 future bars remain after the cut so Replay can step forward.
+          const latestAllowed = bars.at(-3)?.time;
+          if (mid && latestAllowed !== undefined && mid.time <= latestAllowed) {
+            return mid.time;
+          }
+        }
+      }
+      return bars.at(-100)?.time ?? bars[0]?.time;
+    };
     const run = async () => {
       const { action, from, intervalMs } = command;
       if (action === "start" || action === "seek") {
         await chart.historyComplete();
         if (!valid()) return;
         if (!sameMarket()) throw new Error("The chart changed while loading. Start Replay again on the selected chart.");
-        const bars = host.environment().bars, selected = from ?? bars.at(-100)?.time ?? bars[0]?.time;
+        const bars = host.environment().bars, selected = from ?? pickDefaultStart(bars);
         if (selected === undefined) throw new Error("Load chart history before starting Replay.");
         await chart.replay.start({ from: selected });
         if (!valid() || !sameMarket()) return;

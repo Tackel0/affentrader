@@ -235,13 +235,37 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
           });
           if (!state.active) setReplayBar(null);
         };
-        off.push(instance.on("replay:start",({cursorTime})=>{
+        off.push(instance.on("replay:start", () => {
           navigationSerial.current++;
           clearHover();
           syncReplay();
+          // Ensure every visible study re-renders reliably on the sliced Replay series
+          // (Vela skips re-execution for Pine sessions that were still warming up).
+          setTimeout(() => {
+            if (disposed || !instance || !instance.replay.state.active) return;
+            const liveIds = new Set(instance.indicators().map((h) => h.id));
+            let needsResync = false;
+            for (const ind of useChartStore.getState().indicators) {
+              if (!ind.visible) continue;
+              const h = indicatorHandles.get(ind.id);
+              if (!h || !liveIds.has(h.id)) {
+                indicatorHandles.delete(ind.id);
+                signatures.current.delete(ind.id);
+                needsResync = true;
+              } else if (ind.script) {
+                // Re-apply inputs on Pine scripts so Vela restarts any session skipped mid-init
+                h.setInputs(ind.inputs);
+              }
+            }
+            if (needsResync) {
+              const curr = useChartStore.getState().indicators;
+              useChartStore.getState().set({ indicators: [...curr] });
+            }
+          }, 120);
         }));
         off.push(instance.on("replay:end", ({ reason }) => {
           clearHover();
+          useWorkspaceStore.getState().setReplay({ picking: false });
           if (!disposed && instance && (reason === "stopped" || reason === "finished"))
             void navigateRecent(instance, ++navigationSerial.current);
         }));
@@ -557,10 +581,49 @@ export function useVelaChart(container: RefObject<HTMLDivElement | null>) {
       current: revision => replaySerial.current === revision && getPrimaryChart() === chart,
       environment() { const state = useChartStore.getState(); return { symbol: state.symbol, timeframe: state.timeframe,
         epoch: state.feedEpoch, owner: useWorkspaceStore.getState().activeId, bars: state.candles }; },
+      visibleRange: () => chart.getVisibleRange?.() ?? null,
       present(bar) { const cursor = shared.replay.state.cursorTime; clearHover(); setReplayBar(cursor === null ? bar : useChartStore.getState().candles.findLast(value => value.time <= cursor) ?? null); },
       error: error => useChartStore.getState().toast("Replay failed", String(error), "error"),
     });
   }, [chart, clearHover, setReplayBar]);
+  const replayPicking = useWorkspaceStore((s) => Boolean(s.replay.active && s.replay.picking));
+  useEffect(() => {
+    const el = container.current;
+    if (!replayPicking || !el || !chart) return;
+    const prevCursor = el.style.cursor;
+    el.style.cursor = "crosshair";
+    let downX = 0;
+    let downY = 0;
+    const onPointerDown = (e: PointerEvent) => {
+      downX = e.clientX;
+      downY = e.clientY;
+    };
+    const onClick = (e: MouseEvent) => {
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+      const hovered = readout.getState().hovered;
+      if (!hovered) return;
+      const bounds = chart.replay.bounds;
+      if (bounds && (hovered.time < bounds.first || hovered.time >= bounds.last)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      useWorkspaceStore.getState().setReplay({ picking: false });
+      useWorkspaceStore.getState().commandReplay("seek", { from: hovered.time });
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        useWorkspaceStore.getState().setReplay({ picking: false });
+      }
+    };
+    el.addEventListener("pointerdown", onPointerDown, true);
+    el.addEventListener("click", onClick, true);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      el.style.cursor = prevCursor;
+      el.removeEventListener("pointerdown", onPointerDown, true);
+      el.removeEventListener("click", onClick, true);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [replayPicking, container, chart, readout]);
   const targetDepth = useWorkspaceStore((s) => configuredCandleDepth(isPhoneChartViewport(), s));
   useEffect(() => {
     if (!chart || constructedEpoch.current !== feedEpoch) return;

@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState, type FormEvent } from "react";
-import { Play, Pause, SkipForward, ChevronsLeft, X } from "lucide-react";
+import { Play, Pause, SkipForward, ChevronsLeft, Scissors, X } from "lucide-react";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import { useChartStore } from "@/stores/useChartStore";
 import { offsetLabel, resolveZone, wallTimeCandidates } from "@/lib/timezones";
@@ -15,9 +15,24 @@ export function ReplayBar() {
   const zone = resolveZone(choice, symbol);
   if (!replay.active) return null;
   const command = useWorkspaceStore.getState().commandReplay;
+  const togglePick = () => {
+    const next = !replay.picking;
+    if (next && replay.playing) command("pause");
+    useWorkspaceStore.getState().setReplay({ picking: next });
+  };
   return <div className="replay-bar" aria-label="Bar replay controls">
     <span className="replay-label"><ChevronsLeft size={17} />Bar Replay</span>
-    <IconButton label={replay.playing ? "Pause replay" : "Play replay"} onClick={() => command(replay.playing ? "pause" : "play", { intervalMs: replay.intervalMs })}>
+    <button
+      type="button"
+      className={`button small${replay.picking ? " primary" : ""}`}
+      aria-pressed={Boolean(replay.picking)}
+      title="Startpunkt direkt per Klick auf eine Kerze im Chart wählen (wie bei TradingView)"
+      onClick={togglePick}
+    >
+      <Scissors size={14} />
+      <span>{replay.picking ? "Kerze anklicken…" : "Punkt wählen"}</span>
+    </button>
+    <IconButton label={replay.playing ? "Pause replay" : "Play replay"} onClick={() => { if (replay.picking) useWorkspaceStore.getState().setReplay({ picking: false }); command(replay.playing ? "pause" : "play", { intervalMs: replay.intervalMs }); }}>
       {replay.playing ? <Pause size={18} /> : <Play size={18} />}
     </IconButton>
     <IconButton label="Next replay bar" onClick={() => command("step")}><SkipForward size={18} /></IconButton>
@@ -32,7 +47,7 @@ export function ReplayBar() {
     <span className="replay-remaining">{replay.remaining.toLocaleString()} bars remaining</span>
     <button className="button small" title="Load recorded executions for Footprint, SVP and CVD. Only completed Replay candles are included; coverage may have gaps." onClick={() => useTradeArchiveStore.setState({ open: true })}>Recorded orderflow</button>
     <span className="flex-1" />
-    <IconButton label="Exit replay" onClick={() => command("stop")}><X size={17} /></IconButton>
+    <IconButton label="Exit replay" onClick={() => { useWorkspaceStore.getState().setReplay({ picking: false }); command("stop"); }}><X size={17} /></IconButton>
   </div>;
 }
 

@@ -47,7 +47,35 @@ const STABLE_QUOTE = /(?:USDT|USDC)$/;
 const DEFAULT_KRAKEN_PAIRS = ["BTC/USD", "ETH/USD", "SOL/USD"];
 const BYBIT_PERPS = "bybit-linear";
 const RECENT_SYMBOLS_KEY = "affentrader-recent-symbols";
+const HIDE_CRYPTO_STOCKS_KEY = "affentrader-hide-crypto-stocks";
 const MAX_RECENT_SYMBOLS = 6;
+
+function readHideCryptoStocks(): boolean | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(HIDE_CRYPTO_STOCKS_KEY);
+    if (raw === "1") return true;
+    if (raw === "0") return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeHideCryptoStocks(value: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(HIDE_CRYPTO_STOCKS_KEY, value ? "1" : "0");
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function isCryptoBrokerEquity(row: Row): boolean {
+  const prov = providerOf(row.symbol);
+  if (prov === "alpaca" || prov === "yahoo") return false;
+  return Boolean(row.canonicalBase) || row.type === "stock";
+}
 
 function readRecentSymbols(): string[] {
   if (typeof window === "undefined") return [];
@@ -110,6 +138,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
     useAlpacaStore.getState().enabled && !useTwelveDataStore.getState().enabled ? "iex" : "yahoo",
   );
   const [venueControlsOpen, setVenueControlsOpen] = useState(false);
+  const [hideCryptoPref, setHideCryptoPref] = useState<boolean | null>(() => readHideCryptoStocks());
   const [recents, setRecents] = useState<string[]>(() => readRecentSymbols());
   const [apiQuotes, setApiQuotes] = useState<Record<string, number>>({});
   const searchPreferences = useWorkspaceStore((s) => s.searchPreferences);
@@ -485,13 +514,21 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
       price: livePrice,
     };
   }, [includeAlpacaIex, alpaca, market, debounced, apiQuotes, equityRows, crypto]);
+  const hideCryptoEquities =
+    hideCryptoPref !== null
+      ? hideCryptoPref
+      : (market === "stock" || market === "etf") && connectedApiProviders.length > 0;
   const tokenizedEquityRows = useMemo<Row[]>(() => (
-    crossStockSearch
+    crossStockSearch && !hideCryptoEquities
       ? [...crypto, ...krakenRows, ...perpRows, ...bybitRows].filter(r => Boolean(r.canonicalBase))
       : []
-  ), [crossStockSearch, crypto, krakenRows, perpRows, bybitRows]);
+  ), [crossStockSearch, hideCryptoEquities, crypto, krakenRows, perpRows, bybitRows]);
+  const allMarketRows = useMemo<Row[]>(() => {
+    const base = [...crypto, ...krakenRows, ...perpRows, ...bybitRows, ...listings, ...equityRows, ...(liveDirectRow ? [liveDirectRow] : [])];
+    return hideCryptoEquities ? base.filter((row) => !isCryptoBrokerEquity(row)) : base;
+  }, [crypto, krakenRows, perpRows, bybitRows, listings, equityRows, liveDirectRow, hideCryptoEquities]);
   const results = useMemo(() => rankedSearchRows(
-    market === "all" ? [...crypto, ...krakenRows, ...perpRows, ...bybitRows, ...listings, ...equityRows, ...(liveDirectRow ? [liveDirectRow] : [])] :
+    market === "all" ? allMarketRows :
     market === "crypto" ? [...crypto, ...krakenRows, ...bybitRows] :
     market === "perps" ? [...perpRows, ...bybitRows] :
     alpaca(market) ? [...(direct ? [direct] : []), ...equityRows] :
@@ -501,10 +538,14 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
     { ...searchPreferences, enabledExchanges: sources },
     crossTickers,
     connectedApiProviders,
-  ), [market, crypto, krakenRows, perpRows, bybitRows, listings, equityRows, alpaca, direct, liveDirectRow, crossStockSearch, tokenizedEquityRows, term, sources, searchPreferences, crossTickers, connectedApiProviders]);
+  ), [market, allMarketRows, crypto, krakenRows, perpRows, bybitRows, listings, equityRows, alpaca, direct, liveDirectRow, crossStockSearch, tokenizedEquityRows, term, sources, searchPreferences, crossTickers, connectedApiProviders]);
 
   const apiQuoteTickers = useMemo(() => {
     if (!alpacaEnabled && !twelveDataEnabled) return [] as string[];
+    // Twelve Data Free (Basic) allows only 8 API credits/minute (1 credit per quoted symbol).
+    // Never burn credits on an empty browse list when only Twelve Data is connected; cap search quotes to 3.
+    if (!alpacaEnabled && !debounced.trim()) return [] as string[];
+    const maxTickers = alpacaEnabled ? 12 : 3;
     const out: string[] = [];
     const seen = new Set<string>();
     const add = (ticker: string) => {
@@ -519,7 +560,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
       if (prov === "alpaca" && !alpacaEnabled) continue;
       if (prov === "yahoo" && !twelveDataEnabled && !(alpacaEnabled && IEX_TICKER.test(tickerOf(row.symbol)))) continue;
       add(tickerOf(row.symbol));
-      if (out.length >= 12) break;
+      if (out.length >= maxTickers) break;
     }
     const upper = debounced.trim().toUpperCase();
     if (
@@ -531,7 +572,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
     ) {
       add(upper);
     }
-    return out.slice(0, 12);
+    return out.slice(0, maxTickers);
   }, [alpacaEnabled, twelveDataEnabled, results, debounced, market, crypto]);
   const apiQuoteKey = apiQuoteTickers.join(",");
   useEffect(() => {
@@ -794,13 +835,28 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
           aria-expanded={venueControlsOpen}
           onClick={() => setVenueControlsOpen((v) => !v)}
         >
-          <SlidersHorizontal size={14} />
+          <SlidersHorizontal size={13} />
           <span className="search-venue-summary">
             {allExchangesEnabled && isDefaultPriority
               ? "Börsen & Priorität"
               : `Börsen: ${allExchangesEnabled ? "Alle" : `${searchPreferences.enabledExchanges.length}/${SEARCH_EXCHANGES.length}`}${activePriorityPreview ? ` · ${activePriorityPreview}` : ""}`}
           </span>
         </button>
+        {market === "all" || market === "stock" || market === "etf" ? (
+          <button
+            type="button"
+            className={`search-venue-toggle search-venue-pill${hideCryptoEquities ? " active" : ""}`}
+            aria-pressed={hideCryptoEquities}
+            title="Tokenisierte Aktien & Aktien-Perps von Krypto-Brokern (Binance, Hyperliquid, Bybit, Kraken) ausblenden"
+            onClick={() => {
+              const next = !hideCryptoEquities;
+              setHideCryptoPref(next);
+              writeHideCryptoStocks(next);
+            }}
+          >
+            <span>Ohne Krypto-Aktien</span>
+          </button>
+        ) : null}
         {(!allExchangesEnabled || !isDefaultPriority) ? (
           <button
             type="button"
@@ -813,7 +869,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
           </button>
         ) : null}
       </div>
-      {target === "chart" && !term && !venueControlsOpen ? (
+      {target === "chart" && !term && !venueControlsOpen && market === "all" ? (
         <CurrentAssetVenuesStrip
           onSelect={(sym) => {
             setRecents(recordRecentSymbol(sym));
@@ -821,7 +877,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
           }}
         />
       ) : null}
-      {!term && !venueControlsOpen && recents.length > 0 ? (
+      {!term && !venueControlsOpen && market === "all" && recents.length > 0 ? (
         <div className="search-recents" role="region" aria-label="Zuletzt gesucht">
           <span className="search-recents-label">
             <Clock size={12} aria-hidden="true" />
@@ -949,24 +1005,25 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
       ) : null}
       {(market === "stock" || market === "etf") && !noEquitySource ? (
         <div className="exchange-select">
-          <label>Data source
+          <label>
+            <span className="exchange-select-label">Quelle</span>
             <select aria-label="Equity data source" value={feed}
               onChange={event => { setEquityFeed(event.target.value as typeof equityFeed); setExchange("all"); }}>
-              <option value="yahoo" disabled={!yahooAvailable}>Twelve Data · Global / Xetra (BYOK)</option>
-              <option value="iex" disabled={!alpacaAvailable}>Alpaca · IEX only</option>
-              {target === "chart" && <option value="sip" disabled={!alpacaAvailable}>Alpaca · delayed SIP history</option>}
+              <option value="yahoo" disabled={!yahooAvailable}>Twelve Data</option>
+              <option value="iex" disabled={!alpacaAvailable}>Alpaca · IEX</option>
+              {target === "chart" && <option value="sip" disabled={!alpacaAvailable}>Alpaca · SIP</option>}
             </select>
           </label>
           {alpaca(market) ? (
             <button type="button" className="button" onClick={() => { close(); useAlpacaStore.getState().openModal("alpaca"); }}>
-              Alpaca connection…
+              API-Keys…
             </button>
           ) : (
             <>
               <label>
-                Exchange
+                <span className="exchange-select-label">Börse</span>
                 <select aria-label="Exchange" value={exchange} onChange={(e) => setExchange(e.target.value)}>
-                  <option value="all">All exchanges</option>
+                  <option value="all">Alle Börsen</option>
                   {STOCK_EXCHANGES.map((ex) => (
                     <option key={ex.id} value={ex.id}>
                       {ex.label} {ex.suffix ? `(${ex.suffix})` : ""}
@@ -979,7 +1036,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
                 className="button"
                 onClick={() => { close(); useAlpacaStore.getState().openModal("twelvedata"); }}
               >
-                API-Keys…
+                API-Keys
               </button>
             </>
           )}
@@ -1091,7 +1148,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
             ? "Spot markets from Binance, Kraken and Bybit."
             : market === "perps"
               ? "Perpetual markets from Hyperliquid and Bybit. Equity perpetuals are separate from listed shares."
-              : noEquitySource ? null : alpaca(market) ? feed === "sip" ? "Consolidated US stock history with a 16-minute cutoff. Alpaca credentials are required." : "Real-time IEX trades and minute bars. Account key required in Market data connections. 30-symbol stream limit." : "Klassische Aktien, ETFs, Indizes & FX laufen rechtssicher über deinen eigenen kostenlosen Twelve Data oder Alpaca API-Key (BYOK). Tokenisierte US-Aktien auf Hyperliquid/Binance/Bybit funktionieren sofort ohne Key."}
+              : noEquitySource ? null : alpaca(market) ? feed === "sip" ? "US-Aktien (SIP, 16 Min. verzögert) · Alpaca API-Key erforderlich." : "Echtzeit US-Aktien (IEX) · Kostenloser Alpaca API-Key." : "BYOK (Twelve Data / Alpaca) für klassische Aktien · Tokenisierte Aktien ohne Key."}
         {needsBybit && bybitUnavailable && (venue === "bybit" || market === "perps" || dex === BYBIT_PERPS || !results.length) ? (
           <span role="status">
             {" "}Bybit data is temporarily unavailable.{" "}

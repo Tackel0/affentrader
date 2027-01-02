@@ -6,8 +6,11 @@ import type {
 } from "@/lib/market/yahoo";
 import { POPULAR, POPULAR_BY_EXCHANGE } from "@/lib/markets";
 import { expandSearchAliases } from "@/lib/market/symbolAliases";
+import { resolveUsFallbackTicker } from "@/lib/market/euToUsFallback";
 import { IEX_TICKER, instrumentType, isYahooTicker, type InstrumentType } from "@/lib/symbolId";
 import {
+  clearTwelveDataCache,
+  TwelveDataError,
   twelveDataChart,
   twelveDataQuotes,
   twelveDataSearch,
@@ -49,7 +52,7 @@ export class ByokRequiredError extends Error {
 }
 
 export function clearYahooCache() {
-  // No Yahoo cache retained — all non-tokenized equity calls run strictly via user BYOK keys.
+  clearTwelveDataCache();
 }
 
 export interface ChartRequest {
@@ -188,11 +191,9 @@ export async function yahooChart(
 ): Promise<YahooChart> {
   validateChartRequest(r);
   const creds = resolveByok(byok);
-  const keyTag = creds.twelveDataKey
-    ? `td:${creds.twelveDataKey.slice(-6)}`
-    : creds.alpacaKey
-      ? `ap:${creds.alpacaKey.slice(-6)}`
-      : "";
+  const hasTd = validTwelveDataKey(creds.twelveDataKey);
+  const hasAlpaca = Boolean(creds.alpacaKey && creds.alpacaSecret);
+  const keyTag = `${hasTd ? `td:${creds.twelveDataKey!.slice(-6)}` : ""}${hasAlpaca ? `ap:${creds.alpacaKey!.slice(-6)}` : ""}`;
   if (!keyTag) throw new ByokRequiredError();
 
   const dedupKey = `${keyTag}:${r.ticker.trim().toUpperCase()}:${r.interval}:${r.period1}:${r.period2}:${r.extended ? 1 : 0}`;
@@ -200,15 +201,83 @@ export async function yahooChart(
   if (existing) return existing;
 
   const run = async (): Promise<YahooChart> => {
-    if (validTwelveDataKey(creds.twelveDataKey)) {
-      return twelveDataChart(
-        { ticker: r.ticker, interval: r.interval, period1: r.period1, period2: r.period2 },
-        creds.twelveDataKey,
-        fetcher,
-      );
+    const rawUpper = r.ticker.trim().toUpperCase();
+    const fallback = resolveUsFallbackTicker(rawUpper);
+    const isUsTicker = IEX_TICKER.test(rawUpper);
+
+    // When Alpaca IEX is connected and the requested symbol is a US equity/ETF, prefer Alpaca IEX
+    // first (real-time, 200 req/min) so Twelve Data's 8/min Free Basic quota is never wasted on US stocks.
+    if (hasAlpaca && isUsTicker) {
+      try {
+        const apChart = await fetchAlpacaByokChart(r, creds.alpacaKey!, creds.alpacaSecret!, fetcher);
+        if (apChart.bars.length > 0 || !hasTd) return apChart;
+      } catch (apErr) {
+        if (!hasTd) throw apErr;
+      }
     }
-    if (creds.alpacaKey && creds.alpacaSecret && IEX_TICKER.test(r.ticker.trim().toUpperCase())) {
-      return fetchAlpacaByokChart(r, creds.alpacaKey, creds.alpacaSecret, fetcher);
+
+    if (hasTd) {
+      try {
+        return await twelveDataChart(
+          { ticker: r.ticker, interval: r.interval, period1: r.period1, period2: r.period2 },
+          creds.twelveDataKey!,
+          fetcher,
+        );
+      } catch (err) {
+        const isTdRecoverable = err instanceof TwelveDataError && (err.planRestricted || err.status === 429);
+        if (isTdRecoverable && fallback) {
+          // Automatically fall back to official US NYSE/NASDAQ listing or liquid US ETF proxy
+          const fallbackChart =
+            hasAlpaca && IEX_TICKER.test(fallback.usTicker)
+              ? await fetchAlpacaByokChart(
+                  { ...r, ticker: fallback.usTicker },
+                  creds.alpacaKey!,
+                  creds.alpacaSecret!,
+                  fetcher,
+                )
+              : err.planRestricted
+                ? await twelveDataChart(
+                    { ticker: fallback.usTicker, interval: r.interval, period1: r.period1, period2: r.period2 },
+                    creds.twelveDataKey!,
+                    fetcher,
+                  )
+                : null;
+          if (fallbackChart) {
+            return {
+              ...fallbackChart,
+              meta: {
+                ...fallbackChart.meta,
+                exchange: `${fallback.usVenue} · US-Fallback (${fallback.originalTicker})`,
+              },
+            };
+          }
+        }
+        if (hasAlpaca && isUsTicker) {
+          return fetchAlpacaByokChart(r, creds.alpacaKey!, creds.alpacaSecret!, fetcher);
+        }
+        throw err;
+      }
+    }
+
+    if (hasAlpaca) {
+      if (isUsTicker) {
+        return fetchAlpacaByokChart(r, creds.alpacaKey!, creds.alpacaSecret!, fetcher);
+      }
+      if (fallback && IEX_TICKER.test(fallback.usTicker)) {
+        const fallbackChart = await fetchAlpacaByokChart(
+          { ...r, ticker: fallback.usTicker },
+          creds.alpacaKey!,
+          creds.alpacaSecret!,
+          fetcher,
+        );
+        return {
+          ...fallbackChart,
+          meta: {
+            ...fallbackChart.meta,
+            exchange: `${fallback.usVenue} · US-Fallback (${fallback.originalTicker})`,
+          },
+        };
+      }
     }
     throw new ByokRequiredError();
   };
@@ -289,8 +358,10 @@ export async function yahooSpark(
   if (!valid.length) return {};
   const creds = resolveByok(byok);
   const out: Record<string, YahooQuote> = {};
-  if (creds.alpacaKey && creds.alpacaSecret) {
-    Object.assign(out, await fetchAlpacaByokQuotes(valid, creds.alpacaKey, creds.alpacaSecret, fetcher));
+  const hasAlpaca = Boolean(creds.alpacaKey && creds.alpacaSecret);
+
+  if (hasAlpaca) {
+    Object.assign(out, await fetchAlpacaByokQuotes(valid, creds.alpacaKey!, creds.alpacaSecret!, fetcher));
   }
   const remaining = valid.filter((t) => !out[t]);
   if (remaining.length && validTwelveDataKey(creds.twelveDataKey)) {
@@ -299,6 +370,41 @@ export async function yahooSpark(
     } catch (error) {
       // A quota error on missing symbols must not discard successful snapshots.
       if (!Object.keys(out).length) throw error;
+    }
+  }
+
+  // Fallback for EU/non-US tickers that could not be fetched directly (e.g. Alpaca-only or Twelve Data Basic)
+  const stillMissing = valid.filter((t) => !out[t]);
+  if (stillMissing.length) {
+    const aliasToUs = new Map<string, string>();
+    const usNeeded = new Set<string>();
+    for (const orig of stillMissing) {
+      const fb = resolveUsFallbackTicker(orig);
+      if (fb) {
+        aliasToUs.set(orig, fb.usTicker);
+        if (!out[fb.usTicker]) usNeeded.add(fb.usTicker);
+      }
+    }
+    if (usNeeded.size > 0) {
+      const usQuotes: Record<string, YahooQuote> = {};
+      if (hasAlpaca) {
+        Object.assign(
+          usQuotes,
+          await fetchAlpacaByokQuotes([...usNeeded], creds.alpacaKey!, creds.alpacaSecret!, fetcher),
+        );
+      }
+      const usRest = [...usNeeded].filter((u) => !usQuotes[u]);
+      if (usRest.length && validTwelveDataKey(creds.twelveDataKey)) {
+        Object.assign(usQuotes, await twelveDataQuotes(usRest, creds.twelveDataKey, fetcher));
+      }
+      for (const [orig, usTicker] of aliasToUs.entries()) {
+        const q = usQuotes[usTicker] ?? out[usTicker];
+        if (q) out[orig] = q;
+      }
+    } else {
+      for (const [orig, usTicker] of aliasToUs.entries()) {
+        if (out[usTicker]) out[orig] = out[usTicker];
+      }
     }
   }
   return out;

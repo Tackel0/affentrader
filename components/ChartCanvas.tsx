@@ -220,7 +220,7 @@ export function ChartCanvas({ compact = false, tradingControls = true }: { compa
                   Alpaca verbinden (Anleitung)
                 </button>
                 <button className="button" onClick={() => useAlpacaStore.getState().openModal("twelvedata")}>
-                  Twelve Data (EU / Global)
+                  Twelve Data (US &amp; Forex)
                 </button>
               </div>
             </>
@@ -228,16 +228,17 @@ export function ChartCanvas({ compact = false, tradingControls = true }: { compa
             <>
               <strong>Eigener kostenloser API-Key erforderlich</strong>
               <p>
-                Für klassische Börsen-Aktien &amp; Indizes (rechtssichere Marktdaten) verbinde deinen kostenlosen{" "}
-                <strong>Twelve Data</strong>- (Xetra / EU / Global) oder <strong>Alpaca</strong>-Key (US) — oder öffne
-                direkt eine tokenisierte US-Aktie ohne Key.
+                Für klassische Börsen-Aktien &amp; Forex (rechtssichere Marktdaten) verbinde deinen kostenlosen{" "}
+                <strong>Alpaca</strong>- (US-Echtzeit IEX) oder <strong>Twelve Data</strong>-Key (Free: US &amp; Forex;
+                EU-Börsen erst ab Grow/Pro — unterstützte EU-Aktien wie <code>SAP.DE</code> oder <code>ASML.AS</code>{" "}
+                öffnen automatisch das kostenlose US-Listing).
               </p>
               <div className="chart-error-actions">
-                <button className="button primary" onClick={() => useAlpacaStore.getState().openModal("twelvedata")}>
-                  Twelve Data verbinden (30 Sek.)
+                <button className="button primary" onClick={() => useAlpacaStore.getState().openModal("alpaca")}>
+                  Alpaca verbinden (30 Sek.)
                 </button>
-                <button className="button" onClick={() => useAlpacaStore.getState().openModal("alpaca")}>
-                  Alpaca verbinden (US)
+                <button className="button" onClick={() => useAlpacaStore.getState().openModal("twelvedata")}>
+                  Twelve Data verbinden
                 </button>
                 {tokenizedFallback ? (
                   <button
@@ -251,11 +252,18 @@ export function ChartCanvas({ compact = false, tradingControls = true }: { compa
             </>
           ) : (
             <>
-              <strong>Chart diagnostic</strong>
+              <strong>{/Grow\/Pro|Basic-Plan/i.test(error) ? "EU-Börse im Free-Plan nicht enthalten" : "Chart diagnostic"}</strong>
               <p>{error}</p>
-              <button className="button" onClick={() => window.location.reload()}>
-                Reload chart
-              </button>
+              <div className="chart-error-actions">
+                {/Grow\/Pro|Basic-Plan|API-Key/i.test(error) ? (
+                  <button className="button primary" onClick={() => useAlpacaStore.getState().openModal("twelvedata")}>
+                    API-Verbindungen öffnen
+                  </button>
+                ) : null}
+                <button className="button" onClick={() => window.location.reload()}>
+                  Reload chart
+                </button>
+              </div>
             </>
           )}
         </div>

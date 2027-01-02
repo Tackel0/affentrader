@@ -1,9 +1,17 @@
 import type { OHLCV } from "@/types/trading";
 import type { YahooChart, YahooQuote, YahooSearchHit } from "@/lib/market/yahoo";
-import { instrumentType, isYahooTicker } from "@/lib/symbolId";
+import { IEX_TICKER, instrumentType, isYahooTicker } from "@/lib/symbolId";
 
 const TWELVEDATA_BASE = "https://api.twelvedata.com";
 const TIMEOUT_MS = 12_000;
+const US_MICS = new Set(["XNAS", "XNGS", "XNCM", "XNMS", "XNYS", "ARCX", "BATS", "IEXG", "XASE"]);
+const tdChartCache = new Map<string, { value: YahooChart; expiresAt: number }>();
+const tdQuoteCache = new Map<string, { value: YahooQuote; expiresAt: number }>();
+
+export function clearTwelveDataCache(): void {
+  tdChartCache.clear();
+  tdQuoteCache.clear();
+}
 
 /** Maps Yahoo-style exchange suffixes to official Twelve Data MIC / exchange codes. */
 const SUFFIX_TO_EXCHANGE: Record<string, string> = {
@@ -71,9 +79,11 @@ const INTERVAL_MAP: Record<string, string> = {
 
 export class TwelveDataError extends Error {
   status: number;
-  constructor(message: string, status = 502) {
+  planRestricted: boolean;
+  constructor(message: string, status = 502, planRestricted = false) {
     super(message);
     this.status = status;
+    this.planRestricted = planRestricted;
   }
 }
 
@@ -146,11 +156,26 @@ async function tdFetchJson(
       typeof body.message === "string" && body.message.trim()
         ? body.message.trim()
         : `Twelve Data HTTP ${code}`;
-    if (code === 401 || code === 403 || /apikey|invalid api key/i.test(msg)) {
+    if (code === 401 || /apikey|invalid api key/i.test(msg)) {
       throw new TwelveDataError("Twelve Data API-Key ungültig oder abgelaufen.", 401);
     }
-    if (code === 429 || /limit|credits/i.test(msg)) {
+    if (
+      code === 429 ||
+      /run out of api credits|api credits|rate limit|too many requests|per minute|daily limit/i.test(msg)
+    ) {
       throw new TwelveDataError("Twelve Data Tages-/Minutenlimit erreicht (Free Plan: 8 Abrufe/Min, 800/Tag).", 429);
+    }
+    const isPlanGate =
+      code === 403 ||
+      /available starting with|grow plan|pro plan|ultra plan|enterprise plan|exclusively|subscription|not available for your/i.test(
+        msg,
+      );
+    if (isPlanGate) {
+      throw new TwelveDataError(
+        "Diese europäische/internationale Börse ist im kostenlosen Twelve-Data-Basic-Plan nicht enthalten (erst ab Grow/Pro; Free deckt US-Aktien & Forex ab).",
+        403,
+        true,
+      );
     }
     throw new TwelveDataError(msg, code >= 400 && code < 600 ? code : 502);
   }
@@ -170,6 +195,14 @@ export async function twelveDataValidateKey(
   };
 }
 
+function isPlainUsEquity(rawTicker: string, mapped: { symbol: string; exchange?: string }): boolean {
+  if (mapped.exchange) return false;
+  const upper = rawTicker.trim().toUpperCase();
+  if (upper.startsWith("^") || upper.endsWith("=X") || mapped.symbol.includes("/")) return false;
+  if (INDEX_ALIASES[upper]) return false;
+  return IEX_TICKER.test(mapped.symbol);
+}
+
 export async function twelveDataChart(
   request: {
     ticker: string;
@@ -187,9 +220,16 @@ export async function twelveDataChart(
   if (!tdInterval) {
     throw new TwelveDataError(`Intervall ${request.interval} wird von Twelve Data nicht unterstützt.`, 400);
   }
-  const { symbol, exchange } = toTwelveDataSymbol(request.ticker);
+  const mapped = toTwelveDataSymbol(request.ticker);
+  const { symbol, exchange } = mapped;
   const startDate = new Date(Math.max(0, request.period1) * 1000).toISOString().slice(0, 19).replace("T", " ");
   const endDate = new Date(Math.max(0, request.period2) * 1000).toISOString().slice(0, 19).replace("T", " ");
+
+  const cacheKey = `${apiKey.trim().slice(-6)}:${symbol}:${exchange ?? (isPlainUsEquity(request.ticker, mapped) ? "US" : "")}:${tdInterval}:${startDate.slice(0, 13)}:${endDate.slice(0, 13)}`;
+  const cached = tdChartCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
 
   const params = new URLSearchParams({
     symbol,
@@ -200,7 +240,11 @@ export async function twelveDataChart(
     order: "ASC",
     timezone: "UTC",
   });
-  if (exchange) params.set("exchange", exchange);
+  if (exchange) {
+    params.set("exchange", exchange);
+  } else if (isPlainUsEquity(request.ticker, mapped)) {
+    params.set("country", "United States");
+  }
 
   const json = await tdFetchJson("/time_series", params, apiKey, fetcher);
   const metaRaw = (json.meta ?? {}) as Record<string, unknown>;
@@ -230,7 +274,7 @@ export async function twelveDataChart(
 
   const last = bars.at(-1);
   const prev = bars.length >= 2 ? bars[bars.length - 2] : last;
-  return {
+  const chart: YahooChart = {
     meta: {
       symbol: request.ticker.toUpperCase(),
       name: String(metaRaw.symbol ?? request.ticker.toUpperCase()),
@@ -250,6 +294,15 @@ export async function twelveDataChart(
     adjClose: bars.map(() => null),
     events: { dividends: [], splits: [] },
   };
+  if (bars.length > 0) {
+    const ttlMs = tdInterval === "1day" || tdInterval === "1week" || tdInterval === "1month" ? 180_000 : 25_000;
+    if (tdChartCache.size >= 120) {
+      const oldest = tdChartCache.keys().next().value;
+      if (oldest) tdChartCache.delete(oldest);
+    }
+    tdChartCache.set(cacheKey, { value: chart, expiresAt: Date.now() + ttlMs });
+  }
+  return chart;
 }
 
 export async function twelveDataQuotes(
@@ -260,30 +313,48 @@ export async function twelveDataQuotes(
   const valid = [...new Set(tickers.map((t) => t.trim().toUpperCase()))].filter(isYahooTicker);
   if (!valid.length) return {};
 
+  const keySuffix = apiKey.trim().slice(-6);
+  const now = Date.now();
   const out: Record<string, YahooQuote> = {};
+  const missing: string[] = [];
+  for (const ticker of valid) {
+    const hit = tdQuoteCache.get(`${keySuffix}:${ticker}`);
+    if (hit && hit.expiresAt > now) out[ticker] = hit.value;
+    else missing.push(ticker);
+  }
+  if (!missing.length) return out;
+
   const parseEntry = (ticker: string, raw: Record<string, unknown> | undefined) => {
     if (!raw || raw.status === "error") return;
     const price = toNum(raw.close);
     const previousClose = toNum(raw.previous_close);
     if (!Number.isFinite(price)) return;
     const ts = toNum(raw.timestamp);
-    out[ticker] = {
+    const quote: YahooQuote = {
       price,
       previousClose: Number.isFinite(previousClose) ? previousClose : price,
       high: Number.isFinite(toNum(raw.high)) ? toNum(raw.high) : price,
       low: Number.isFinite(toNum(raw.low)) ? toNum(raw.low) : price,
       time: Number.isFinite(ts) ? ts * 1000 : Date.now(),
     };
+    out[ticker] = quote;
+    if (tdQuoteCache.size >= 400) {
+      const oldest = tdQuoteCache.keys().next().value;
+      if (oldest) tdQuoteCache.delete(oldest);
+    }
+    tdQuoteCache.set(`${keySuffix}:${ticker}`, { value: quote, expiresAt: Date.now() + 45_000 });
   };
 
-  for (let i = 0; i < valid.length; i += 20) {
-    const batch = valid.slice(i, i + 20);
+  for (let i = 0; i < missing.length; i += 20) {
+    const batch = missing.slice(i, i + 20);
     const mapped = batch.map((ticker) => {
       const td = toTwelveDataSymbol(ticker);
       const wire = td.exchange ? `${td.symbol}:${td.exchange}` : td.symbol;
-      return { ticker, wire };
+      return { ticker, td, wire };
     });
+    const allUs = mapped.every((m) => isPlainUsEquity(m.ticker, m.td));
     const params = new URLSearchParams({ symbol: mapped.map((m) => m.wire).join(",") });
+    if (allUs) params.set("country", "United States");
     const json = await tdFetchJson("/quote", params, apiKey, fetcher);
     if (mapped.length === 1) {
       parseEntry(mapped[0].ticker, json);
@@ -306,7 +377,15 @@ export async function twelveDataSearch(
   if (!clean) return [];
   const params = new URLSearchParams({ symbol: clean, outputsize: "20" });
   const json = await tdFetchJson("/symbol_search", params, apiKey, fetcher);
-  const data = Array.isArray(json.data) ? (json.data as Array<Record<string, unknown>>) : [];
+  const rawData = Array.isArray(json.data) ? (json.data as Array<Record<string, unknown>>) : [];
+  // Prioritize official US exchanges (NASDAQ/NYSE/Arca) before non-US exchanges so bare tickers like AAPL/SAP never get shadowed by BMV/BCBA
+  const isUsRow = (row: Record<string, unknown>) => {
+    const mic = String(row.mic_code ?? "").trim().toUpperCase();
+    const country = String(row.country ?? "").trim().toLowerCase();
+    const ex = String(row.exchange ?? "").trim().toUpperCase();
+    return US_MICS.has(mic) || country === "united states" || ex === "NASDAQ" || ex === "NYSE" || ex === "NYSE ARCA";
+  };
+  const data = [...rawData].sort((a, b) => Number(isUsRow(b)) - Number(isUsRow(a)));
   const hits: YahooSearchHit[] = [];
   const seen = new Set<string>();
   for (const row of data) {
@@ -314,6 +393,8 @@ export async function twelveDataSearch(
     const mic = String(row.mic_code ?? "").trim().toUpperCase();
     if (!base) continue;
     const suffix = EXCHANGE_TO_SUFFIX[mic] ?? "";
+    // Skip unmapped non-US foreign exchanges (e.g. BCBA/BMV/XBOG) when they would collide with a bare US ticker
+    if (!suffix && !isUsRow(row) && String(row.country ?? "").trim() !== "") continue;
     const ticker = `${base}${suffix}`;
     if (!isYahooTicker(ticker) || seen.has(ticker)) continue;
     seen.add(ticker);

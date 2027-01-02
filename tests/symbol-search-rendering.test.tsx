@@ -56,6 +56,7 @@ afterEach(() => {
   useWorkspaceStore.getState().resetSearchPreferences();
   useAlpacaStore.getState().disconnect();
   useTwelveDataStore.getState().disconnect();
+  try { localStorage.removeItem("affentrader-hide-crypto-stocks"); } catch { /* ignore */ }
   vi.clearAllMocks();
 });
 
@@ -843,4 +844,42 @@ it.each(["chart", "watchlist"] as const)("opens API key management from the %s s
   } finally {
     useAlpacaStore.setState({ open: false, activeTab: "alpaca" });
   }
+});
+
+it("hides crypto-broker tokenized equities when 'Ohne Krypto-Aktien' is toggled so AAPL shows only classic exchanges", async () => {
+  useAlpacaStore.setState({ enabled: true });
+  loadCatalog.mockResolvedValue([
+    { symbol: "AAPLBUSDT", base: "AAPLB", name: "AAPLB", category: "All", seedPrice: 228, color: "#999" },
+    { symbol: "BTCUSDT", base: "BTC", name: "Bitcoin", category: "Layer 1", seedPrice: 95000, color: "#f7931a" },
+  ]);
+  loadHyperliquid.mockResolvedValue([
+    { symbol: "HL:xyz:AAPL", name: "AAPL", dex: "xyz", dexName: "XYZ", volume: 50_000_000, mark: 228.5 },
+  ]);
+  yahooSearch.mockResolvedValue([
+    { symbol: "AAPL", name: "Apple Inc.", exchange: "NASDAQ", type: "stock" },
+  ]);
+
+  useChartStore.setState({ searchOpen: true, searchTarget: "chart" });
+  const { container, getByRole } = render(<SymbolSearch />);
+  const input = getByRole("textbox", { name: "Search symbols" });
+  fireEvent.change(input, { target: { value: "AAPL" } });
+
+  await waitFor(() => {
+    expect(container.textContent).toContain("Hyperliquid");
+    expect(container.textContent).toContain("IEX · Alpaca · Live");
+  });
+
+  fireEvent.click(getByRole("button", { name: "Ohne Krypto-Aktien" }));
+  await waitFor(() => {
+    const venues = [...container.querySelectorAll(".result-exchange")].map((el) => el.textContent ?? "");
+    expect(venues.some((v) => v.includes("Alpaca"))).toBe(true);
+    expect(venues.some((v) => v.includes("Hyperliquid") || v.includes("Binance"))).toBe(false);
+  });
+
+  // Regular crypto like BTC must still appear
+  fireEvent.change(input, { target: { value: "BTC" } });
+  await waitFor(() => {
+    expect(container.textContent).toContain("Binance · Spot");
+  });
+  window.localStorage.removeItem("affentrader-hide-crypto-stocks");
 });

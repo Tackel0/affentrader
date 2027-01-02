@@ -15,7 +15,7 @@ import { isExpired,timingFields } from "@/lib/alerts/schedule";
 import { unlockAudio,requestNotifications } from "@/lib/alerts/notifications";
 import { serverAlerts } from "@/lib/alerts/serverClient";
 import { AlertTimingFields } from "./AlertTimingFields";
-import { ServerKeyField } from "./RuleForm";
+import { ServerKeyField, WebhookFields } from "./RuleForm";
 import type { AlertRule,AlertTrigger } from "@/types/alerts";
 import type { DrawingAlertCondition,DrawingAlertOperator,DrawingAlertTarget } from "@/types/drawingAlerts";
 
@@ -30,7 +30,7 @@ export function DrawingAlertForm({drawingId,existing,onClose}:{drawingId?:string
   const geometry=choices.find(g=>g.id===selected);
   const initial=saved??(geometry?{type:"drawing" as const,geometry,...defaultDrawingTarget(geometry)}:undefined);
   const [target,setTarget]=useState<DrawingAlertTarget>(initial?.target??{type:"level"}),[operator,setOperator]=useState<DrawingAlertOperator>(initial?.operator??"crossing");
-  const [name,setName]=useState(existing?.name??`${geometry?DRAWING_LABELS[geometry.type]:"Drawing"} alert`),[trigger,setTrigger]=useState<AlertTrigger|"legacy">(existing?.trigger??"once"),[expiresAt,setExpiresAt]=useState(existing?.expiresAt),[cooldown,setCooldown]=useState((existing?.cooldownMs??0)/60000),[message,setMessage]=useState(existing?.message??""),[sound,setSound]=useState(existing?.sound??true),[notify,setNotify]=useState(existing?.browserNotification??false),[serverSide,setServerSide]=useState(existing?.serverSide??false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  const [name,setName]=useState(existing?.name??`${geometry?DRAWING_LABELS[geometry.type]:"Drawing"} alert`),[trigger,setTrigger]=useState<AlertTrigger|"legacy">(existing?.trigger??"once"),[expiresAt,setExpiresAt]=useState(existing?.expiresAt),[cooldown,setCooldown]=useState((existing?.cooldownMs??0)/60000),[message,setMessage]=useState(existing?.message??""),[sound,setSound]=useState(existing?.sound??true),[notify,setNotify]=useState(existing?.browserNotification??false),[serverSide,setServerSide]=useState(existing?.serverSide??false),[webhookUrl,setWebhookUrl]=useState(existing?.webhook?.url??""),[webhookSecret,setWebhookSecret]=useState(existing?.webhook?.secret??""),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const fib=geometry&&isFibDrawing(geometry.type),channel=geometry&&isChannelDrawing(geometry.type),vwap=geometry?.type==="anchoredvwap",levels=geometry?.levels.filter(l=>l.enabled)??[],zone=target.type==="zone";
   const pickTarget=(value:string)=>{
     if(value==="zone"){const first=levels[0]?.ratio??0,second=levels[1]?.ratio??1;setTarget({type:"zone",...(fib?{ratios:[first,second] as [number,number]}:{})});setOperator("entering");}
@@ -42,8 +42,9 @@ export function DrawingAlertForm({drawingId,existing,onClose}:{drawingId?:string
       if(!geometry)throw new Error("Restore or select a supported price-pane drawing first.");
       if(isTickInterval(existing?.scope.timeframe??chart.timeframe))throw new Error("Drawing alerts currently require a time-based interval.");
       const condition:DrawingAlertCondition={type:"drawing",geometry,target,operator},problem=validateDrawingCondition(condition);if(problem)throw new Error(problem);
-      const rule:AlertRule={id:existing?.id??crypto.randomUUID(),name:name.trim(),kind:"drawing",status:existing?.status==="paused"?"paused":"active",scope:{type:"symbol",symbol,timeframe:existing?.scope.timeframe??chart.timeframe},condition:{op:"leaf",leaf:condition},...timingFields(trigger==="legacy"?"once":trigger),expiresAt,cooldownMs:cooldown*60000,message:message.trim()||undefined,sound,browserNotification:notify,serverSide,createdAt:existing?.createdAt??Date.now(),rate:freshRate(Date.now(),existing?.rate),webhook:existing?.webhook};
-      const invalid=validateRuleShape(rule);if(invalid)throw new Error(invalid);if(isExpired(rule))throw new Error("Choose a future expiration.");if(serverSide&&!key)throw new Error("Connect the alert server first.");
+      const webhook=webhookUrl.trim()?{url:webhookUrl.trim(),secret:webhookSecret||undefined}:undefined;
+      const rule:AlertRule={id:existing?.id??crypto.randomUUID(),name:name.trim(),kind:"drawing",status:existing?.status==="paused"?"paused":"active",scope:{type:"symbol",symbol,timeframe:existing?.scope.timeframe??chart.timeframe},condition:{op:"leaf",leaf:condition},...timingFields(trigger==="legacy"?"once":trigger),expiresAt,cooldownMs:cooldown*60000,message:message.trim()||undefined,sound,browserNotification:notify,serverSide,createdAt:existing?.createdAt??Date.now(),rate:freshRate(Date.now(),existing?.rate),webhook};
+      const invalid=validateRuleShape(rule);if(invalid)throw new Error(invalid);if(isExpired(rule))throw new Error("Choose a future expiration.");if((serverSide||webhook)&&!key)throw new Error("Connect the alert server first.");
       rule.drawingRevision=drawingFingerprint(geometry);
       unlockAudio();if(notify&&!await requestNotifications())rule.browserNotification=false;
       if(serverSide){const saved=await serverAlerts.save(key,rule);await editAlerts(store=>{if(existing&&!existing.serverSide)store.removeRule(rule.id);store.replaceServerRules([...useAlertStore.getState().rules.filter(r=>r.serverSide&&r.id!==rule.id),saved.rule]);});}
@@ -75,6 +76,7 @@ export function DrawingAlertForm({drawingId,existing,onClose}:{drawingId?:string
     <label className="checkbox-row"><input type="checkbox" checked={sound} onChange={event=>setSound(event.target.checked)}/>Play notification sound</label>
     <label className="checkbox-row"><input type="checkbox" checked={notify} onChange={event=>setNotify(event.target.checked)}/>Browser notification</label>
     <label className="checkbox-row"><input type="checkbox" checked={serverSide} onChange={event=>setServerSide(event.target.checked)}/>Run on the server</label>
+    <WebhookFields url={webhookUrl} secret={webhookSecret} onUrlChange={setWebhookUrl} onSecretChange={setWebhookSecret} onError={setError} showServerKey={!serverSide} />
     {serverSide?<ServerKeyField/>:null}{!geometry?<p role="alert" className="error-message">Draw a line, Fibonacci tool, channel, rectangle or Anchored VWAP on this symbol, or restore the missing drawing.</p>:null}
     {error?<p role="alert" className="error-message">{error}</p>:null}
   </div><div className="modal-actions"><button type="button" className="button" onClick={onClose}>Cancel</button><button type="submit" className="button primary" disabled={busy||!geometry}>{busy?"Saving…":existing?"Save changes":"Create drawing alert"}</button></div></form>;

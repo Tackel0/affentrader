@@ -28,6 +28,10 @@ import {
   type AiChartAnalysisReport,
 } from "@/lib/analysis/aiChartAnalysis";
 import type { DisplayCurrency } from "@/lib/market/displayCurrency";
+import { isPaidTwelveDataPlan, resolveUsFallbackTicker } from "@/lib/market/euToUsFallback";
+import { IEX_TICKER, iexSymbol, providerOf, yahooSymbol } from "@/lib/symbolId";
+import { useAlpacaStore } from "@/stores/useAlpacaStore";
+import { useTwelveDataStore } from "@/stores/useTwelveDataStore";
 import type {
   AlertDraft,
   BottomTab,
@@ -245,11 +249,47 @@ export const useChartStore = create<ChartState>()(
       toasts: [],
       chartError: null,
       set: (patch) => set(state => {
-        const changed = patch.symbol !== undefined && patch.symbol !== state.symbol
-          || patch.timeframe !== undefined && patch.timeframe !== state.timeframe
-          || patch.feedEpoch !== undefined && patch.feedEpoch !== state.feedEpoch;
-        const normalized = { ...patch, ...priceScalePatch(patch, state) };
-        return changed && patch.candles === undefined ? { ...normalized, candles: [] } : normalized;
+        let effectivePatch = patch;
+        let autoFallbackToast: ToastMessage | null = null;
+        if (patch.symbol && providerOf(patch.symbol) === "yahoo") {
+          const fallback = resolveUsFallbackTicker(patch.symbol);
+          if (fallback) {
+            const alpacaOn = useAlpacaStore.getState().enabled;
+            const td = useTwelveDataStore.getState();
+            const tdPaid = td.enabled && isPaidTwelveDataPlan(td.usage?.planCategory);
+            if (!tdPaid && (alpacaOn || td.enabled)) {
+              const targetSymbol =
+                alpacaOn && IEX_TICKER.test(fallback.usTicker)
+                  ? iexSymbol(fallback.usTicker)
+                  : yahooSymbol(fallback.usTicker);
+              if (targetSymbol !== patch.symbol) {
+                effectivePatch = { ...patch, symbol: targetSymbol };
+                autoFallbackToast = {
+                  id: crypto.randomUUID(),
+                  title: "US-Variante automatisch geöffnet",
+                  message:
+                    fallback.kind === "index-etf"
+                      ? `${fallback.originalTicker} ist im Free-Plan nicht enthalten → US-ETF ${fallback.usTicker} (${fallback.usVenue}) geladen.`
+                      : `${fallback.originalTicker} (EU-Börsen erst ab Twelve Data Grow/Pro) → US-Listing ${fallback.usTicker} (${fallback.usVenue}) geladen.`,
+                  tone: "info",
+                  time: Date.now(),
+                };
+              }
+            }
+          }
+        }
+        const changed = effectivePatch.symbol !== undefined && effectivePatch.symbol !== state.symbol
+          || effectivePatch.timeframe !== undefined && effectivePatch.timeframe !== state.timeframe
+          || effectivePatch.feedEpoch !== undefined && effectivePatch.feedEpoch !== state.feedEpoch;
+        const normalized = { ...effectivePatch, ...priceScalePatch(effectivePatch, state) };
+        const nextToasts = autoFallbackToast
+          ? [...state.toasts.slice(-5), autoFallbackToast]
+          : undefined;
+        return {
+          ...normalized,
+          ...(changed && effectivePatch.candles === undefined ? { candles: [] } : {}),
+          ...(nextToasts ? { toasts: nextToasts } : {}),
+        };
       }),
       addIndicator: (indicator) =>
         set((s) => ({ indicators: [...s.indicators, indicator], legendCollapsed: false })),
@@ -262,12 +302,22 @@ export const useChartStore = create<ChartState>()(
       removeIndicator: (id) =>
         set((s) => ({ indicators: s.indicators.filter((i) => i.id !== id) })),
       toast: (title, message, tone = "info") =>
-        set((s) => ({
-          toasts: [
-            ...s.toasts.slice(-5),
-            { id: crypto.randomUUID(), title, message, tone, time: Date.now() },
-          ],
-        })),
+        set((s) => {
+          const now = Date.now();
+          if (
+            s.toasts.some(
+              (t) => t.title === title && t.message === message && t.tone === tone && now - t.time < 4000,
+            )
+          ) {
+            return s;
+          }
+          return {
+            toasts: [
+              ...s.toasts.slice(-5),
+              { id: crypto.randomUUID(), title, message, tone, time: now },
+            ],
+          };
+        }),
       dismissToast: (id) =>
         set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
     }),

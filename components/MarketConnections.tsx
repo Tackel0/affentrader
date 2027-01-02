@@ -13,9 +13,9 @@ const TWELVEDATA_SIGNUP_URL = "https://twelvedata.com/register";
 const TWELVEDATA_KEYS_URL = "https://twelvedata.com/account/api-keys";
 
 const TD_QUICK_TICKERS = [
-  { label: "SAP (Xetra)", ticker: "SAP.DE" },
-  { label: "Rheinmetall (Xetra)", ticker: "RHM.DE" },
-  { label: "ASML (Amsterdam)", ticker: "ASML.AS" },
+  { label: "SAP (auto US)", ticker: "SAP.DE" },
+  { label: "ASML (auto US)", ticker: "ASML.AS" },
+  { label: "Novo Nordisk (auto US)", ticker: "NOVO-B.CO" },
   { label: "Apple (US)", ticker: "AAPL" },
   { label: "EUR / USD", ticker: "EURUSD=X" },
 ];
@@ -70,7 +70,7 @@ function MarketConnectionsBody() {
   const openTwelveDataChart = (rawTicker: string) => {
     const clean = rawTicker.trim().toUpperCase();
     if (!isYahooTicker(clean)) {
-      setTdError("Bitte ein gültiges Börsensymbol eingeben (z. B. SAP.DE, RHM.DE, AAPL, EURUSD=X).");
+      setTdError("Bitte ein gültiges Börsensymbol eingeben (z. B. SAP.DE, ASML.AS, AAPL, EURUSD=X).");
       return;
     }
     useChartStore.getState().set({ symbol: yahooSymbol(clean) });
@@ -91,7 +91,7 @@ function MarketConnectionsBody() {
             <span className={`byok-dot${alpaca.enabled ? " ok" : ""}`} aria-hidden="true" />
             <span>
               <strong>Alpaca</strong>
-              <small>USA · IEX und SIP</small>
+              <small>US-Aktien · Echtzeit IEX &amp; EU-ADRs</small>
             </span>
           </button>
           <button
@@ -104,7 +104,7 @@ function MarketConnectionsBody() {
             <span className={`byok-dot${td.enabled ? " ok" : ""}`} aria-hidden="true" />
             <span>
               <strong>Twelve Data</strong>
-              <small>Xetra und weltweit</small>
+              <small>US &amp; Forex Free · EU ab Grow</small>
             </span>
           </button>
         </div>
@@ -243,7 +243,7 @@ function MarketConnectionsBody() {
             ) : null}
           </div>
         ) : (
-          <div className="byok-panel" role="tabpanel" aria-label="Twelve Data EU und Globale Aktien">
+          <div className="byok-panel" role="tabpanel" aria-label="Twelve Data US und Forex">
             <details className="byok-guide" key="Twelve Data">
               <summary>Wo finde ich meinen Twelve Data API-Key?</summary>
               <ol className="byok-steps">
@@ -262,10 +262,18 @@ function MarketConnectionsBody() {
                 <li>
                   <span>
                     API-Key unten einfügen und auf <strong>Twelve Data verbinden</strong> klicken — danach laufen
-                    Xetra (<code>SAP.DE</code>, <code>RHM.DE</code>), EU, UK, US &amp; Forex automatisch über deinen Key.
+                    US-Aktien, US-ETFs &amp; Forex direkt über deinen Key.
                   </span>
                 </li>
               </ol>
+              <p className="form-help" style={{ marginTop: 8 }}>
+                <strong>Hinweis zu Europa (Xetra / EU):</strong> Europäische Börsen (<code>.DE</code>, <code>.PA</code>,{" "}
+                <code>.L</code>, <code>.AS</code>, <code>.SW</code>) sind bei Twelve Data erst ab dem kostenpflichtigen{" "}
+                <strong>Grow-/Pro-Plan</strong> enthalten. Im kostenlosen Plan (und mit Alpaca) öffnet Tradinglook für
+                unterstützte EU-Werte (z. B. <code>SAP.DE</code> → <code>SAP</code>, <code>ASML.AS</code> →{" "}
+                <code>ASML</code>, <code>NOVO-B.CO</code> → <code>NVO</code>, <code>NVD.DE</code> → <code>NVDA</code>){" "}
+                <strong>automatisch die kostenlose US-Variante (NYSE/NASDAQ)</strong>.
+              </p>
             </details>
 
             <p role="status" className="byok-status-row">
@@ -326,20 +334,21 @@ function MarketConnectionsBody() {
               </form>
             ) : (
               <p className="form-help">
-                Twelve Data ist aktiv! Alle klassischen Börsen-Symbole (Xetra <code>.DE</code>, Amsterdam{" "}
-                <code>.AS</code>, London <code>.L</code>, Schweiz <code>.SW</code>, US-Aktien &amp; Forex) laden
-                je nach Tarif über deinen Key.
+                Twelve Data ist aktiv! US-Aktien, US-ETFs &amp; Forex laufen über deinen Key. Unterstützte EU-Ticker (
+                <code>SAP.DE</code>, <code>ASML.AS</code>, <code>NOVO-B.CO</code>, <code>NVD.DE</code> usw.) werden im
+                Basic-Plan automatisch auf ihre kostenlose US-Variante (NYSE/NASDAQ) umgeleitet. Mit einem Grow/Pro-Plan
+                laden direkt die originalen EU-Börsen.
               </p>
             )}
 
             <div className="byok-quick-open">
               <label>
-                Globale / EU-Aktie direkt öffnen
+                Aktie / EU-ADR / Forex direkt öffnen
                 <input
                   aria-label="Twelve Data ticker"
                   value={tdTicker}
                   onChange={(event) => setTdTicker(event.target.value.toUpperCase())}
-                  placeholder="z. B. SAP.DE, RHM.DE, AAPL"
+                  placeholder="z. B. SAP.DE, ASML.AS, AAPL, EURUSD=X"
                   maxLength={18}
                 />
               </label>

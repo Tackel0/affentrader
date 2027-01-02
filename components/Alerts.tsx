@@ -23,7 +23,7 @@ import { symbolLabel } from "@/lib/symbolId";
 import { requestNotifications, unlockAudio } from "@/lib/alerts/notifications";
 import type { AlertCondition, PriceAlert } from "@/types/trading";
 import { AssetBadge, IconButton, Modal } from "./ui";
-import { RuleForm } from "./RuleForm";
+import { RuleForm, WebhookFields } from "./RuleForm";
 import { useServerStore } from "@/stores/useServerStore";
 import { serverAlerts } from "@/lib/alerts/serverClient";
 import { describeCondition } from "@/lib/alerts/rules";
@@ -152,6 +152,7 @@ export function AlertsPanel({ onClose }: { onClose?: () => void } = {}) {
                   <div className="alert-card-title">
                     <AssetBadge symbol={a.symbol} size="xs" />
                     <strong>{a.name}</strong>
+                    {a.webhook ? <span className="server-badge">WEBHOOK</span> : null}
                     <span className={`alert-status ${a.status}`}>
                       {a.status}
                     </span>
@@ -488,7 +489,11 @@ function AlertForm({
     sound: existing?.sound ?? true,
     browserNotification: existing?.browserNotification ?? false,
     simulated: existing?.simulated??draft.tpoReference?.simulated??current.quotes[symbol]?.simulated??(current.feedMode==="simulation"),
+    message: existing?.message ?? "",
+    webhook: existing?.webhook,
   });
+  const [webhookUrl, setWebhookUrl] = useState(existing?.webhook?.url ?? "");
+  const [webhookSecret, setWebhookSecret] = useState(existing?.webhook?.secret ?? "");
   const [trigger, setTrigger] = useState<AlertTrigger | "legacy">(existing ? existing.trigger ?? "legacy" : "once");
   const [priceText, setPriceText] = useState(() => (initialPrice > 0 ? String(initialPrice) : ""));
   const [upperPriceText, setUpperPriceText] = useState(() => {
@@ -512,12 +517,23 @@ function AlertForm({
     }
     const timingError = validateTiming(form);
     if (timingError || isExpired(form)) { setError(timingError ?? "Choose an expiration in the future or an open-ended alert."); return; }
+    const webhook = webhookUrl.trim() ? { url: webhookUrl.trim(), secret: webhookSecret || undefined } : undefined;
+    if (webhook && !/^https?:\/\//i.test(webhook.url)) {
+      setError("Webhook URL must start with https:// or http://.");
+      return;
+    }
+    if (webhook && !useServerStore.getState().key) {
+      setError("Connect the alert server first (access key below) to deliver webhooks.");
+      return;
+    }
     unlockAudio();
     const notification = form.browserNotification
       ? await requestNotifications()
       : false;
     const values = {
       ...form,
+      message: form.message?.trim() || undefined,
+      webhook,
       tpoReference: retainedReference,
       ...(trigger === "legacy" ? { trigger: undefined } : timingFields(trigger)),
       upperPrice: band ? form.upperPrice : undefined,
@@ -670,6 +686,15 @@ function AlertForm({
               </select>
             </label>
           ) : null}
+          <label>
+            Message (optional)
+            <input
+              maxLength={500}
+              value={form.message ?? ""}
+              placeholder="Wird in Benachrichtigung & Webhook-JSON gesendet"
+              onChange={(e) => setForm({ ...form, message: e.target.value })}
+            />
+          </label>
           <div className="checkbox-group">
             {trigger === "legacy" ? <label>
               <input
@@ -698,9 +723,16 @@ function AlertForm({
               Browser notification
             </label>
           </div>
+          <WebhookFields
+            url={webhookUrl}
+            secret={webhookSecret}
+            onUrlChange={setWebhookUrl}
+            onSecretChange={setWebhookSecret}
+            onError={setError}
+          />
           <p className="form-help">
             Alerts start observing the next quote and run while this tab is
-            open. Live and simulated price sequences are evaluated separately.
+            open. Für 24/7 Server-Ausführung auch ohne offenen Browser nutze zusätzlich die Tabs Indicator / Pine Script.
           </p>
           {error ? <p className="error-message" role="alert">{error}</p> : null}
         </div>

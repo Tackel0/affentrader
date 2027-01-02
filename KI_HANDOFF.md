@@ -1,25 +1,37 @@
 # KI_HANDOFF.md — AffenTerminal Architecture & Continuity Guide
 
-## Agent Handoff — Projektübergabe & aktueller Stand (2027-01-01)
+## Agent Handoff — Projektübergabe & aktueller Stand (2027-01-02)
 
 ### Live-Status & Infrastruktur
-- **Repository & Branch:** `Tackel0/Tradinglook` (`https://github.com/Tackel0/Tradinglook.git`, vormals `Tackel0/affentrader`), Branch `main`, sauberer Stand bei Code-Commit `9044622`.
-- **CI / CD (GitHub Actions):** `.github/workflows/deploy-azure.yml` komplett grün (**4/4 Jobs**, Run [`53186742732`](https://github.com/Tackel0/Tradinglook/actions/runs/53186742732)):
-  1. `Typecheck, Test, Build & Stage` ✓
-  2. `Headless Chrome Terminal E2E` ✓
-  3. `Mobile & Desktop Viewport Audit` ✓
-  4. `Deploy to Azure Container Apps & Smoke Verify` ✓
+- **Repository & Branch:** `Tackel0/Tradinglook` (`https://github.com/Tackel0/Tradinglook.git`, vormals `Tackel0/affentrader`), Branch `main`.
+- **CI / CD (GitHub Actions):** `.github/workflows/deploy-azure.yml` (**4/4 Jobs**: `Typecheck, Test, Build & Stage`, `Headless Chrome Terminal E2E`, `Mobile & Desktop Viewport Audit`, `Deploy to Azure Container Apps & Smoke Verify`).
 - **Azure Container App (Produktion):** App `affenterminal` in Resource Group `affentrader-rg` (Region `germanywestcentral`, Custom Domain `tradinglook.de`).
 - **Lizenz:** GNU AGPL-3.0 (`LICENSE` im Repo-Root, inkl. aktualisierter `THIRD_PARTY_NOTICES.md`).
 
-### Umgesetzte Änderungen seit dem letzten Handoff (`3648eab` → `9044622`)
+### Umgesetzte Änderungen seit dem letzten Handoff (`3648eab` → aktuell)
 
-- **100 % rechtssichere Datenquellen & geführter 2-Provider-BYOK-Wizard (`3346d34`, `1af05ca`):**
+- **TradingView-UX-Feinschliff (Bar Replay, Pine-Skripte & 1-Klick-Backtest, Alert-Webhooks, saubere Aktienmärkte):**
+  - **Bar Replay (`lib/chart/replayCommands.ts`, `components/ReplayBar.tsx`, `hooks/useVelaChart.ts`, `hooks/useOverlays.ts`, `types/workspace.ts`):**
+    - Startet jetzt in der Mitte des aktuell sichtbaren Chart-Ausschnitts statt blind 100 Kerzen zurückzuspringen.
+    - Neuer Button **„Punkt wählen“** (`Scissors`) in `ReplayBar.tsx` mit direktem Klick-Schnitt im Chart-Canvas (`Escape` bricht ab).
+    - Indikatoren bleiben im Replay vollständig aktiv: Post-`replay:start`-Health-Check re-synchronisiert fehlende Native-/Pine-Studien (`hooks/useVelaChart.ts`), und **Pattern Recognition** sowie **AI Chartanalyse** laufen im Replay strikt auf bereits aufgedeckten Kerzen (`time <= replayCursor`, ohne Look-Ahead).
+  - **Pine-Skripte anlegen & 1-Klick-Backtest (`components/BottomPanel.tsx`, `components/StrategyTester.tsx`):**
+    - Neue **`+ Indikator`**- und **`+ Strategie`**-Starter-Templates (Pine v6) direkt im Pine Editor.
+    - Automatische Erkennung von `strategy(`: Hauptbutton wird zu **`Backtest starten`**, speichert das Skript, wechselt in den Strategy Tester und startet `startStrategy()` sofort mit 1 Klick.
+    - Neuer **`Pine Editor`**-Button in der `StrategyTester`-Toolbar für den direkten Rücksprung ins Skript.
+  - **Webhooks in ALLEN Alert-Tabs sichtbar (`components/RuleForm.tsx`, `components/Alerts.tsx`, `components/PineAlertForm.tsx`, `components/DrawingAlertForm.tsx`, `hooks/useMarketData.ts`, `types/trading.ts`):**
+    - Wiederverwendbare `<WebhookFields />`-Komponente (Webhook-URL für Discord/n8n/Bots + optionales HMAC-Secret + `Send test`) jetzt direkt im Standard-**Preisalarm**-, **Pine-Script-Alarm**-, **Zeichnungsalarm**- und **Regel-Alarm**-Dialog sichtbar, inkl. `WEBHOOK`-Badge und Webhook-Weiterleitung bei auslösenden `PriceAlert`s in `hooks/useMarketData.ts`.
+  - **Saubere Markttrennung (`components/SymbolSearch.tsx`):**
+    - Persistierter 1-Klick-Toggle **`Ohne Krypto-Aktien`** blendet tokenisierte Krypto-Broker-Aktien (Binance/Hyperliquid/Bybit/Kraken) bei Aktien-Suchen wie `AAPL` sauber aus (bei verbundenem Alpaca-/Twelve-Data-Key auf den Tabs *Aktien*/*ETFs* automatisch aktiv; reguläre Krypto-Paare wie `BTC` bleiben unberührt).
+  - **Regressionstests:** `tests/tv-ux-feedback.test.tsx` + Ergänzung in `tests/symbol-search-rendering.test.tsx`.
+
+- **100 % rechtssichere Datenquellen & geführter 2-Provider-BYOK-Wizard (`3346d34`, `1af05ca`, `02eb7c4`):**
   - **Vollständige Entfernung aller unlizenzierten / inoffiziellen Scraper & Fremd-CDNs:** `yahoo-finance2` aus `package.json` entfernt; Yahoo Finance Chart/Quote/Search/Options Scraping, TradingView Scanner & Logo CDN, Finviz, OpenInsider und `api.nasdaq.com` vollständig abgeschaltet/entfernt (`lib/server/yahoo.ts`, `lib/server/publicEquitySources.ts`, `lib/server/optionsFlow.ts`).
   - **Kostenlos ohne API-Key (100 % öffentliche offizielle APIs):** Binance, Hyperliquid (inkl. Builder-DEX tokenisierte US-Aktien-Perps), Bybit, Kraken, Deribit (Krypto-Options-Walls/GEX), EZB, FRED, SEC EDGAR, CFTC COT, Digitraffic AIS & OpenSky.
   - **Geführter 2-Tab-BYOK-Assistent (`components/MarketConnections.tsx`):** Idiotensichere Schritt-für-Schritt-Anleitung mit direkten Links zur kostenlosen Registrierung & API-Key-Seite:
     - **Alpaca (US-Aktien & ETFs, IEX Echtzeit):** `stores/useAlpacaStore.ts` (opt-in Browser-Persistenz via `remember`, sonst nur im RAM), authentifiziert über `X-Alpaca-Key` / `X-Alpaca-Secret`, inkl. Hinweis auf **Generate / Regenerate** für den einmalig angezeigten Secret Key.
-    - **Twelve Data (Globale Aktien/Xetra, ETFs, Indizes, FX):** `stores/useTwelveDataStore.ts`, `lib/server/twelvedata.ts`, `app/api/twelvedata/route.ts`, authentifiziert über `X-TwelveData-Api-Key` (Validierung via `/api_usage`, automatische Symbol-Normalisierung z. B. `SAP.DE` → `SAP` / `XETR`, `EURUSD=X` → `EUR/USD`, `^GSPC` → `SPX`).
+    - **Twelve Data (US & Forex Free · EU/Xetra ab Grow/Pro):** `stores/useTwelveDataStore.ts`, `lib/server/twelvedata.ts`, `app/api/twelvedata/route.ts`, authentifiziert über `X-TwelveData-Api-Key` (Validierung via `/api_usage`, automatische Symbol-Normalisierung z. B. `SAP.DE` → `SAP` / `XETR`, `EURUSD=X` → `EUR/USD`, `^GSPC` → `SPX`). HTTP 403 Plan-Einschränkungen werden sauber als `TwelveDataError(..., 403, planRestricted=true)` mit klarem Hinweis (statt „API-Key ungültig“) an den Client durchgereicht (`app/api/yahoo/route.ts`).
+    - **Automatischer Europa → US-Listing-Workaround (`lib/market/euToUsFallback.ts`):** Im kostenlosen Plan (Alpaca oder Twelve Data Basic) werden unterstützte EU-Aktien & Indizes (`SAP.DE` → `SAP`, `ASML.AS` → `ASML`, `NOVO-B.CO` → `NVO`, `NVD.DE` → `NVDA`, `AZN.L` → `AZN`, `^GDAXI` → `EWG` usw.) sowohl beim Öffnen im Client (`stores/useChartStore.ts` inkl. Info-Toast) als auch serverseitig bei 403/Alpaca (`lib/server/yahoo.ts`) automatisch auf die kostenlose US-Variante (NYSE/NASDAQ) umgeleitet. Bei bezahltem Twelve-Data-Grow/Pro-Plan bleiben native EU-Börsen erhalten.
   - **BYOK-Header-Durchreichung:** `/api/yahoo`, `/api/terminal-noise`, `/api/terminal-capm` u. a. nehmen `x-twelvedata-api-key`, `x-alpaca-key`, `x-alpaca-secret` entgegen und leiten sie an `EquityByokContext` in `lib/server/yahoo.ts` weiter.
   - **Rechtstexte aktualisiert (`lib/server/legal.ts`):** `/impressum`, `/datenschutz` und `/risikohinweis` dokumentieren die legalen Datenquellen, BYOK-Header-Verarbeitung ohne serverseitige Key-Speicherung und enthalten keinerlei Yahoo-Finance-Verweise mehr (`tests/legal-pages.test.ts`).
 

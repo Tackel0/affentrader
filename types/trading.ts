@@ -284,6 +284,8 @@ export interface PriceAlert extends AlertRateFields,AlertLifecycleFields {
   lastTriggeredBar?: number;
   simulated: boolean;
   tpoReference?: TpoAlertReference;
+  message?: string;
+  webhook?: { url: string; secret?: string };
 }
 export interface AlertLog {
   id: string;

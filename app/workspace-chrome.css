@@ -1130,22 +1130,76 @@ html[data-theme="light"] body:has(.trading-app.phone-workspace) {
 }
 .phone-workspace .modal-backdrop:has(> .search-modal) {
   align-items: flex-end;
-  padding: calc(16px + env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  padding: calc(8px + env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 .phone-workspace .search-modal {
   width: 100%;
-  height: min(76dvh, 640px);
-  max-height: calc(100dvh - 54px - env(safe-area-inset-top));
+  height: min(92dvh, calc(100dvh - 14px - env(safe-area-inset-top)));
+  max-height: calc(100dvh - 10px - env(safe-area-inset-top));
   border: 0;
   border-top: 1px solid color-mix(in srgb, var(--border) 64%, rgba(255, 255, 255, 0.16));
   border-radius: 22px 22px 0 0;
   padding-bottom: env(safe-area-inset-bottom);
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
   -webkit-backdrop-filter: blur(12px) saturate(135%);
   backdrop-filter: blur(12px) saturate(135%);
 }
+.phone-workspace .search-modal .modal-header {
+  min-height: 40px;
+  height: 40px;
+  padding: 0 8px 0 14px;
+}
+.phone-workspace .search-modal .modal-header h2 {
+  font-size: 16px;
+}
+.phone-workspace .search-modal .search-field {
+  min-height: 42px;
+  padding-block: 4px;
+  padding-inline: 12px;
+}
 .phone-workspace .search-modal .search-field > input { font-size: 16px; }
-.phone-workspace .search-modal .search-results { flex: 1; min-height: 0; max-height: none; overscroll-behavior: contain; }
+.phone-workspace .search-modal .search-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overscroll-behavior: contain;
+}
+.phone-workspace .search-modal .search-venue-panel {
+  max-height: min(30dvh, 220px);
+}
+.phone-workspace .search-modal .symbol-result {
+  min-height: 52px;
+  padding: 8px 12px;
+}
+.phone-workspace .search-modal .search-caption {
+  padding: 5px 12px;
+  font-size: 10.5px;
+}
+.phone-workspace .search-modal .search-asset-venues {
+  padding: 6px 12px;
+}
+.phone-workspace .search-modal .search-asset-venues-head {
+  margin-bottom: 4px;
+}
+.phone-workspace .search-modal .search-asset-venue-chip {
+  min-height: 36px;
+  padding: 4px 9px;
+}
+.phone-workspace .search-modal .search-recents {
+  padding: 5px 12px;
+  min-height: 34px;
+}
+.phone-workspace .search-modal .modal-footnote {
+  padding: 6px 12px;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.phone-workspace .search-modal .modal-footnote:not(:has([role="status"])) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .phone-action-sheet .modal-header { min-height: 48px; height: auto; padding: 8px 14px; gap: 8px; }
 .phone-action-sheet .modal-header h2 { font-size: 15px; min-width: 0; white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
 .phone-action-sheet .modal-header > .icon-button { width: 44px; height: 44px; flex: none; }
@@ -1587,11 +1641,14 @@ html[data-theme="light"] body:has(.trading-app.phone-workspace) {
 .search-venue-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
+  gap: 6px;
+  padding: 5px 12px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
   min-width: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  touch-action: manipulation;
 }
 .search-modal .modal-header { gap: 8px; }
 .search-modal .modal-header h2 {
@@ -1627,20 +1684,28 @@ html[data-theme="light"] body:has(.trading-app.phone-workspace) {
 .search-venue-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  flex: 1;
-  min-width: 0;
+  gap: 5px;
+  flex: 0 1 auto;
+  min-width: 88px;
+  height: 36px;
   min-height: 36px;
-  padding: 4px 10px;
+  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--surface2, var(--tv-hover));
   color: var(--text);
   font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
   text-align: left;
+}
+.search-venue-toggle.search-venue-pill {
+  flex: none;
+  min-width: auto;
 }
 .search-venue-toggle.active {
   border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   color: var(--accent);
 }
 .search-venue-toggle > svg { flex: none; }
@@ -1655,10 +1720,11 @@ html[data-theme="light"] body:has(.trading-app.phone-workspace) {
   align-items: center;
   gap: 4px;
   flex: none;
+  height: 36px;
   min-height: 36px;
-  padding: 4px 10px;
+  padding: 0 9px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 999px;
   color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
@@ -1670,7 +1736,7 @@ html[data-theme="light"] body:has(.trading-app.phone-workspace) {
   padding: 10px 14px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--tv-hover) 55%, var(--surface));
-  max-height: min(44dvh, 300px);
+  max-height: min(36dvh, 260px);
   overflow-y: auto;
 }
 .search-venue-section { display: grid; gap: 6px; min-width: 0; }
@@ -2029,21 +2095,28 @@ body:has(.trading-app) {
   margin: 0;
 }
 
-/* Horizontal swipeable market tabs in Symbol Search on iPhone (no lone second-row wrap) */
+/* Static 2-row market tabs grid in Symbol Search on iPhone (never slides horizontally under touch) */
 .phone-workspace .search-modal .filter-tabs.market-tabs {
-  display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  gap: 6px;
-  padding-inline: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 6px 12px;
+  overflow: hidden;
+  touch-action: manipulation;
 }
-.phone-workspace .search-modal .filter-tabs.market-tabs::-webkit-scrollbar { display: none; }
 .phone-workspace .search-modal .filter-tabs.market-tabs > button {
-  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 4px;
+  font-size: 12px;
   white-space: nowrap;
-  border-radius: 999px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 8px;
 }
 
 /* Consistent iOS sheet grabber handle on bottom sheets and search modal */
@@ -2553,6 +2626,10 @@ body:has(.trading-app) {
 .asset-badge.has-image {
   border-color: color-mix(in srgb, var(--border) 70%, rgba(255, 255, 255, 0.16)) !important;
   background: transparent !important;
+}
+html[data-theme="light"] .asset-badge.has-image {
+  background: #1e2536 !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
 }
 .asset-badge-fallback {
   display: inline-flex;

@@ -18,7 +18,7 @@ import { QUICK_INTERVALS, isTickInterval } from "@/lib/market/intervals";
 import { serverAlerts } from "@/lib/alerts/serverClient";
 import { requestNotifications, unlockAudio } from "@/lib/alerts/notifications";
 import { AlertTimingFields } from "./AlertTimingFields";
-import { ServerKeyField } from "./RuleForm";
+import { ServerKeyField, WebhookFields } from "./RuleForm";
 import { findIndicator } from "@/lib/indicators/catalog";
 import { resolveZone } from "@/lib/timezones";
 
@@ -48,6 +48,8 @@ export function PineAlertForm({ existing, onClose }: { existing?: AlertRule; onC
   const [expiresAt, setExpiresAt] = useState(existing?.expiresAt);
   const [sound, setSound] = useState(existing?.sound ?? true), [notify, setNotify] = useState(existing?.browserNotification ?? false);
   const [serverSide, setServerSide] = useState(existing?.serverSide ?? false);
+  const [webhookUrl, setWebhookUrl] = useState(existing?.webhook?.url ?? "");
+  const [webhookSecret, setWebhookSecret] = useState(existing?.webhook?.secret ?? "");
   const [message, setMessage] = useState(existing?.message ?? ""), [cooldown, setCooldown] = useState((existing?.cooldownMs ?? 0) / 60000);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const libraries = saved?.libraries ?? chart.pineLibraries;
@@ -76,12 +78,13 @@ export function PineAlertForm({ existing, onClose }: { existing?: AlertRule; onC
       if (!saved && !inspection) throw new Error("Load the script inputs and alert conditions first.");
       if (!saved && inspection?.declaration !== "strategy" && !inspection?.hasCalls && !inspection?.conditions.length) throw new Error("This indicator contains no alert() calls or alertcondition() declarations.");
       const definition = saved ?? snapshot();
-      const rule: AlertRule = normalizeRuleMarkets({ id: existing?.id ?? crypto.randomUUID(), name: name.trim(), kind: "pine", status: existing?.status === "paused" ? "paused" : "active", scope: watch ? { type: "watchlist", listId, symbols: lists.find(list => list.id === listId)?.symbols ?? [], timeframe } : { type: "symbol", symbol, timeframe }, condition: { op: "leaf", leaf: { type: "pine", snapshot: definition } }, ...timingFields(definition.selection.type === "condition" ? trigger : "every_time"), expiresAt, cooldownMs: cooldown * 60000, sound, browserNotification: notify, serverSide, message: message.trim() || undefined, createdAt: existing?.createdAt ?? Date.now(), rate: freshRate(Date.now(), existing?.rate), stop: undefined, lastTriggeredAt: undefined, lastFired: {}, scriptState: {}, triggeredSymbols: [], webhook: existing?.webhook });
+      const webhook = webhookUrl.trim() ? { url: webhookUrl.trim(), secret: webhookSecret || undefined } : undefined;
+      const rule: AlertRule = normalizeRuleMarkets({ id: existing?.id ?? crypto.randomUUID(), name: name.trim(), kind: "pine", status: existing?.status === "paused" ? "paused" : "active", scope: watch ? { type: "watchlist", listId, symbols: lists.find(list => list.id === listId)?.symbols ?? [], timeframe } : { type: "symbol", symbol, timeframe }, condition: { op: "leaf", leaf: { type: "pine", snapshot: definition } }, ...timingFields(definition.selection.type === "condition" ? trigger : "every_time"), expiresAt, cooldownMs: cooldown * 60000, sound, browserNotification: notify, serverSide, message: message.trim() || undefined, createdAt: existing?.createdAt ?? Date.now(), rate: freshRate(Date.now(), existing?.rate), stop: undefined, lastTriggeredAt: undefined, lastFired: {}, scriptState: {}, triggeredSymbols: [], webhook });
       rule.pineEpoch = crypto.randomUUID(); rule.pineMemberEpochs = {}; rule.pineCursors = {};
       const problem = validateRuleShape(rule); if (problem) throw new Error(problem);
       if (isExpired(rule)) throw new Error("Choose a future expiration.");
       if (rule.scope.type === "watchlist" && !rule.scope.symbols.length) throw new Error("Choose a nonempty watchlist.");
-      if (serverSide && !key) throw new Error("Connect the alert server first.");
+      if ((serverSide || webhook) && !key) throw new Error("Connect the alert server first.");
       unlockAudio(); if (notify && !await requestNotifications()) rule.browserNotification = false;
       if (serverSide) { const result = await serverAlerts.save(key, rule); await editAlerts(store=>{if(existing&&!existing.serverSide)store.removeRule(rule.id);store.replaceServerRules([...useAlertStore.getState().rules.filter(value=>value.serverSide&&value.id!==rule.id),result.rule]);}); }
       else { if (existing?.serverSide) await serverAlerts.remove(key, existing.id); await editAlerts(store=>{if(existing)store.editRule(rule.id,rule);else store.addRule(rule);}); }
@@ -122,6 +125,7 @@ export function PineAlertForm({ existing, onClose }: { existing?: AlertRule; onC
     <label className="checkbox-row"><input type="checkbox" checked={sound} onChange={event => setSound(event.target.checked)} />Play notification sound</label>
     <label className="checkbox-row"><input type="checkbox" checked={notify} onChange={event => setNotify(event.target.checked)} />Browser notification</label>
     <label className="checkbox-row"><input type="checkbox" checked={serverSide} onChange={event => setServerSide(event.target.checked)} />Run on the server</label>
+    <WebhookFields url={webhookUrl} secret={webhookSecret} onUrlChange={setWebhookUrl} onSecretChange={setWebhookSecret} onError={setError} showServerKey={!serverSide} />
     {serverSide ? <ServerKeyField /> : null}
     {watch ? <p className="form-help">Browser candle subscriptions currently cover the first 40 watchlist members.</p> : null}
     {error ? <p role="alert" className="error-message">{error}</p> : null}

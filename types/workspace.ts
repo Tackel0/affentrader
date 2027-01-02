@@ -52,6 +52,7 @@ export interface ReplayInfo {
   intervalMs: number;
   first: number | null;
   last: number | null;
+  picking?: boolean;
 }
 export interface ReplayCommand {
   id: number;

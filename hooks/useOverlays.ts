@@ -160,6 +160,7 @@ export function useOverlays(chart: Vela | null) {
 
   const patternsOn = useChartStore((s) => s.patternsOn);
   const options = useChartStore((s) => s.patternOptions);
+  const replayCursor = useWorkspaceStore((s) => (s.replay.active ? s.replay.cursorTime : null));
   useEffect(() => {
     if (!chart) return;
     if (!patternsOn) {
@@ -170,16 +171,22 @@ export function useOverlays(chart: Vela | null) {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const run = () => {
       timer = null;
-      const bars = useChartStore.getState().candles;
-      if (bars.length < 20) return;
+      const allBars = useChartStore.getState().candles;
+      const bars = replay && replayCursor !== null ? allBars.filter((b) => b.time <= replayCursor) : allBars;
+      if (bars.length < 20) {
+        setOverlay(PRIMARY_CELL, "patterns", []);
+        useChartStore.getState().set({ patternHits: [] });
+        return;
+      }
       const hits = detectPatterns(bars, options);
       useChartStore.getState().set({ patternHits: hits });
       setOverlay(PRIMARY_CELL, "patterns", patternOverlays(hits, bars));
     };
     const schedule = () => {
-      if (!timer) timer = setTimeout(run, 600);
+      if (!timer) timer = setTimeout(run, replay ? 120 : 600);
     };
     const onLiveTick = () => {
+      if (replay) return;
       if (typeof document !== "undefined" && document.hidden) return;
       schedule();
     };
@@ -189,7 +196,7 @@ export function useOverlays(chart: Vela | null) {
       if (timer) clearTimeout(timer);
       off();
     };
-  }, [chart, symbol, timeframe, epoch, patternsOn, options]);
+  }, [chart, symbol, timeframe, epoch, patternsOn, options, replay, replayCursor]);
 
   // Positions, working orders and fills of the active trading account (Paper, Replay, or WSB 100k Challenge).
   useEffect(() => {
@@ -412,7 +419,7 @@ export function useOverlays(chart: Vela | null) {
   aiLayersRef.current = aiAnalysisLayers;
 
   useEffect(() => {
-    if (!chart || !aiAnalysisOn || replay) {
+    if (!chart || !aiAnalysisOn) {
       setOverlay(PRIMARY_CELL, "ai-analysis", []);
       if (!aiAnalysisOn && useChartStore.getState().aiAnalysisReport !== null) {
         useChartStore.getState().set({ aiAnalysisReport: null });
@@ -429,36 +436,43 @@ export function useOverlays(chart: Vela | null) {
       timer = null;
       if (cancelled) return;
       const state = useChartStore.getState();
-      const bars = state.candles;
-      if (bars.length < 20) return;
-      const target = resolveOptionsTarget(symbol);
+      const bars =
+        replay && replayCursor !== null
+          ? state.candles.filter((b) => b.time <= replayCursor)
+          : state.candles;
+      if (bars.length < 20) {
+        setOverlay(PRIMARY_CELL, "ai-analysis", []);
+        return;
+      }
+      const target = replay ? null : resolveOptionsTarget(symbol);
       const lastClose = bars[bars.length - 1]?.close;
       const optScale =
-        cachedOpt && target?.scaleToChartPrice
+        !replay && cachedOpt && target?.scaleToChartPrice
           ? computeOptionsPriceScale(cachedOpt.spot, lastClose, true)
           : 1;
       const report = analyzeChart({
         symbol,
         timeframe,
         bars,
-        options: cachedOpt,
+        options: replay ? null : cachedOpt,
         optionsScale: optScale,
-        htf: cachedHtf,
+        htf: replay ? null : cachedHtf,
       });
       state.set({ aiAnalysisReport: report });
       setOverlay(PRIMARY_CELL, "ai-analysis", buildAiAnalysisOverlays(report, aiLayersRef.current));
     };
 
     const schedule = () => {
+      if (replay) return;
       if (typeof document !== "undefined" && document.hidden) return;
       if (!timer) timer = setTimeout(runAnalysis, 250);
     };
 
-    // Run immediately on loaded candles for instant visual feedback
+    // Run immediately on loaded (or replayed) candles for instant visual feedback
     runAnalysis();
 
-    // Enrich asynchronously with Higher-Timeframe (HTF) trend confluence
-    const htfTf = higherTimeframeFor(timeframe);
+    // Enrich asynchronously with Higher-Timeframe (HTF) trend confluence (live mode only to avoid look-ahead in Replay)
+    const htfTf = !replay ? higherTimeframeFor(timeframe) : null;
     if (htfTf) {
       marketService
         .history(symbol, htfTf, 120)
@@ -473,8 +487,8 @@ export function useOverlays(chart: Vela | null) {
         });
     }
 
-    // Optionally enrich with live Options Walls confluence when symbol supports options
-    const optTarget = resolveOptionsTarget(symbol);
+    // Optionally enrich with live Options Walls confluence when symbol supports options (live mode only)
+    const optTarget = !replay ? resolveOptionsTarget(symbol) : null;
     if (optTarget) {
       fetchOptionsChain(symbol, "near")
         .then((opt) => {
@@ -495,13 +509,13 @@ export function useOverlays(chart: Vela | null) {
       off();
       setOverlay(PRIMARY_CELL, "ai-analysis", []);
     };
-  }, [chart, aiAnalysisOn, symbol, timeframe, epoch, replay, optionsHasBars]);
+  }, [chart, aiAnalysisOn, symbol, timeframe, epoch, replay, replayCursor, optionsHasBars]);
 
   // Repaint AI Chart Analysis overlays synchronously when layer toggles change (no re-analysis / options refetch)
   useEffect(() => {
-    if (!chart || !aiAnalysisOn || replay) return;
+    if (!chart || !aiAnalysisOn) return;
     const report = useChartStore.getState().aiAnalysisReport;
     if (!report || report.symbol !== symbol || report.timeframe !== timeframe) return;
     setOverlay(PRIMARY_CELL, "ai-analysis", buildAiAnalysisOverlays(report, aiAnalysisLayers));
-  }, [chart, aiAnalysisOn, aiAnalysisLayers, symbol, timeframe, replay]);
+  }, [chart, aiAnalysisOn, aiAnalysisLayers, symbol, timeframe, replay, replayCursor]);
 }

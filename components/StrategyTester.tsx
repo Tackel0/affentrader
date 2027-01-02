@@ -114,6 +114,20 @@ export function StrategyTester() {
         >
           <Code2 size={15} />
         </IconButton>
+        <button
+          type="button"
+          className="button small"
+          title="Strategie-Code direkt im Pine Editor bearbeiten"
+          onClick={() => {
+            useChartStore.getState().set({
+              pineDraft: { name: document.name, source: document.source, activeId: null },
+              bottomTab: "pine",
+              bottomOpen: true,
+            });
+          }}
+        >
+          Pine Editor
+        </button>
         <IconButton
           label="Strategy inputs"
           onClick={() => {
