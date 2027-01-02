@@ -383,3 +383,289 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial
   border-radius: 7px;
 }
 .utility-rail:not(.phone-bottom-nav,.tablet-right-rail) .icon-button svg { stroke-width: 1.7; }
+
+/* ==========================================================================
+   Phone Workspace: Full-Area Edge-to-Edge Canvas & Cohesive Liquid-Glass UI
+   Placed last in workspace-ui.css so translucent mobile glass layers win cleanly
+   over opaque desktop surface defaults while keeping all >=36px touch targets.
+   ========================================================================== */
+.trading-app.phone-workspace {
+  --phone-glass-bg: color-mix(in srgb, var(--surface) 64%, transparent);
+  --phone-glass-sheet-bg: color-mix(in srgb, var(--surface) 70%, transparent);
+  --phone-glass-popover-bg: color-mix(in srgb, var(--surface) 58%, transparent);
+  --phone-glass-pill-bg: color-mix(in srgb, var(--surface) 44%, transparent);
+  --phone-glass-border: color-mix(in srgb, var(--border) 48%, rgba(255, 255, 255, 0.18));
+  --phone-glass-highlight: rgba(255, 255, 255, 0.14);
+  --phone-glass-shadow: 0 -14px 40px rgba(0, 0, 0, 0.36);
+  --phone-popover-shadow: 0 18px 46px rgba(0, 0, 0, 0.42);
+  --phone-backdrop: rgba(6, 10, 18, 0.22);
+  background: var(--surface);
+}
+[data-theme="light"] .trading-app.phone-workspace {
+  --phone-glass-bg: color-mix(in srgb, var(--surface) 74%, transparent);
+  --phone-glass-sheet-bg: color-mix(in srgb, var(--surface) 78%, transparent);
+  --phone-glass-popover-bg: color-mix(in srgb, var(--surface) 68%, transparent);
+  --phone-glass-pill-bg: color-mix(in srgb, var(--surface) 58%, transparent);
+  --phone-glass-border: color-mix(in srgb, var(--border) 58%, rgba(15, 23, 42, 0.12));
+  --phone-glass-highlight: rgba(255, 255, 255, 0.86);
+  --phone-glass-shadow: 0 -12px 34px rgba(15, 23, 42, 0.14);
+  --phone-popover-shadow: 0 16px 42px rgba(15, 23, 42, 0.16);
+  --phone-backdrop: rgba(15, 23, 42, 0.14);
+  background: var(--surface);
+}
+
+/* Edge-to-edge top-left OHLC & active indicator legend (zero opaque cards over candles) */
+.trading-app.phone-workspace .chart-heading {
+  top: calc(env(safe-area-inset-top, 0px) + 2px);
+  left: max(5px, env(safe-area-inset-left));
+  right: 58px;
+  max-width: calc(100% - 64px);
+}
+.trading-app.phone-workspace .chart-heading :is(.ohlc-strip, .indicator-chip) {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.38);
+}
+[data-theme="light"] .trading-app.phone-workspace .chart-heading :is(.ohlc-strip, .indicator-chip) {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.78);
+}
+
+/* Top-right currency switcher: sleek 24px floating glass pill inside a 36px touch target */
+.trading-app.phone-workspace .chart-currency-switcher {
+  top: calc(env(safe-area-inset-top, 0px) + 1px);
+  right: max(3px, env(safe-area-inset-right, 0px));
+}
+.trading-app.phone-workspace .chart-currency-trigger {
+  position: relative;
+  isolation: isolate;
+  min-width: 48px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: color-mix(in srgb, var(--text) 84%, var(--muted));
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+.trading-app.phone-workspace .chart-currency-trigger::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--phone-glass-pill-bg);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  backdrop-filter: blur(14px) saturate(170%);
+  border: 1px solid var(--phone-glass-border);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12), inset 0 1px 0 var(--phone-glass-highlight);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.trading-app.phone-workspace .chart-currency-trigger:is(:hover, [aria-expanded="true"], .converted) {
+  background: transparent;
+  color: var(--accent);
+}
+.trading-app.phone-workspace .chart-currency-trigger:is(:hover, [aria-expanded="true"], .converted)::before {
+  background: color-mix(in srgb, var(--accent) 16%, var(--phone-glass-pill-bg));
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--phone-glass-border));
+}
+
+/* Ultra-clean frosted-glass bottom dock (uses ::before so descendant popovers keep true chart backdrop blur) */
+.trading-app.phone-workspace .workspace-toolbar.tv-toolbar.phone-chart-actions {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-top: 1px solid var(--phone-glass-border);
+  box-shadow: inset 0 1px 0 var(--phone-glass-highlight);
+  color: var(--text);
+}
+.trading-app.phone-workspace .workspace-toolbar.tv-toolbar.phone-chart-actions::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--phone-glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(185%);
+}
+.trading-app.phone-workspace .tv-toolbar.phone-chart-actions > .symbol-selector.phone-bottom-symbol {
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: none;
+  color: var(--text);
+}
+.trading-app.phone-workspace .tv-toolbar.phone-chart-actions > .symbol-selector.phone-bottom-symbol:is(:hover, :active) {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.trading-app.phone-workspace .phone-chart-actions :is(.icon-button, .toolbar-button):not([aria-pressed="true"]):not([aria-expanded="true"]):is(:hover, :active) {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.trading-app.phone-workspace .phone-chart-actions :is(
+  .phone-drawing-toggle[aria-expanded="true"],
+  .phone-watchlist-toggle[aria-pressed="true"],
+  .interval-button[aria-expanded="true"],
+  .chart-type-button[aria-expanded="true"],
+  .icon-button[aria-pressed="true"],
+  .icon-button[aria-expanded="true"]
+) {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  border-radius: 10px;
+}
+
+/* Floating frosted-glass popovers, menus, and More Hub */
+.trading-app.phone-workspace :is(.tv-popover, .dropdown, .context-menu) {
+  background: var(--phone-glass-popover-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(24px) saturate(190%);
+  border: 1px solid var(--phone-glass-border);
+  border-radius: 18px;
+  box-shadow: var(--phone-popover-shadow), inset 0 1px 0 var(--phone-glass-highlight);
+  scrollbar-width: thin;
+}
+.trading-app.phone-workspace .phone-chart-actions.tv-toolbar .toolbar-mobile-overflow > .tv-popover {
+  left: 8px;
+  right: 8px;
+  width: auto;
+  max-width: min(412px, calc(100vw - 16px));
+  margin-inline: auto;
+  border-radius: 20px;
+}
+.trading-app.phone-workspace .phone-chart-actions .mobile-chart-controls .phone-hub-tile {
+  background: color-mix(in srgb, var(--tv-hover) 44%, transparent);
+  border-color: var(--phone-glass-border);
+  box-shadow: inset 0 1px 0 var(--phone-glass-highlight);
+}
+.trading-app.phone-workspace .phone-chart-actions .mobile-chart-controls .tv-popover {
+  background: color-mix(in srgb, var(--surface2) 44%, transparent);
+  border: 1px solid var(--phone-glass-border);
+  border-radius: 14px;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Lighter translucent modal backdrop & full-width edge-to-edge bottom-anchored glass sheets */
+.trading-app.phone-workspace .modal-backdrop,
+body:has(.trading-app.phone-workspace) > .modal-backdrop {
+  align-items: flex-end;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  background: rgba(6, 10, 18, 0.22);
+}
+[data-theme="light"] .trading-app.phone-workspace .modal-backdrop,
+html[data-theme="light"] body:has(.trading-app.phone-workspace) > .modal-backdrop {
+  background: rgba(15, 23, 42, 0.14);
+}
+.trading-app.phone-workspace .modal,
+body:has(.trading-app.phone-workspace) > .modal-backdrop > .modal {
+  width: 100%;
+  max-width: 100%;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
+  border-inline: 0;
+  border-bottom: 0;
+  border-top: 1px solid var(--phone-glass-border, color-mix(in srgb, var(--border) 48%, rgba(255, 255, 255, 0.18)));
+  border-radius: 22px 22px 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--phone-glass-sheet-bg, color-mix(in srgb, var(--surface) 70%, transparent));
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  backdrop-filter: blur(24px) saturate(185%);
+  box-shadow: var(--phone-glass-shadow, 0 -14px 40px rgba(0, 0, 0, 0.36)), inset 0 1px 0 var(--phone-glass-highlight, rgba(255, 255, 255, 0.14));
+}
+.trading-app.phone-workspace .modal .modal-header,
+.trading-app.phone-workspace .modal .modal-actions {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--border) 50%, transparent);
+}
+
+/* Symbol Search sheet: full-width, near full-height translucent liquid glass */
+.trading-app.phone-workspace .modal-backdrop:has(> .search-modal) {
+  padding: calc(6px + env(safe-area-inset-top, 0px)) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+.trading-app.phone-workspace .modal.symbol-picker.search-modal {
+  width: 100%;
+  max-width: 100%;
+  height: min(94dvh, calc(100dvh - 8px - env(safe-area-inset-top, 0px)));
+  max-height: calc(100dvh - 6px - env(safe-area-inset-top, 0px));
+  overflow: hidden;
+  background: var(--phone-glass-sheet-bg);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  backdrop-filter: blur(26px) saturate(190%);
+}
+.trading-app.phone-workspace .modal.symbol-picker :is(.search-field, .search-venue-bar, .search-caption, .modal-footnote) {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--border) 48%, transparent);
+}
+.trading-app.phone-workspace .modal.symbol-picker .filter-tabs.market-tabs > button:not(.active) {
+  background: color-mix(in srgb, var(--surface2) 54%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 42%, transparent);
+}
+.trading-app.phone-workspace .modal.symbol-picker :is(.search-venue-toggle, .search-venue-panel, .exchange-select select, .search-asset-venue-chip) {
+  background: color-mix(in srgb, var(--surface2) 52%, transparent);
+  border-color: color-mix(in srgb, var(--border) 50%, transparent);
+}
+
+/* Watchlist & right-sidebar bottom sheets: full-width edge-to-edge frosted glass */
+.trading-app.phone-workspace .right-sidebar:not(.collapsed),
+.trading-app.phone-workspace .right-sidebar.phone-watchlist:not(.collapsed) {
+  left: 0;
+  right: 0;
+  width: 100%;
+  max-width: 100%;
+  border-inline: 0;
+  border-bottom: 0;
+  border-top: 1px solid var(--phone-glass-border);
+  border-radius: 22px 22px 0 0;
+  background: var(--phone-glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  backdrop-filter: blur(24px) saturate(185%);
+  box-shadow: var(--phone-glass-shadow), inset 0 1px 0 var(--phone-glass-highlight);
+}
+.trading-app.phone-workspace .right-sidebar :is(.watchlist-heading, .phone-watchlist-actions, .watchlist-filter, .watchlist-row.dynamic) {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--border) 48%, transparent);
+}
+.trading-app.phone-workspace .right-sidebar .watchlist-grid .watchlist-columns.dynamic {
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-color: color-mix(in srgb, var(--border) 48%, transparent);
+}
+.trading-app.phone-workspace .right-sidebar .watchlist-grid .watchlist-section {
+  background: color-mix(in srgb, var(--surface2) 48%, transparent);
+  border-color: color-mix(in srgb, var(--border) 48%, transparent);
+}
+.trading-app.phone-workspace .right-sidebar .watchlist-grid .watchlist-row.dynamic.selected:not(.multi) {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.trading-app.phone-workspace .phone-watchlist .watchlist-filter :is(input, select) {
+  background: color-mix(in srgb, var(--surface2) 54%, transparent);
+  border-color: color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+/* Expanded bottom panels & replay bar: matching frosted liquid glass */
+.trading-app.phone-workspace .center-workspace > .bottom-panel.expanded {
+  border-radius: 20px 20px 0 0;
+  border-inline: 0;
+  border-bottom: 0;
+  border-top: 1px solid var(--phone-glass-border);
+  background: var(--phone-glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  backdrop-filter: blur(24px) saturate(185%);
+  box-shadow: var(--phone-glass-shadow), inset 0 1px 0 var(--phone-glass-highlight);
+}
+.trading-app.phone-workspace .phone-panel-heading {
+  background: transparent;
+  border-bottom-color: color-mix(in srgb, var(--border) 48%, transparent);
+}
+.trading-app.phone-workspace .replay-bar {
+  background: var(--phone-glass-popover-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border-top: 1px solid var(--phone-glass-border);
+}
+
