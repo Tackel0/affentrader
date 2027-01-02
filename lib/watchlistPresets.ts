@@ -323,6 +323,32 @@ export function resolvePreferredWatchlistSymbol(
   return symbol;
 }
 
+// Previous versions persisted venue IDs. Recover the underlying preset even
+// before catalogs load. YF IDs use the authenticated Alpaca/Twelve Data proxy.
+const presetEquities = new Map<string, string>();
+for (const { ticker, type } of presetByTicker.values()) {
+  if (type !== "stock" && type !== "etf") continue;
+  const id = `YF:${ticker}`;
+  presetEquities.set(id, id);
+  for (const alias of HYPERLIQUID_ALIASES[ticker] ?? [ticker]) {
+    presetEquities.set(`HL:${alias}`, id);
+  }
+  if (type !== "stock") continue;
+  if (binanceEquity(ticker + "B")) presetEquities.set(ticker + "BUSDT", id);
+  if (CRYPTO_TICKER_COLLISIONS.has(ticker)) continue;
+  for (const pair of [ticker + "USDT", ticker + "USDC"]) {
+    presetEquities.set(pair, id);
+    presetEquities.set(bybitSymbol("linear", pair), id);
+    presetEquities.set(bybitSymbol("spot", pair), id);
+  }
+}
+
+function presetEquityId(entry: string) {
+  if (!entry.startsWith("HL:")) return presetEquities.get(entry);
+  const dexAsset = /^HL:[a-z0-9]+:(.+)$/.exec(entry);
+  return dexAsset ? presetEquities.get("HL:" + dexAsset[1].toUpperCase()) : undefined;
+}
+
 /**
  * Maps a watchlist's entries to preferred live venues while preserving sections,
  * order, flags, and avoiding duplicate symbol IDs.
@@ -330,7 +356,9 @@ export function resolvePreferredWatchlistSymbol(
 export function resolveWatchlistEntries(
   entries: readonly string[],
   catalogs: WatchlistVenueCatalogs,
+  preferApi = false,
 ): { entries: string[]; replacements: Map<string, string>; changed: number } {
+  const original = new Set(entries);
   const seen = new Set<string>();
   const replacements = new Map<string, string>();
   const next: string[] = [];
@@ -341,8 +369,9 @@ export function resolveWatchlistEntries(
       next.push(entry);
       continue;
     }
-    const candidate = resolvePreferredWatchlistSymbol(entry, catalogs);
-    const chosen = candidate !== entry && !seen.has(candidate) ? candidate : entry;
+    const apiId = preferApi ? presetEquityId(entry) : undefined;
+    const candidate = apiId ?? resolvePreferredWatchlistSymbol(entry, catalogs);
+    const chosen = candidate !== entry && !original.has(candidate) && !seen.has(candidate) ? candidate : entry;
     if (seen.has(chosen)) continue;
     seen.add(chosen);
     next.push(chosen);

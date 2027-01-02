@@ -36,12 +36,14 @@ export function IconButton({
 const modalStack: symbol[] = [];
 export function Modal({
   title,
+  headerAction,
   children,
   onClose,
   className = "",
   initialFocusSelector,
 }: {
   title: string;
+  headerAction?: ReactNode;
   children: ReactNode;
   onClose: () => void;
   className?: string;
@@ -117,6 +119,7 @@ export function Modal({
       >
         <div className="modal-header">
           <h2 id={id}>{title}</h2>
+          {headerAction}
           <IconButton label="Close dialog" onClick={onClose}>
             <X size={18} />
           </IconButton>

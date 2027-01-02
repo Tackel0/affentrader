@@ -46,6 +46,7 @@ import {
   type SortSpec,
   type WatchColumn,
 } from "@/lib/watchlist";
+import { useTwelveDataStore } from "@/stores/useTwelveDataStore";
 import { LIQUID_MARKETS_ID, LIQUID_MARKETS_NAME, LIQUID_MARKETS_SIZE, liquidMarketListing } from "@/lib/watchlistPresets";
 import { loadSymbolCatalog } from "@/hooks/useSymbolCatalog";
 import { hyperliquidCatalog } from "@/hooks/useHyperliquidCatalog";
@@ -408,7 +409,7 @@ function ListMenuBody({
       <hr />
       <button type="button" onClick={close(onSyncVenues)}>
         <RefreshCw size={14} />
-        Kurse abgleichen (Binance / HL / Bybit)
+        Kurse abgleichen
       </button>
       <button type="button" onClick={close(onAddSection)}>
         <Heading size={14} />
@@ -705,7 +706,9 @@ export function Watchlist({
   const filterRef = useRef<HTMLInputElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
-  const resolvedListsRef = useRef<Set<string>>(new Set());
+  const alpacaEnabled = useAlpacaStore(s => s.enabled);
+  const twelveEnabled = useTwelveDataStore(s => s.enabled);
+  const apiEnabled = alpacaEnabled || twelveEnabled;
   const touch = phone || tablet;
   const editMode = touch && editing;
   const showActions = !touch || editMode;
@@ -758,22 +761,17 @@ export function Watchlist({
       useChartStore.getState().toast(
         "Watchlist-Kurse abgeglichen",
         changed > 0
-          ? `${changed} Symbole auf Live-Feeds (Binance / Hyperliquid / Bybit) umgestellt.`
-          : "Alle verfügbaren Symbole nutzen bereits den bevorzugten Live-Feed.",
+          ? `${changed} Symbole auf die bevorzugte Datenquelle umgestellt.`
+          : "Alle verfügbaren Symbole nutzen bereits die bevorzugte Datenquelle.",
         "success",
       );
     }
   }, []);
   useEffect(() => {
     if (active.id !== LIQUID_MARKETS_ID) return;
-    if (resolvedListsRef.current.has(active.id)) return;
-    if (!active.symbols.some((entry) => entry.startsWith("YF:"))) {
-      resolvedListsRef.current.add(active.id);
-      return;
-    }
-    resolvedListsRef.current.add(active.id);
-    void syncListVenues(active.id, false);
-  }, [active.id, active.symbols, syncListVenues]);
+    if (apiEnabled) useWatchlistStore.getState().applyVenueResolution(active.id, {});
+    void syncListVenues(active.id);
+  }, [active.id, apiEnabled, syncListVenues]);
   const flags = active.flags ?? EMPTY_FLAGS;
   const columns = store.columns;
   const matched = useMemo(() => {

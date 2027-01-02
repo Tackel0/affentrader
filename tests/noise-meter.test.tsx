@@ -1187,6 +1187,15 @@ describe("NoiseMeterPanel & ResearchTerminal UI", () => {
     fireEvent.click(panel.getByRole("tab", { name: /Historische Analogien/i }));
     expect(container.textContent).toContain("Vorserie");
 
+    fireEvent.click(container.querySelector(".noise-fact-preview")!);
+    expect(panel.getByRole("tab", { name: "Marktfakten" }).getAttribute("aria-selected")).toBe("true");
+    expect(container.querySelectorAll(".noise-fact").length).toBeGreaterThan(5);
+    fireEvent.click(panel.getByRole("button", { name: "+21T" }));
+    expect(container.textContent).toContain("Nach 21 Tagen im Plus");
+    fireEvent.click(panel.getByRole("tab", { name: /Morgen & Vola/ }));
+    fireEvent.click(panel.getByRole("tab", { name: "Marktfakten" }));
+    expect(panel.getByRole("button", { name: "+5T" }).getAttribute("aria-pressed")).toBe("true");
+
     // Pure client-side recompute across all tabs and controls
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

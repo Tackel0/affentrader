@@ -3,6 +3,7 @@ import { Profiler, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { typeToSearch } from "@/lib/chart/typeToSearch";
+import { MarketConnections } from "@/components/MarketConnections";
 import { SymbolSearch } from "@/components/SymbolSearch";
 import { SYMBOLS } from "@/lib/symbols";
 import { useChartStore } from "@/stores/useChartStore";
@@ -31,8 +32,9 @@ vi.mock("@/components/SymbolVenueSwitcher", () => ({
   CurrentAssetVenuesStrip: () => null,
 }));
 vi.mock("@/components/ui", () => ({
-  Modal: ({ children, title, onClose, initialFocusSelector }: { children: ReactNode; title: string; onClose?: () => void; initialFocusSelector?: string }) => (
+  Modal: ({ children, title, headerAction, onClose, initialFocusSelector }: { headerAction?: ReactNode; children: ReactNode; title: string; onClose?: () => void; initialFocusSelector?: string }) => (
     <section aria-label={title} data-initial-focus={initialFocusSelector ?? ""}>
+      {headerAction}
       {onClose ? <button type="button" aria-label="Close modal" onClick={onClose} /> : null}
       {children}
     </section>
@@ -822,4 +824,23 @@ it("ranks connected Twelve Data real-time quotes at the top with live prices", a
     expect(rows[0].textContent).toContain("137.88");
   });
   expect(container.textContent).not.toContain("Yahoo Finance");
+});
+
+it.each(["chart", "watchlist"] as const)("opens API key management from the %s search header", async target => {
+  loadCatalog.mockResolvedValue(SYMBOLS);
+  useChartStore.setState({ searchOpen: true, searchTarget: target });
+  useAlpacaStore.setState({ open: false, enabled: false });
+  useTwelveDataStore.setState({ enabled: target === "watchlist" });
+  const view = render(<><SymbolSearch /><MarketConnections /></>);
+  try {
+    fireEvent.click(view.getByRole("button", { name: "API-Keys verwalten" }));
+    expect(useChartStore.getState().searchOpen).toBe(false);
+    expect(view.getByRole("tab", { selected: true }).textContent).toContain(target === "watchlist" ? "Twelve Data" : "Alpaca");
+    fireEvent.click(view.getByRole("tab", { selected: false }));
+    expect(view.getByRole("tab", { selected: true }).textContent).toContain(target === "watchlist" ? "Alpaca" : "Twelve Data");
+    fireEvent.click(view.getByRole("button", { name: "Close modal" }));
+    expect(useAlpacaStore.getState().open).toBe(false);
+  } finally {
+    useAlpacaStore.setState({ open: false, activeTab: "alpaca" });
+  }
 });

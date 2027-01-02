@@ -341,8 +341,8 @@ export function ForecastView({
 
       {/* Top 6 Historical Twin Days */}
       {nextDayForecast.twins.length > 0 ? (
-        <div className="noise-table-wrap noise-t1-twins">
-          <h4>Historische Zwillingstage (ähnlichste Setups → Ergebnis am Folgetag T+1)</h4>
+        <details className="noise-table-wrap noise-t1-twins">
+          <summary>Historische Zwillingstage · {nextDayForecast.twins.length} ähnliche Handelstage und ihr Folgetag</summary>
           <table className="noise-table">
             <thead>
               <tr>
@@ -379,7 +379,7 @@ export function ForecastView({
               ))}
             </tbody>
           </table>
-        </div>
+        </details>
       ) : null}
     </section>
   );

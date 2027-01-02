@@ -53,6 +53,7 @@ import {
   MAX_HISTORY_BARS,
 } from "./klines";
 import { useChartStore } from "@/stores/useChartStore";
+import { useTwelveDataStore } from "@/stores/useTwelveDataStore";
 import { useAlpacaStore } from "@/stores/useAlpacaStore";
 import { alpacaCredentials } from "@/stores/useAlpacaStore";
 import { IexStream, iexHistoryPlan, loadIexBars } from "./alpacaClient";
@@ -128,6 +129,7 @@ class RecentTrades {
 export class MarketService {
   private bybitFeeds = new Map<BybitCategory, () => void>();
   private iexStream: IexStream | null = null;
+  private twelveEpoch = -1;
   private iexEpoch = -1;
   private iexConnection = 0;
   private iexBases = new Map<string, IexCandles>();
@@ -485,7 +487,8 @@ export class MarketService {
     const nextSymbols = [...new Set(symbols)].sort();
     const nextQuotes = [...new Set(quoteSymbols)].filter(symbol => !nextSymbols.includes(symbol)).sort();
     const nextPriority = [...new Set(quotePriority)].filter(symbol => nextQuotes.includes(symbol)).slice(0, 150);
-    if (this.running && this.mode === mode && this.iexEpoch === useAlpacaStore.getState().epoch && JSON.stringify(this.symbols) === JSON.stringify(nextSymbols)) {
+    if (this.running && this.mode === mode && this.iexEpoch === useAlpacaStore.getState().epoch &&
+        this.twelveEpoch === useTwelveDataStore.getState().epoch && JSON.stringify(this.symbols) === JSON.stringify(nextSymbols)) {
       const samePriority = (prev: string[], next: string[], p: ReturnType<typeof providerOf>) => {
         const a = prev.filter(s => providerOf(s) === p);
         const b = next.filter(s => providerOf(s) === p);
@@ -520,6 +523,7 @@ export class MarketService {
     if (mode === "simulation") clearMarketSessions();
     this.running = true;
     this.mode = mode;
+    this.twelveEpoch = useTwelveDataStore.getState().epoch;
     this.iexEpoch = useAlpacaStore.getState().epoch;
     this.symbols = nextSymbols;
     this.quoteSymbols = nextQuotes;

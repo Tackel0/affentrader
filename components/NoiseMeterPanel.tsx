@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ChartColumn,
   Bell,
   Check,
   Gauge,
@@ -55,6 +56,8 @@ import {
   type PatternPreset,
   type PrimaryView,
 } from "./noise-meter/constants";
+import { noiseFacts } from "@/lib/terminal/noiseFacts";
+import { MarketFacts, MarketFactPreview } from "./noise-meter/MarketFacts";
 import { ForecastView } from "./noise-meter/ForecastView";
 import { GapsStreaksView } from "./noise-meter/GapsStreaksView";
 import { NoiseGauge } from "./noise-meter/NoiseGauge";
@@ -82,7 +85,6 @@ export function NoiseMeterPanel({
   const [error, setError] = useState("");
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  // Clean 3-tab primary navigation for uncluttered overview
   const [activeView, setActiveView] = useState<PrimaryView>("forecast");
 
   // Interactive scenario controls (default: Close-to-Close streak strictly on Nasdaq/Exchange close)
@@ -219,6 +221,7 @@ export function NoiseMeterPanel({
 
   const data = loaded?.payload ?? null;
   const dataset = loaded?.dataset ?? null;
+  const facts = useMemo(() => noiseFacts(dataset?.observations ?? []), [dataset]);
 
   const liveCloseStreak =
     dataset?.currentStreak ?? data?.live.currentStreak ?? { direction: "red" as const, count: 1 };
@@ -621,18 +624,20 @@ export function NoiseMeterPanel({
           </button>
         </form>
 
-        <div className="noise-years-group" role="group" aria-label="Historischer Zeitraum">
-          {HISTORY_RANGES.map((opt) => (
-            <button
-              key={String(opt.value)}
-              type="button"
-              className={`button small${years === opt.value ? " primary" : ""}`}
-              aria-pressed={years === opt.value}
-              onClick={() => setYears(opt.value)}
-            >
-              {opt.label}
-            </button>
-          ))}
+        <div className="noise-years-group">
+          <div className="noise-periods" role="group" aria-label="Historischer Zeitraum">
+            {HISTORY_RANGES.map((opt) => (
+              <button
+                key={String(opt.value)}
+                type="button"
+                className={`button small${years === opt.value ? " primary" : ""}`}
+                aria-pressed={years === opt.value}
+                onClick={() => setYears(opt.value)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             className="button small"
@@ -657,6 +662,7 @@ export function NoiseMeterPanel({
           <button
             key={p.ticker}
             type="button"
+            aria-pressed={ticker === p.ticker}
             className={`noise-chip${ticker === p.ticker ? " active" : ""}`}
             onClick={() => selectTicker(p.ticker)}
           >
@@ -810,7 +816,9 @@ export function NoiseMeterPanel({
             </div>
           </div>
 
-          {/* Primary 3-Tab Segmented Navigation */}
+          {facts.length > 0 && activeView !== "facts" && (
+            <MarketFactPreview ticker={data.ticker} session={data.asOf} fact={facts[0]} onOpen={() => setActiveView("facts")} />
+          )}
           <div className="noise-view-tabs" role="tablist" aria-label="NoiseMeter Ansichten">
             <button
               type="button"
@@ -843,8 +851,18 @@ export function NoiseMeterPanel({
               <Sparkles size={14} />
               <span>Premarket &amp; Gaps</span>
             </button>
+            {facts.length > 0 && (
+              <button type="button" role="tab" aria-selected={activeView === "facts"}
+                className={activeView === "facts" ? "active" : ""} onClick={() => setActiveView("facts")}>
+                <ChartColumn size={14} />
+                <span>Marktfakten</span>
+              </button>
+            )}
           </div>
 
+          {activeView === "facts" && dataset && facts.length > 0 && (
+            <MarketFacts days={dataset.observations} facts={facts} ticker={data.ticker} />
+          )}
           {activeView === "forecast" && nextDayForecast ? (
             <ForecastView
               data={data}

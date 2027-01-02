@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { CheckCircle2, ExternalLink, KeyRound, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ExternalLink } from "lucide-react";
 import { useAlpacaStore } from "@/stores/useAlpacaStore";
 import { useTwelveDataStore } from "@/stores/useTwelveDataStore";
 import { iexSymbol, sipSymbol, yahooSymbol, IEX_TICKER, isYahooTicker } from "@/lib/symbolId";
@@ -78,20 +78,8 @@ function MarketConnectionsBody() {
   };
 
   return (
-    <Modal title="Market data connections" onClose={close} className="market-connections-modal byok-modal">
+    <Modal title="API-Keys verwalten" onClose={close} className="market-connections-modal byok-modal">
       <div className="form-body byok-body">
-        <div className="byok-legal-banner">
-          <ShieldCheck size={16} aria-hidden="true" />
-          <div>
-            <strong>100 % rechtssichere Marktdaten (BYOK)</strong>
-            <span>
-              Krypto, Perps &amp; tokenisierte US-Aktien (Hyperliquid, Binance, Bybit, Kraken) laufen immer{" "}
-              <strong>ohne API-Key</strong>. Für klassische Börsen-Aktien (NYSE, Nasdaq, Xetra, EU) verbindest du hier
-              in 30 Sekunden deinen eigenen kostenlosen API-Key.
-            </span>
-          </div>
-        </div>
-
         <div className="byok-tabs" role="tablist" aria-label="Marktdaten-Anbieter">
           <button
             type="button"
@@ -103,7 +91,7 @@ function MarketConnectionsBody() {
             <span className={`byok-dot${alpaca.enabled ? " ok" : ""}`} aria-hidden="true" />
             <span>
               <strong>Alpaca</strong>
-              <small>US-Aktien · Echtzeit IEX &amp; SIP</small>
+              <small>USA · IEX und SIP</small>
             </span>
           </button>
           <button
@@ -116,18 +104,15 @@ function MarketConnectionsBody() {
             <span className={`byok-dot${td.enabled ? " ok" : ""}`} aria-hidden="true" />
             <span>
               <strong>Twelve Data</strong>
-              <small>Xetra · EU &amp; Weltweit</small>
+              <small>Xetra und weltweit</small>
             </span>
           </button>
         </div>
 
         {activeTab === "alpaca" ? (
           <div className="byok-panel" role="tabpanel" aria-label="Alpaca US-Aktien">
-            <div className="byok-guide">
-              <div className="byok-guide-title">
-                <KeyRound size={14} aria-hidden="true" />
-                <span>In 3 Schritten kostenlos einrichten (ca. 30 Sekunden · kein echtes Geld nötig)</span>
-              </div>
+            <details className="byok-guide" key="Alpaca">
+              <summary>Wo finde ich meinen Alpaca API-Key?</summary>
               <ol className="byok-steps">
                 <li>
                   <span>Kostenlosen Alpaca-Account anlegen (Free Basic / Paper-Trading reicht völlig):</span>
@@ -148,16 +133,16 @@ function MarketConnectionsBody() {
                 <li>
                   <span>
                     <strong>API Key</strong> (<code>PK...</code>) und <strong>Secret Key</strong> unten einfügen und auf{" "}
-                    <strong>Connect IEX</strong> klicken.
+                    <strong>IEX verbinden</strong> klicken.
                   </span>
                 </li>
               </ol>
-            </div>
+            </details>
 
             <p role="status" className="byok-status-row">
               {alpaca.enabled ? <CheckCircle2 size={14} className="byok-ok-icon" aria-hidden="true" /> : null}
               <span>
-                Connection: <strong>{alpaca.status}</strong>
+                Status <strong>{alpaca.status}</strong>
                 {alpaca.symbols.length ? ` · ${alpaca.symbols.length}/30 symbols` : ""}
                 {alpaca.enabled && alpaca.remembered ? " · lokal gemerkt" : ""}
               </span>
@@ -222,7 +207,7 @@ function MarketConnectionsBody() {
                   />
                   <span>
                     Keys lokal in diesem Browser merken{" "}
-                    <small>(bleiben nach Reload aktiv; werden niemals im Cloud-Sync oder in Backups gespeichert)</small>
+                    <small>(nur auf diesem Gerät, ohne Cloud-Sync)</small>
                   </span>
                 </label>
               </form>
@@ -230,7 +215,7 @@ function MarketConnectionsBody() {
               <p className="form-help">
                 Alpaca ist aktiv für US-Echtzeit-IEX, 16-Min-Delayed SIP und (bei OPRA-Plan) US-Optionsflow.{" "}
                 {alpaca.remembered
-                  ? "Deine Keys sind lokal in diesem Browser gemerkt — Klick auf „Disconnect“ löscht sie sofort."
+                  ? "Deine Keys sind lokal in diesem Browser gemerkt — Klick auf „Trennen“ löscht sie sofort."
                   : "Ohne Häkchen bleiben deine Keys nur im Arbeitsspeicher dieses Tabs."}
               </p>
             )}
@@ -246,6 +231,10 @@ function MarketConnectionsBody() {
                   maxLength={15}
                 />
               </label>
+              <div className="byok-chips">
+                <button type="button" className="button" onClick={() => openAlpacaChart("iex")}>IEX-Chart</button>
+                <button type="button" className="button" onClick={() => openAlpacaChart("sip")}>SIP-Chart (verzögert)</button>
+              </div>
             </div>
             {alpacaError ? (
               <p role="alert" className="negative">
@@ -255,11 +244,8 @@ function MarketConnectionsBody() {
           </div>
         ) : (
           <div className="byok-panel" role="tabpanel" aria-label="Twelve Data EU und Globale Aktien">
-            <div className="byok-guide">
-              <div className="byok-guide-title">
-                <KeyRound size={14} aria-hidden="true" />
-                <span>In 3 Schritten für Xetra, EU &amp; globale Börsen (Free Plan: 800 Abrufe/Tag kostenlos)</span>
-              </div>
+            <details className="byok-guide" key="Twelve Data">
+              <summary>Wo finde ich meinen Twelve Data API-Key?</summary>
               <ol className="byok-steps">
                 <li>
                   <span>Kostenlosen Twelve-Data-Account erstellen (keine Kreditkarte nötig):</span>
@@ -280,7 +266,7 @@ function MarketConnectionsBody() {
                   </span>
                 </li>
               </ol>
-            </div>
+            </details>
 
             <p role="status" className="byok-status-row">
               {td.enabled ? <CheckCircle2 size={14} className="byok-ok-icon" aria-hidden="true" /> : null}
@@ -334,7 +320,7 @@ function MarketConnectionsBody() {
                   />
                   <span>
                     Key lokal in diesem Browser merken{" "}
-                    <small>(bleibt nach Reload aktiv; wird nie im Cloud-Sync oder in Backups gespeichert)</small>
+                    <small>(nur auf diesem Gerät, ohne Cloud-Sync)</small>
                   </span>
                 </label>
               </form>
@@ -342,7 +328,7 @@ function MarketConnectionsBody() {
               <p className="form-help">
                 Twelve Data ist aktiv! Alle klassischen Börsen-Symbole (Xetra <code>.DE</code>, Amsterdam{" "}
                 <code>.AS</code>, London <code>.L</code>, Schweiz <code>.SW</code>, US-Aktien &amp; Forex) laden
-                automatisch rechtssicher über deinen eigenen Key.
+                je nach Tarif über deinen Key.
               </p>
             )}
 
@@ -358,6 +344,9 @@ function MarketConnectionsBody() {
                 />
               </label>
               <div className="byok-chips">
+                <button type="button" className="button" onClick={() => openTwelveDataChart(tdTicker)}>
+                  Chart öffnen
+                </button>
                 {TD_QUICK_TICKERS.map((item) => (
                   <button
                     key={item.ticker}
@@ -385,7 +374,7 @@ function MarketConnectionsBody() {
             {alpaca.enabled ? (
               <>
                 <button type="button" className="button" onClick={() => alpaca.reconnect()}>
-                  Reconnect
+                  Neu verbinden
                 </button>
                 <button
                   type="button"
@@ -396,20 +385,14 @@ function MarketConnectionsBody() {
                     setSecret("");
                   }}
                 >
-                  Disconnect
+                  Trennen
                 </button>
               </>
             ) : (
               <button className="button primary" form="iex-connect" type="submit">
-                Connect IEX
+                IEX verbinden
               </button>
             )}
-            <button type="button" className="button" onClick={() => openAlpacaChart("iex")}>
-              Open IEX chart
-            </button>
-            <button type="button" className="button" onClick={() => openAlpacaChart("sip")}>
-              Open delayed SIP chart
-            </button>
           </>
         ) : (
           <>
@@ -422,16 +405,13 @@ function MarketConnectionsBody() {
                   setTdKey("");
                 }}
               >
-                Disconnect
+                Trennen
               </button>
             ) : (
               <button className="button primary" form="twelvedata-connect" type="submit" disabled={tdBusy}>
                 {tdBusy ? "Prüfe Key…" : "Twelve Data verbinden"}
               </button>
             )}
-            <button type="button" className="button" onClick={() => openTwelveDataChart(tdTicker)}>
-              Chart öffnen
-            </button>
           </>
         )}
       </div>

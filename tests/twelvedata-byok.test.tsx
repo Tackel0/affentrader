@@ -119,6 +119,20 @@ describe("Twelve Data BYOK client & symbol normalization", () => {
     expect(hits[0]).toMatchObject({ symbol: "SAP.DE", name: "SAP SE", type: "stock" });
   });
 
+  it("retains Alpaca snapshots when the Twelve Data fallback hits a quota", async () => {
+    const { yahooSpark } = await import("@/lib/server/yahoo");
+    const fetcher = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes("data.alpaca.markets")
+        ? Response.json({ NVDA: { latestTrade: { p: 138.45 } } })
+        : Response.json({ status: "error", message: "Quota exceeded" }, { status: 429 }),
+    );
+    const quotes = await yahooSpark(["NVDA", "SPY"], fetcher, {
+      alpacaKey: "PK_TEST_123", alpacaSecret: "SK_TEST_456", twelveDataKey: "td_test_key_12345678",
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(quotes.NVDA?.price).toBe(138.45);
+  });
+
   it("fetches real-time US equity quotes from official Alpaca IEX snapshots when Alpaca BYOK is connected", async () => {
     const { yahooSpark } = await import("@/lib/server/yahoo");
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -214,7 +228,10 @@ describe("BYOK opt-in persistence & guided MarketConnections modal", () => {
     useAlpacaStore.getState().openModal("alpaca");
     const view = render(<MarketConnections />);
 
-    // Alpaca tab visible with direct signup & API keys redirect links
+    const guide = view.getByText("Wo finde ich meinen Alpaca API-Key?");
+    expect(guide.closest("details")?.open).toBe(false);
+    fireEvent.click(guide);
+    expect(guide.closest("details")?.open).toBe(true);
     expect(view.getByRole("link", { name: /Kostenlos bei Alpaca registrieren/i }).getAttribute("href")).toBe(
       "https://app.alpaca.markets/signup",
     );
@@ -226,6 +243,7 @@ describe("BYOK opt-in persistence & guided MarketConnections modal", () => {
 
     // Switch to Twelve Data tab -> direct Twelve Data signup & API key links appear
     fireEvent.click(view.getByRole("tab", { name: /Twelve Data/i }));
+    fireEvent.click(view.getByText("Wo finde ich meinen Twelve Data API-Key?"));
     await waitFor(() => {
       expect(view.getByRole("link", { name: /Kostenlos bei Twelve Data registrieren/i }).getAttribute("href")).toBe(
         "https://twelvedata.com/register",

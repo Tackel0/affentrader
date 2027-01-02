@@ -7,10 +7,18 @@ import { useQuoteRanges } from "@/hooks/useQuoteRanges";
 import { useOptionsFlow } from "@/hooks/useOptionsFlow";
 import { marketService } from "@/lib/market/service";
 import { useChartStore } from "@/stores/useChartStore";
+import { useAlpacaStore } from "@/stores/useAlpacaStore";
+import { useTwelveDataStore } from "@/stores/useTwelveDataStore";
+import { byokHeaders } from "@/lib/market/yahooClient";
+import { bybitSymbol } from "@/lib/symbolId";
 import { useWatchlistStore } from "@/stores/useWatchlistStore";
 import { LIQUID_MARKETS_ID, LIQUID_MARKETS_NAME } from "@/lib/watchlistPresets";
 import type { Quote } from "@/types/trading";
 
+vi.mock("@/hooks/useSymbolCatalog", () => ({
+  loadSymbolCatalog: async () => [{ symbol: "AAPLBUSDT", base: "AAPLB", name: "Apple" }],
+}));
+vi.mock("@/hooks/useHyperliquidCatalog", () => ({ hyperliquidCatalog: async () => [] }));
 vi.mock("@/hooks/useQuoteRanges", () => ({ useQuoteRanges: vi.fn() }));
 vi.mock("@/hooks/useOptionsFlow", () => ({ useOptionsFlow: vi.fn(() => ({ enabled: false, sample: null })) }));
 
@@ -493,3 +501,37 @@ it("creates, renames, populates, and drops symbols into named watchlist sections
   expect(useWatchlistStore.getState().lists[0].symbols).toEqual(["ETHUSDT", "###Technologie", "BTCUSDT"]);
 });
 
+
+it.each(["alpaca", "twelve"])("switches saved preset equities on %s connect and disconnect", async provider => {
+  const personal = { id: "own", name: "Personal", symbols: ["AAPLBUSDT"] };
+  const preset = {
+    id: LIQUID_MARKETS_ID, name: LIQUID_MARKETS_NAME,
+    symbols: ["###Stocks", "AAPLBUSDT", "HL:xyz:SP500", bybitSymbol("linear", "NVDAUSDT"), "CATUSDT", "HL:xyz:GOLD"],
+    flags: { AAPLBUSDT: "green" as const },
+  };
+  useWatchlistStore.setState({ activeId: preset.id, lists: [personal, preset] });
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true })));
+  const lists = () => useWatchlistStore.getState().lists;
+  const view = render(<Watchlist />);
+  try {
+    await act(async () => {
+      if (provider === "alpaca") useAlpacaStore.getState().connect({ key: "FIXTURE_KEY", secret: "FIXTURE_SECRET" });
+      else await useTwelveDataStore.getState().connect("FIXTURE_KEY");
+    });
+    expect(byokHeaders()[provider === "alpaca" ? "X-Alpaca-Key" : "X-TwelveData-Api-Key"]).toBe("FIXTURE_KEY");
+    expect(lists()[0]).toEqual(personal);
+    expect(lists()[1].symbols).toEqual(["###Stocks", "YF:AAPL", "YF:SPY", "YF:NVDA", "CATUSDT", "HL:xyz:GOLD"]);
+    expect(lists()[1].flags).toEqual({ "YF:AAPL": "green" });
+    expect(JSON.stringify(lists())).not.toContain("FIXTURE");
+    act(() => {
+      useAlpacaStore.getState().disconnect();
+      useTwelveDataStore.getState().disconnect();
+    });
+    await waitFor(() => expect(lists()[1].flags).toEqual({ AAPLBUSDT: "green" }));
+  } finally {
+    view.unmount();
+    useAlpacaStore.getState().disconnect();
+    useTwelveDataStore.getState().disconnect();
+    vi.unstubAllGlobals();
+  }
+});

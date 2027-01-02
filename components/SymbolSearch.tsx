@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { Search, Plus, Check, SlidersHorizontal, ArrowUp, ArrowDown, RotateCcw, X, Clock } from "lucide-react";
+import { KeyRound, Search, Plus, Check, SlidersHorizontal, ArrowUp, ArrowDown, RotateCcw, X, Clock } from "lucide-react";
 import { useChartStore } from "@/stores/useChartStore";
 import { remainingWatchlistSlots, useWatchlistStore } from "@/stores/useWatchlistStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
@@ -699,6 +699,22 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
       }
       onClose={close}
       className="search-modal"
+      headerAction={
+        <button
+          type="button"
+          className="search-api-keys"
+          aria-haspopup="dialog"
+          aria-label="API-Keys verwalten"
+          title="API-Keys für Alpaca und Twelve Data verwalten"
+          onClick={() => {
+            close();
+            useAlpacaStore.getState().openModal(twelveDataEnabled && !alpacaEnabled ? "twelvedata" : "alpaca");
+          }}
+        >
+          <KeyRound size={15} aria-hidden="true" />
+          API-Keys
+        </button>
+      }
       initialFocusSelector={shouldAutoFocusInput ? 'input[aria-label="Search symbols"]' : undefined}
     >
       <div className="search-field">
@@ -797,7 +813,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
           </button>
         ) : null}
       </div>
-      {target === "chart" && !term ? (
+      {target === "chart" && !term && !venueControlsOpen ? (
         <CurrentAssetVenuesStrip
           onSelect={(sym) => {
             setRecents(recordRecentSymbol(sym));
@@ -805,7 +821,7 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
           }}
         />
       ) : null}
-      {!term && recents.length > 0 ? (
+      {!term && !venueControlsOpen && recents.length > 0 ? (
         <div className="search-recents" role="region" aria-label="Zuletzt gesucht">
           <span className="search-recents-label">
             <Clock size={12} aria-hidden="true" />

@@ -1,4 +1,6 @@
 "use client";
+import { hasAlpacaCredentials } from "./useAlpacaStore";
+import { hasTwelveDataKey } from "./useTwelveDataStore";
 import { accountScopedName } from "@/lib/accountScope";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -21,6 +23,10 @@ import {
   type SortSpec,
   type WatchColumn,
 } from "@/lib/watchlist";
+
+function preferApi(listId: string) {
+  return listId === LIQUID_MARKETS_ID && (hasAlpacaCredentials() || hasTwelveDataKey());
+}
 interface WatchlistState {
   lists: Watchlist[];
   activeId: string;
@@ -132,7 +138,7 @@ export const useWatchlistStore = create<WatchlistState>()(
           const rawSymbols = LIQUID_MARKET_GROUPS.flatMap(({ name, listings }) => [
             makeSection(name), ...listings.map(([ticker]) => yahooSymbol(ticker)),
           ]);
-          const symbols = catalogs ? resolveWatchlistEntries(rawSymbols, catalogs).entries : rawSymbols;
+          const symbols = catalogs ? resolveWatchlistEntries(rawSymbols, catalogs, preferApi(LIQUID_MARKETS_ID)).entries : rawSymbols;
           return {
             lists: [...s.lists, { id: LIQUID_MARKETS_ID, name: LIQUID_MARKETS_NAME, symbols }],
             activeId: LIQUID_MARKETS_ID,
@@ -145,7 +151,7 @@ export const useWatchlistStore = create<WatchlistState>()(
           let touched = false;
           const lists = s.lists.map((list) => {
             if (list.id !== listId) return list;
-            const resolved = resolveWatchlistEntries(list.symbols, catalogs);
+            const resolved = resolveWatchlistEntries(list.symbols, catalogs, preferApi(listId));
             changed = resolved.changed;
             if (!resolved.changed) return list;
             touched = true;

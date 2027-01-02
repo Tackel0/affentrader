@@ -294,7 +294,12 @@ export async function yahooSpark(
   }
   const remaining = valid.filter((t) => !out[t]);
   if (remaining.length && validTwelveDataKey(creds.twelveDataKey)) {
-    Object.assign(out, await twelveDataQuotes(remaining, creds.twelveDataKey, fetcher));
+    try {
+      Object.assign(out, await twelveDataQuotes(remaining, creds.twelveDataKey, fetcher));
+    } catch (error) {
+      // A quota error on missing symbols must not discard successful snapshots.
+      if (!Object.keys(out).length) throw error;
+    }
   }
   return out;
 }

@@ -134,7 +134,7 @@ export const PATTERN_PRESETS: ReadonlyArray<PatternPreset> = [
   },
 ];
 
-export type PrimaryView = "forecast" | "pattern" | "gaps";
+export type PrimaryView = "facts" | "forecast" | "pattern" | "gaps";
 export type DetailTab = "gaps" | "streaks" | "analogues";
 export type PatternDayKey = "dayMinus4" | "dayMinus3" | "dayMinus2" | "prev" | "day0";
 export type MatchSortKey =

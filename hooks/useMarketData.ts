@@ -20,6 +20,7 @@ import { usePaperStore } from "@/stores/usePaperStore";
 import { ruleMarketSubscriptions } from "@/lib/alerts/dependencies";
 import { useAlertOwnership } from "./useAlertOwnership";
 import { browserAlertOwner, editAlerts } from "@/lib/alerts/browserOwnership";
+import { useTwelveDataStore } from "@/stores/useTwelveDataStore";
 import { useAlpacaStore } from "@/stores/useAlpacaStore";
 import { useTradeRecorder } from "./useTradeRecorder";
 import { useReplayDepthCapture } from "./useReplayDepthCapture";
@@ -37,6 +38,7 @@ export function useMarketData(options?: { watchQuotesActive?: boolean; phoneMode
   );
   const symbol = useChartStore((s) => s.symbol);
   const mode = useChartStore((s) => s.feedMode);
+  const twelveEpoch = useTwelveDataStore(s => s.epoch);
   const iexEpoch = useAlpacaStore(s => s.epoch);
   const lists = useWatchlistStore((s) => s.lists);
   const activeListId = useWatchlistStore(s => s.activeId);
@@ -68,7 +70,7 @@ export function useMarketData(options?: { watchQuotesActive?: boolean; phoneMode
   const rawQuoteSymbols = [
     ...new Set([...quotedLists.flatMap((l) => l.symbols).filter((s) => !s.startsWith("###")), ...ruleMarkets.quotes]),
   ];
-  const quoteKey = (phoneMode ? rawQuoteSymbols.slice(0, 80) : rawQuoteSymbols)
+  const quoteKey = (phoneMode ? rawQuoteSymbols.slice(0, activeListId === LIQUID_MARKETS_ID ? 120 : 80) : rawQuoteSymbols)
     .sort()
     .join(",");
   const quotePriority = (phoneMode && !watchQuotesActive
@@ -85,7 +87,7 @@ export function useMarketData(options?: { watchQuotesActive?: boolean; phoneMode
       quoteKey ? quoteKey.split(",") : [],
       quotePriority ? quotePriority.split(",") : [],
     );
-  }, [symbolsKey, quoteKey, quotePriority, mode, iexEpoch]);
+  }, [symbolsKey, quoteKey, quotePriority, mode, iexEpoch, twelveEpoch]);
   useEffect(() => {
     let hiddenAt = 0;
     const onVisibility = () => {

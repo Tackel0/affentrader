@@ -2436,6 +2436,16 @@ async function run() {
         }
         await settleUi(cdp, 350);
         recordAudit(vp, `/terminal(${mod.key})`, await inspectViewportDom(cdp, vp.mobile));
+        if (mod.key === "NOISE" && !opts.liveApis) {
+          await waitForPagePredicate(cdp, '!!document.querySelector(".noise-fact-preview")', "completed session preview");
+          await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".noise-fact-preview").click()' });
+          await waitForPagePredicate(cdp, 'document.querySelectorAll(".noise-fact").length >= 6', "historical market facts");
+          await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".noise-facts [role=group] button:last-child").click()' });
+          await waitForPagePredicate(cdp, `document.querySelector('.noise-facts button[aria-pressed=true]')?.textContent === "+21T"
+            && [...document.querySelectorAll(".noise-fact, .noise-view-tabs button, .noise-exec-tile")]
+              .every(el => el.scrollWidth <= el.clientWidth + 1)`, "market facts and navigation fit the panel");
+          recordAudit(vp, "/terminal(NOISE facts)", await inspectViewportDom(cdp, vp.mobile));
+        }
         if (vp.width === 390 && mod.key === "SOCIAL" && !opts.liveApis) {
           await waitForPagePredicate(cdp, `!!document.querySelector(".social-trends button")`, "the social ranking received the mocked source data");
           await cdp.send("Runtime.evaluate", { expression: 'document.querySelector(".social-trends button").click()' });
