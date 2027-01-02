@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ChartCandlestick,
   ChevronDown,
   Check,
   Eye,
@@ -12,6 +11,7 @@ import {
   Trash2,
   Plus,
 } from "lucide-react";
+import { ChartTypeIcon } from "./ChartTypeIcon";
 import { useChartStore } from "@/stores/useChartStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import { resetDerivedSetting, updateDerivedSettings } from "@/lib/chart/derivedSettings";
@@ -364,7 +364,7 @@ export function ChartTypeMenu({ showLabel = false, compact = false, onSelect }: 
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <ChartCandlestick size={19} />
+        <ChartTypeIcon type={type} size={19} />
         {showLabel ? <span>Charttyp: {current?.label ?? type}</span> : null}
       </button>
       {!compact && hasSettings ? (
@@ -383,8 +383,8 @@ export function ChartTypeMenu({ showLabel = false, compact = false, onSelect }: 
                 setSettings(type);
               }}
             >
-              <span>{current!.label} settings</span>
-              <Settings2 size={15} />
+              <Settings2 size={15} className="chart-type-icon" />
+              <span className="chart-type-label">{current!.label} settings</span>
             </button>
           ) : null}
           {groups.map(([group, items]) => (
@@ -403,7 +403,8 @@ export function ChartTypeMenu({ showLabel = false, compact = false, onSelect }: 
                     onSelect?.();
                   }}
                 >
-                  <span>{t.label}</span>
+                  <ChartTypeIcon type={t.id} size={18} />
+                  <span className="chart-type-label">{t.label}</span>
                   {t.id === type ? <Check size={14} /> : null}
                 </button>
               ))}

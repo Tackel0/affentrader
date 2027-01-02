@@ -12,15 +12,32 @@
   overflow-y: auto;
 }
 .chart-type-popover {
-  width: 250px;
+  width: 256px;
 }
 .chart-type-host {
   gap: 0;
 }
 .chart-type-popover button {
-  min-height: 32px;
-  padding: 7px 16px;
-  justify-content: space-between;
+  min-height: 34px;
+  padding: 7px 14px;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.chart-type-popover .chart-type-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chart-type-icon {
+  flex: none;
+  color: var(--text);
+  opacity: 0.88;
+}
+.chart-type-popover button.selected .chart-type-icon,
+.chart-type-popover button:hover .chart-type-icon {
+  opacity: 1;
 }
 .interval-custom {
   display: flex;
