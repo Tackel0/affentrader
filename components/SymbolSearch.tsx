@@ -38,7 +38,6 @@ import { aliasesForCanonicalTicker, canonicalAssetDisplayName, resolveSearchAlia
 import type { YahooSearchHit } from "@/lib/market/yahoo";
 import type { AssetCategory, MarketSymbol } from "@/types/trading";
 import { Modal, AssetBadge } from "./ui";
-import { CurrentAssetVenuesStrip } from "./SymbolVenueSwitcher";
 
 type SearchMarket = MarketTab | "all";
 const SEARCH_TABS: { id: SearchMarket; label: string }[] = [
@@ -1026,14 +1025,6 @@ function SymbolSearchModal({ target, sectionIndex }: { target: "chart" | "watchl
               })}
             </ol>
           </div>
-          {target === "chart" && !term && market === "all" ? (
-            <CurrentAssetVenuesStrip
-              onSelect={(sym) => {
-                setRecents(recordRecentSymbol(sym));
-                close();
-              }}
-            />
-          ) : null}
         </div>
       ) : null}
       {market === "perps" ? (
